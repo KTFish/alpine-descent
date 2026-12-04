@@ -13,6 +13,7 @@ targets:
 dependencies:
   apm:
     - KTFish/mermaid-skills
+    - KTFish/resource-path-skill
   mcp: []
 includes: auto
 scripts: {}

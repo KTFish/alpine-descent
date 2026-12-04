@@ -55,6 +55,26 @@ dependencies:
     .claude/skills/export-mermaid/references/troubleshooting.md: sha256:f87a4d947a890f6c40455461ebd752bb21417b59406b6504f2c837464add8ccf
     .claude/skills/export-mermaid/scripts/export_diagrams.sh: sha256:b7e14cf18f87138767295cb6bb149c4fb773beb876519da481d64444e6a12427
   content_hash: sha256:d69e74f68f63e90dfbe78dd029ff4b924308f7a31025901d20f49b7f39a56464
+- repo_url: ktfish/resource-path-skill
+  materialization_repo_url: KTFish/resource-path-skill
+  name: resource-paths
+  host: github.com
+  resolved_commit: 92a5112427f796071304d6222999cfa7f76f716f
+  version: 1.0.0
+  package_type: apm_package
+  deployed_files:
+  - .agents/skills/resource-paths
+  - .agents/skills/resource-paths/SKILL.md
+  - .agents/skills/resource-paths/assets/resources.py
+  - .claude/skills/resource-paths
+  - .claude/skills/resource-paths/SKILL.md
+  - .claude/skills/resource-paths/assets/resources.py
+  deployed_file_hashes:
+    .agents/skills/resource-paths/SKILL.md: sha256:9b51476dfe0840564a49c89c873d3c76ce759a6a8b8a73c153f067a52fdeeeda
+    .agents/skills/resource-paths/assets/resources.py: sha256:46577917e8fca2d4b9430cccaffadee001b30804cd0bc57e772782611abe7fe5
+    .claude/skills/resource-paths/SKILL.md: sha256:9b51476dfe0840564a49c89c873d3c76ce759a6a8b8a73c153f067a52fdeeeda
+    .claude/skills/resource-paths/assets/resources.py: sha256:46577917e8fca2d4b9430cccaffadee001b30804cd0bc57e772782611abe7fe5
+  content_hash: sha256:9ba83d2fd80a086e3096025c0c3b60796f24872144eb51cc346b289d855a1749
 deployments:
 - kind: project-relative
   target: antigravity
@@ -73,7 +93,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:17df3f976aad9b77e1161bcfcdced42bf5fb84774ae3f76f88b277c51b042650
+  content_hash: sha256:2b1127d11b2f2fb5e082431a08d7fc9c3a136bb566eb5286ec87492cd1184689
 - kind: project-relative
   target: antigravity
   value: .agents/skills/draw-mermaid
@@ -183,6 +203,33 @@ deployments:
   active_owner: ktfish/mermaid-skills
   content_hash: sha256:b7e14cf18f87138767295cb6bb149c4fb773beb876519da481d64444e6a12427
 - kind: project-relative
+  target: antigravity
+  value: .agents/skills/resource-paths
+  runtime: null
+  scope: project
+  owners:
+  - ktfish/resource-path-skill
+  active_owner: ktfish/resource-path-skill
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/resource-paths/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ktfish/resource-path-skill
+  active_owner: ktfish/resource-path-skill
+  content_hash: sha256:9b51476dfe0840564a49c89c873d3c76ce759a6a8b8a73c153f067a52fdeeeda
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/resource-paths/assets/resources.py
+  runtime: null
+  scope: project
+  owners:
+  - ktfish/resource-path-skill
+  active_owner: ktfish/resource-path-skill
+  content_hash: sha256:46577917e8fca2d4b9430cccaffadee001b30804cd0bc57e772782611abe7fe5
+- kind: project-relative
   target: claude
   value: .claude/skills/alpinedescent-mermaid
   runtime: null
@@ -199,7 +246,7 @@ deployments:
   owners:
   - .
   active_owner: .
-  content_hash: sha256:17df3f976aad9b77e1161bcfcdced42bf5fb84774ae3f76f88b277c51b042650
+  content_hash: sha256:2b1127d11b2f2fb5e082431a08d7fc9c3a136bb566eb5286ec87492cd1184689
 - kind: project-relative
   target: claude
   value: .claude/skills/draw-mermaid
@@ -308,11 +355,38 @@ deployments:
   - ktfish/mermaid-skills
   active_owner: ktfish/mermaid-skills
   content_hash: sha256:b7e14cf18f87138767295cb6bb149c4fb773beb876519da481d64444e6a12427
+- kind: project-relative
+  target: claude
+  value: .claude/skills/resource-paths
+  runtime: null
+  scope: project
+  owners:
+  - ktfish/resource-path-skill
+  active_owner: ktfish/resource-path-skill
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/resource-paths/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ktfish/resource-path-skill
+  active_owner: ktfish/resource-path-skill
+  content_hash: sha256:9b51476dfe0840564a49c89c873d3c76ce759a6a8b8a73c153f067a52fdeeeda
+- kind: project-relative
+  target: claude
+  value: .claude/skills/resource-paths/assets/resources.py
+  runtime: null
+  scope: project
+  owners:
+  - ktfish/resource-path-skill
+  active_owner: ktfish/resource-path-skill
+  content_hash: sha256:46577917e8fca2d4b9430cccaffadee001b30804cd0bc57e772782611abe7fe5
 local_deployed_files:
 - .agents/skills/alpinedescent-mermaid
 - .agents/skills/alpinedescent-mermaid/SKILL.md
 - .claude/skills/alpinedescent-mermaid
 - .claude/skills/alpinedescent-mermaid/SKILL.md
 local_deployed_file_hashes:
-  .agents/skills/alpinedescent-mermaid/SKILL.md: sha256:17df3f976aad9b77e1161bcfcdced42bf5fb84774ae3f76f88b277c51b042650
-  .claude/skills/alpinedescent-mermaid/SKILL.md: sha256:17df3f976aad9b77e1161bcfcdced42bf5fb84774ae3f76f88b277c51b042650
+  .agents/skills/alpinedescent-mermaid/SKILL.md: sha256:2b1127d11b2f2fb5e082431a08d7fc9c3a136bb566eb5286ec87492cd1184689
+  .claude/skills/alpinedescent-mermaid/SKILL.md: sha256:2b1127d11b2f2fb5e082431a08d7fc9c3a136bb566eb5286ec87492cd1184689
