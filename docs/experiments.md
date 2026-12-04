@@ -1,6 +1,6 @@
 # Experiment log
 
-**As of `d44ec57` (4 Dec 2026).** No full run since C6 (`ad16d4d`); the translation step added in `d44ec57` is not yet measured on the 231 questions. The "why" behind each choice is in [decisions.md](decisions.md).
+**Full run-by-run history C0–C26: [eval-history.md](eval-history.md).** As of `d44ec57` (4 Dec 2026): no full run since C6 (`ad16d4d`); the translation step added in `d44ec57` is not yet measured on the 231 questions. The "why" behind each choice is in [decisions.md](decisions.md).
 
 Every run is listed here with commit, config, metrics and latency. Raw per-item outputs stay local in `../data/derived/runs/`, because they contain SFS content. Metrics are explained in `src/sfs_assistant/eval/`.
 

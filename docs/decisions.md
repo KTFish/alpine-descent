@@ -102,6 +102,6 @@ Flags live in `config.py` (`Flags`) and can be overridden with `SFS_FLAG_<NAME>=
 2. Numbers are re-checked after rendering (`pipeline.py`, `verify/checks.py::post_render_ok`).
 3. `practice_set/SFS_test_set_5` is used only for milestone runs (`eval/run.py --include-test`), never for design, tests or prompts.
 4. No SFS-derived content in the repo or in shared pages. Everything derived stays in `SFS_DERIVED_DIR`, which `config.py` refuses to accept inside the repo.
-5. LoRA research uses only question → label pairs. Adapters stay local.
+5. LoRA research uses only question → label pairs. Adapters may go to a private HF model repo (Amine, 4 Dec evening: the earlier "never on the Hub" was our own caution, not an event rule; the training data has no SFS document text).
 6. No response cache in the scored batch run (`batch.py` exits if `SFS_FLAG_RESPONSE_CACHE` is on).
 7. Timestamps (`started_at`, `finished_at`, `duration_s`) are measured around the real pipeline call (`batch.py::timed_answer`).
