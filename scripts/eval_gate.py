@@ -64,9 +64,7 @@ def main() -> int:
         )
 
     false_rejection_rate = (false_rejections / must_handle_total * 100.0) if must_handle_total else 0.0
-    early_rejection_rate = (
-        (early_rejections / early_reject_candidates * 100.0) if early_reject_candidates else 0.0
-    )
+    early_rejection_rate = (early_rejections / early_reject_candidates * 100.0) if early_reject_candidates else 0.0
 
     print("\nSummary:")
     print(f"  Must-handle items (Answer + Clarifying + FS-032): {must_handle_total}")

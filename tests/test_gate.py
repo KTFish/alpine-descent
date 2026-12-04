@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-
 from src.gate import (
     DEFAULT_MODEL,
     TOKEN_ENV_VAR,
@@ -18,7 +18,7 @@ from src.gate import (
 
 
 def _mock_response(
-    arguments: str | dict | None,
+    arguments: str | dict[str, Any] | None,
     *,
     tool_name: str = "classify_query",
     include_tool_calls: bool = True,
@@ -31,9 +31,7 @@ def _mock_response(
     tool_call = SimpleNamespace(
         function=SimpleNamespace(name=tool_name, arguments=arguments),
     )
-    return SimpleNamespace(
-        choices=[SimpleNamespace(message=SimpleNamespace(tool_calls=[tool_call]))]
-    )
+    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(tool_calls=[tool_call]))])
 
 
 def _make_mock_client(response_or_exc: object) -> MagicMock:
@@ -46,9 +44,7 @@ def _make_mock_client(response_or_exc: object) -> MagicMock:
 
 
 def test_classify_query_handle_success() -> None:
-    client = _make_mock_client(
-        _mock_response('{"decision": "handle", "reason_category": "in_domain"}')
-    )
+    client = _make_mock_client(_mock_response('{"decision": "handle", "reason_category": "in_domain"}'))
 
     result = classify_query(
         "Bis zu welcher Länge gibt es die BS-6,1?",
@@ -76,9 +72,7 @@ def test_classify_query_handle_success() -> None:
     ["commercial", "out_of_portfolio", "off_topic"],
 )
 def test_classify_query_reject_success(category: str) -> None:
-    client = _make_mock_client(
-        _mock_response(f'{{"decision": "reject", "reason_category": "{category}"}}')
-    )
+    client = _make_mock_client(_mock_response(f'{{"decision": "reject", "reason_category": "{category}"}}'))
 
     result = classify_query("Was kostet die BS-6,1?", client=client)
 

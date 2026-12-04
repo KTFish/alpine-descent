@@ -11,6 +11,11 @@ from typing import Any, Literal
 
 from dotenv import load_dotenv
 from openai import OpenAI
+from openai.types.chat import (
+    ChatCompletionFunctionToolParam,
+    ChatCompletionMessageParam,
+    ChatCompletionNamedToolChoiceParam,
+)
 from pydantic import BaseModel, ValidationError
 
 logger = logging.getLogger(__name__)
@@ -44,36 +49,54 @@ class _ToolPayload(BaseModel):
     reason_category: ReasonCategory
 
 
-SYSTEM_PROMPT = """You are a pre-retrieval intake classifier for the SFS flat-roof fastening technical assistant.
-Queries may be in German (DE), English (EN), or Italian (IT).
-Your job is to classify each raw user query by information-source type into `handle` or `reject` using the `classify_query` tool.
+SYSTEM_PROMPT = (
+    "You are a pre-retrieval intake classifier for the SFS flat-roof fastening "
+    "technical assistant.\n"
+    "Queries may be in German (DE), English (EN), or Italian (IT).\n"
+    "Your job is to classify each raw user query by information-source type into "
+    "`handle` or `reject` using the `classify_query` tool.\n\n"
+    'Choose decision="handle" and reason_category="in_domain" for:\n'
+    "- Any technical question about SFS flat-roof fastening systems (e.g., isofast, "
+    "isotak, isoweld), fasteners (e.g., BS-6,1), sleeves, stress plates, or "
+    "installation tools.\n"
+    "- Questions about lengths, dimensions, material numbers, packaging units, "
+    "pre-drilling, RPM, power/battery requirements, pull-out/load specs, or "
+    "system comparisons.\n"
+    "- Underspecified technical fastening questions that need clarification "
+    "(e.g., asking whether a sleeve fits a screw without naming product codes).\n"
+    "- Questions pairing an SFS fastener or product with a specific substrate "
+    "(e.g., concrete, steel, wood), even if the pairing might be "
+    "unsupported—downstream RAG verifies datasheets.\n\n"
+    'Choose decision="reject" ONLY when the query is clearly one of:\n'
+    '1. reason_category="off_topic": Random chatter or topics completely unrelated '
+    "to flat-roof construction or fastening.\n"
+    '2. reason_category="commercial": Commercial, transactional, or ERP requests '
+    "such as prices, price lists, quotes, stock levels, lead times, orders, or "
+    'purchasing recommendations (e.g., "buy X for Y euro").\n'
+    '3. reason_category="out_of_portfolio": Topics outside the SFS flat-roof '
+    "fastening portfolio, such as third-party materials (insulation boards, "
+    "membranes), competitor equivalents, legal/warranty advice, or building-level "
+    "wind-load calculations.\n\n"
+    "Tie-break rule: If you are uncertain or the query is ambiguous without clear "
+    'commercial, off-topic, or third-party markers, ALWAYS choose decision="handle" '
+    'and reason_category="in_domain".'
+)
 
-Choose decision="handle" and reason_category="in_domain" for:
-- Any technical question about SFS flat-roof fastening systems (e.g., isofast, isotak, isoweld), fasteners (e.g., BS-6,1), sleeves, stress plates, or installation tools.
-- Questions about lengths, dimensions, material numbers, packaging units, pre-drilling, RPM, power/battery requirements, pull-out/load specs, or system comparisons.
-- Underspecified technical fastening questions that need clarification (e.g., asking whether a sleeve fits a screw without naming product codes).
-- Questions pairing an SFS fastener or product with a specific substrate (e.g., concrete, steel, wood), even if the pairing might be unsupported—downstream RAG verifies datasheets.
 
-Choose decision="reject" ONLY when the query is clearly one of:
-1. reason_category="off_topic": Random chatter or topics completely unrelated to flat-roof construction or fastening.
-2. reason_category="commercial": Commercial, transactional, or ERP requests such as prices, price lists, quotes, stock levels, lead times, orders, or purchasing recommendations (e.g., "buy X for Y euro").
-3. reason_category="out_of_portfolio": Topics outside the SFS flat-roof fastening portfolio, such as third-party materials (insulation boards, membranes), competitor equivalents, legal/warranty advice, or building-level wind-load calculations.
-
-Tie-break rule: If you are uncertain or the query is ambiguous without clear commercial, off-topic, or third-party markers, ALWAYS choose decision="handle" and reason_category="in_domain"."""
-
-
-CLASSIFY_TOOL: dict[str, Any] = {
+CLASSIFY_TOOL: ChatCompletionFunctionToolParam = {
     "type": "function",
     "function": {
         "name": "classify_query",
-        "description": "Classify whether a user query should be handled by the SFS flat-roof RAG pipeline or rejected.",
+        "description": (
+            "Classify whether a user query should be handled by the SFS flat-roof RAG pipeline or rejected."
+        ),
         "parameters": {
             "type": "object",
             "properties": {
                 "decision": {
                     "type": "string",
                     "enum": ["handle", "reject"],
-                    "description": "Binary routing decision: 'handle' to pass to RAG, 'reject' to block early.",
+                    "description": ("Binary routing decision: 'handle' to pass to RAG, 'reject' to block early."),
                 },
                 "reason_category": {
                     "type": "string",
@@ -94,8 +117,7 @@ def get_keera_token() -> str:
     token = os.getenv(TOKEN_ENV_VAR, "").strip()
     if not token:
         raise ConfigurationError(
-            f"Missing required environment variable {TOKEN_ENV_VAR}. "
-            "Set it in the environment or in .env."
+            f"Missing required environment variable {TOKEN_ENV_VAR}. Set it in the environment or in .env."
         )
     return token
 
@@ -109,8 +131,7 @@ def create_client(
     resolved_key = api_key.strip() if api_key is not None else get_keera_token()
     if not resolved_key:
         raise ConfigurationError(
-            f"Missing required environment variable {TOKEN_ENV_VAR}. "
-            "Set it in the environment or in .env."
+            f"Missing required environment variable {TOKEN_ENV_VAR}. Set it in the environment or in .env."
         )
     return OpenAI(api_key=resolved_key, base_url=base_url, timeout=timeout)
 
@@ -161,15 +182,20 @@ def classify_query(
     start = time.perf_counter()
 
     try:
+        messages: list[ChatCompletionMessageParam] = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": query},
+        ]
+        tool_choice: ChatCompletionNamedToolChoiceParam = {
+            "type": "function",
+            "function": {"name": "classify_query"},
+        }
         response = active_client.chat.completions.create(
             model=model,
             temperature=0,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": query},
-            ],
+            messages=messages,
             tools=[CLASSIFY_TOOL],
-            tool_choice={"type": "function", "function": {"name": "classify_query"}},
+            tool_choice=tool_choice,
             timeout=timeout,
         )
         payload = _extract_tool_payload(response)
