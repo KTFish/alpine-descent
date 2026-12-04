@@ -40,7 +40,10 @@ _RULES: list[tuple[RefusalCategory, re.Pattern[str]]] = [
             r"délai de livraison|tempi di consegna|disponibilit\w+ a magazzino|bestell\w*|order(ing)?\b|commander|ordinare|"
             r"web ?shop|online[- ]?shop|e-?shop|"
             # delivery logistics ("Liefert ihr bis Montag nach Zürich?" was off-topic, loop round 44)
-            r"liefert ihr|liefern sie|lieferung (?:bis|nach|an)|versand\w*|shipping|ship to|livraison|spedizion\w*|consegna)\b"
+            r"liefert ihr|liefern sie|lieferung (?:bis|nach|an)|versand\w*|shipping|ship to|livraison|spedizion\w*|consegna|"
+            # contact person / sales rep ("Wer ist mein Ansprechpartner bei SFS?" asked "which product?", round 70)
+            r"ansprechpartner\w*|aussendienst\w*|außendienst\w*|sales rep\w*|contact person|interlocuteur|"
+            r"commercial sfs|referente|agente)\b"
             r"|[€$]|\bchf\b|\beur\b",
             re.IGNORECASE,
         ),

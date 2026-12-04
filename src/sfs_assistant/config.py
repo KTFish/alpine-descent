@@ -32,6 +32,9 @@ class Flags:
     use_en_rewrite: bool = True
     use_llm_gate: bool = True  # Jan's classify_query + logprob A/B gate
     g3_router: bool = True  # G3 v2: 70B multiple-choice router + question-type classifier (gates/probes.py)
+    # G3 via Kev (our fine-tuned Apertus-8B decision model, gates/probes.py run_kev) instead of three 70B calls;
+    # C30 paired run: Kev 82.0 / 20 FP vs 70B 71.5 / 22 FP. Falls back to the 70B router when Kev is unreachable.
+    kev_router: bool = True
     verify_8b_support: bool = True
     verify_70b_downgrade: bool = True
     support_prompt_v1: bool = False  # ablation: old lenient support prompt

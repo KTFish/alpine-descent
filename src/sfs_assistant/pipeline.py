@@ -41,9 +41,55 @@ _WARRANTY_DURATION = re.compile(
     re.I,
 )
 # "for my roof / unser Dach / mon toit / il mio tetto": the user wants a length for their own build-up
+def _names(word: str, text: str) -> bool:
+    """The answer names the asked word: a word starting with its first 5 letters ("Gründach" is not "Untergründe")."""
+    return re.search(r"(?<![^\W\d_])" + re.escape(word.lower()[:5]), text.lower()) is not None
+
+
+# roof situations an answer must name to answer ("Ist isotak für Gründach geeignet?" got a generic substrate
+# sentence at High, loop round 66); checked like the other substrates in the RAG guard
+_SITUATION = re.compile(r"gründach\w*|begrün\w*|green roof|végétalis\w*|tetto verde|verde pensile|photovolt\w*|\bpv\b|"
+                        r"solar\w*|ballast\w*|kies\w*|gravel|gravier|ghiaia|terrass\w*|parkdeck\w*|befahrbar\w*", re.I)
+_DIAMETER = re.compile(r"durchmesser|diameter|diamètre|diametro|kopf|\bhead\b|\btête\b|\btesta\b|ø", re.I)
+_DECK_THICK = re.compile(r"\d\s*mm\s+(?:dicke|stärke|starke|thick|épais|spess)|(?:dicke|stärke|thickness|épaisseur|"
+                         r"spessore)\s*(?:von|of|de|di)?\s*\d", re.I)
+# "can I use X?" and nothing else
+_BARE_USE = re.compile(r"^\W*(?:si può usare|si puo usare|posso usare|can i use|can you use|kann (?:ich|man)|"
+                       r"darf (?:ich|man)|peut-on utiliser|puis-je utiliser|on peut utiliser)\s+(?:the |die |den |das |"
+                       r"der |l'|la |il |le |lo )?[\w,.\-×/]+\s*(?:verwenden|benutzen|nehmen|einsetzen)?\s*\?*\s*$", re.I)
+# (question words, answer words) for product properties: UV, temperature, colour, chemical resistance
+_PROPERTY = [
+    (re.compile(r"\buv\b|uv-|ultravio|sonnenlicht|sunlight", re.I), re.compile(r"\buv|ultravio|sonne|sun", re.I)),
+    (re.compile(r"temperatur|°c|\bgrad\b|frost|kälte|cold|froid|freddo|gelo|hitze|heat|chaleur|calore", re.I),
+     re.compile(r"temperat|°c|grad|frost|kälte|cold|froid|freddo|gelo|hitze|heat|chaleur|calore|schmelz|melt|fusion", re.I)),
+    (re.compile(r"farbe|colou?r|couleur|colore|\bgrau\b|grey|gray|schwarz|black|noir|nero|weiß|weiss|white|blanc|bianco",
+                re.I),
+     re.compile(r"farb|colou?r|couleur|colore|grau|grey|gray|schwarz|black|noir|nero|weiß|weiss|white|blanc|bianco", re.I)),
+    (re.compile(r"chemi|lösungsmittel|solvent|öl\b|oil\b|säure|acid", re.I),
+     re.compile(r"chemi|lösungsmittel|solvent|öl\b|oil\b|säure|acid", re.I)),
+]
 # other makers (paths/guards.py FOREIGN names them for the template paths; this one checks RAG claims)
 _BRAND = re.compile(r"hilti|würth|wuerth|rawlplug|ejot|fischer|etanco|faynot|berner|bostik|soprema|bauder|sika\b|"
                     r"makita|dewalt|festool|metabo|bosch|milwaukee", re.I)
+
+
+def _substrate_dependent(pr: premise.PremiseResult) -> bool:
+    """A resolved product appears in the catalogue selection tables of two or more substrates."""
+    def k(c: str) -> str:
+        return codes.key(c).rstrip("N")
+    subs: dict[str, set[str]] = {}
+    for r in facts._q("SELECT DISTINCT fastener_family, sleeve_family, substrate FROM cat_selection"):
+        for col in ("fastener_family", "sleeve_family"):
+            for c in (r[col] or "").split(", "):  # codes contain commas ("BS-4,8, BS-S-4,8")
+                if c.strip():
+                    subs.setdefault(k(c.strip()), set()).add(r["substrate"])
+    return any(len(subs.get(k(x.family or x.key or ""), ())) >= 2 for x in pr.resolved)
+
+
+# "Welcher Teller passt zur BS-6,1?" got the CL clarify (loop round 47): which plate does not depend on the build-up
+_PLATE_ONLY = re.compile(r"welche[rnms]? (?:teller|lastverteil\w*|unterlegscheibe|scheibe)|which (?:stress )?plate|"
+                         r"what (?:stress )?plate|quelle (?:plaquette|rondelle)|quale (?:piastra|rondella)", re.I)
+_LEN_ASK = re.compile(r"läng|length|longueur|lunghezz|\d{2,3}\s*mm|\bcl\b|aufbau|build[- ]?up|dämm|insulation", re.I)
 
 
 def _membrane_rx(m: str) -> re.Pattern[str]:
@@ -162,7 +208,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     f_rewrite = _POOL.submit(rag.rewrite_en, q) if FLAGS.use_en_rewrite and lang != "en" else None
     f_ab = _POOL.submit(llm_gate.ab_scope_gate, q) if FLAGS.use_llm_gate else None
     f_jan = _POOL.submit(llm_gate.jan_gate, q) if FLAGS.use_llm_gate else None
-    f_probe = _POOL.submit(probes.run, q) if FLAGS.g3_router else None
+    f_probe = _POOL.submit(probes.run_kev if FLAGS.kev_router else probes.run, q) if FLAGS.g3_router else None
     rule = rules.check(q)
     pr = premise.check(q)
     sl.products = [r.key for r in pr.resolved if r.exists]
@@ -175,7 +221,8 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     g3_cat, g3_p = probes.refusal_category(probe) if probe else (None, 0.0)
     g3_technical = probe is not None and probe.category[0] == "technical"
     # rule-based question type wins when it fires; the router fills in the fuzzy "general" fallback
-    if qt == "general" and probe is not None and probe.qtype[1] >= 0.7:
+    # not for definitions: "Was bedeutet das n bei RP50n?" became range_lookup and got the length range (loop round 47)
+    if qt == "general" and probe is not None and probe.qtype[1] >= 0.7 and not slotmod._DEFINE_ANY.search(q):
         qt = probe.qtype[0]  # type: ignore[assignment]
     try:
         jan = f_jan.result(timeout=max(0.0, 1.5 - (time.perf_counter() - t0))) if f_jan else None
@@ -279,6 +326,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # "Welche Teller passen zur IR2-4,8?": the sheet's / overview's partners of that kind (loop round 26)
         draft = _safe(compat.partners_answer, q, sl, pr, lang)
         deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path and not sl.substrate:
+        # "Welcher Untergrund für LBS-8,0?": the substrates on the product's sheet (loop round 62)
+        draft = _safe(applicability.substrates_answer, q, pr, lang)
+        deterministic = draft is not None
     if draft is None and FLAGS.use_template_path and (
         qt in ("compatibility", "general", "installation", "matno_lookup")
         or (qt == "selection" and sl.build_up_mm is None)  # "DT-4,8 into timber deck ok?" (no build-up to select by)
@@ -296,6 +347,11 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # "Can I use isotak on a green roof?" names a system and a situation, not a pair: retrieval answers
         # or says "not documented" (loop round 39 asked for two product codes)
         and not (sl.system and not pr.resolved and not _PAIRING.search(q))
+        # "Darf ich die RP50n kürzen?" names its product and no partner: not a pair question (loop round 52 asked
+        # "which product?")
+        # ("passt die RP50n?" still asks: a fit needs a partner)
+        and not (len(pr.resolved) == 1 and not _PAIRING.search(q)
+                 and not re.search(r"pass|\bfit|compatib|kombin|combin|abbin|associ", q, re.I))
     ):
         # "FI-R-20 für Bitumenbahn geeignet?" names the product and a membrane: retrieval, not "which product?"
         draft = refusal.clarify(lang, "ask_both_codes" if not pr.resolved else "ask_product")
@@ -305,7 +361,8 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # "BS-6,1 x 300 Art.-Nr.?" (loop round 18): code -> number is the range table's row, not the writer's
         draft = template.range_answer(pr, q, sl, lang)
         deterministic = draft is not None
-    if draft is None and qt == "range_lookup" and pr.resolved and FLAGS.use_template_path:
+    if draft is None and qt == "range_lookup" and pr.resolved and FLAGS.use_template_path and not _DIAMETER.search(q):
+        # (not "Welchen Durchmesser hat die RP75n?": the range table has lengths, round 69 got the length range)
         draft = template.range_answer(pr, q, sl, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path and hardboard.is_predrill_question(q, sl):
@@ -321,13 +378,21 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and qt == "selection" and sl.substrate and FLAGS.use_template_path:
         # selection tables are read by SQL only; no LLM row picking (eval: 8B picked wrong rows -> FP)
         draft = _safe(selection.selection_answer, q, sl, pr, lang)
+        if (draft is None and (sl.board or sl.substrate == "hardboard") and not pr.resolved
+                and not (_PLATE_ONLY.search(q) and sl.build_up_mm is None)):
+            # (not "Welchen Lastverteilteller auf harten Untergründen wie Aquapanel?": the plate does not depend on
+            # the deck, C31 FS-X05 lost its answer to this question; "Hartplatte" alone is a board too, round 72)
+            # "Welche Schraube für Aquapanel mit 120 mm Dämmung?" was refused (loop round 49): the board lies on a
+            # deck, and the deck below decides the fastener
+            draft = refusal.clarify(lang, "ask_board_deck")
         if draft is None and sl.build_up_mm is not None:
             draft = refusal.not_documented(lang)
         deterministic = draft is not None
     if (draft is None and qt in ("selection", "range_lookup") and sl.build_up_mm is not None and not sl.substrate
-            and not sl.board and pr.resolved and not pr.issues):
+            and not sl.board and pr.resolved and not pr.issues and _substrate_dependent(pr)):
         # "Welche Länge FI-R-20n für 95 mm?": the build-up is known, the substrate decides the row (loop round 41
-        # refused it via RAG)
+        # refused it via RAG). Only for products whose selection tables differ by substrate: a rivet sheet's length
+        # formula holds on every deck (C29 SY-156 lost its answer)
         draft = refusal.clarify(lang, "ask_substrate")
         deterministic = True
     if draft is None and qt == "selection" and not sl.substrate and sl.build_up_mm is None and not sl.board:
@@ -339,6 +404,11 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # "Welche Schraube brauch ich für 160 mm Dämmung?": the build-up is known, the substrate decides the fastener.
         # Ask only; the writer path ended in "nothing found" + this question (user review, round 11)
         draft = refusal.clarify(lang, "ask_substrate")
+        deterministic = True
+    if (draft is None and _BARE_USE.match(q) and len(pr.resolved) == 1 and not sl.substrate and not sl.board
+            and not sl.membrane):
+        # "Si può usare l'IF240?": use it for what, on what? (C30k SY-181 went to RAG once the router's qtype changed)
+        draft = refusal.clarify(lang, "ask_use_context")
         deterministic = True
     if draft is None and probe is not None and probes.is_vague(
         q, probe, known_product=known_product,
@@ -401,7 +471,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft.claims:
         t0 = time.perf_counter()
         # codes the premise check composed from the question ("DT-4,8 in 200 mm" -> DT-4,8×200) count as asked
-        q_asked = q + " " + " ".join(r.surface for r in pr.resolved)
+        q_asked = slotmod.cm_to_mm(q) + " " + q + " " + " ".join(r.surface for r in pr.resolved)
         rep = checks.verify(draft.claims, draft.evidence, q_asked, deterministic_source=deterministic)
         dropped_any = bool(rep.dropped)
         tr.add("verify", t0, kept=len(rep.kept), dropped=[(c.text[:60], c.checks) for c in rep.dropped], min_p=round(rep.min_p, 3))
@@ -413,6 +483,17 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
                 # "Is TPA50n suitable for torch-applied bitumen?" got the sleeve's description at High (loop round
                 # 42): a suitability answer that never mentions the asked membrane does not answer it
                 tr.add("membrane_guard", time.perf_counter(), dropped=len(rep.kept))
+                draft.claims = []
+            other = applicability._OTHER_SUB.search(q) or _SITUATION.search(q)
+            if other and draft.claims and not any(_names(other.group(0), c.text) for c in draft.claims):
+                # the asked substrate (brick, glass, wood fibre …) never named in the answer: it answers another one
+                tr.add("substrate_guard", time.perf_counter(), word=other.group(0), dropped=len(draft.claims))
+                draft.claims = []
+            prop = next(((qrx, arx) for qrx, arx in _PROPERTY if qrx.search(q)), None)
+            if prop and draft.claims and not any(prop[1].search(c.text) for c in draft.claims):
+                # "Ist TPA50n UV-stabilisiert?" got the sleeve's description at High (loop round 62): a property
+                # question whose answer never names the property is not answered
+                tr.add("property_guard", time.perf_counter(), dropped=len(draft.claims))
                 draft.claims = []
             brand = _BRAND.search(q)
             if brand and draft.claims and not any(brand.group(0).lower() in c.text.lower() for c in draft.claims):
@@ -458,6 +539,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if (
         sizing and sl.build_up_mm is None and draft.route in ("rag", "template") and not draft.clarifying_question
         and draft.refusal_category != "not_documented" and "describe" not in draft.notes
+        and "no_buildup_question" not in draft.notes
+        # "TI-T25-6,3 in Beton C16/20 mit 50 mm Dicke?": the number is the deck's thickness (loop round 69)
+        and not _DECK_THICK.search(q)
+        and not (_PLATE_ONLY.search(q) and not _LEN_ASK.search(q))
     ):
         draft.clarifying_question = t("ask_buildup", lang)
         if qt != "selection" and draft.confidence == "Hoch":

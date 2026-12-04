@@ -30,7 +30,7 @@ MACHINE = re.compile(r"setzger|setzautomat|installation tool|setting tool|outil 
                      r"induction (?:machine|device|tool|welder)|soudeuse|appareil (?:à|a) induction|saldatrice|"
                      r"macchina a induzione", re.I)
 _WELD = re.compile(r"schwei(?:ß|ss)|weld|indukt|induct|induz|soud|sald", re.I)
-_SPEED = re.compile(r"drehzahl|rpm|u/min|tr/min|giri", re.I)
+_SPEED = re.compile(r"drehzahl|rpm|u/min|tr/min|tours?[ /]*(?:par )?min|vitesse de rotation|giri|velocità di rotazione", re.I)
 
 KIND = {
     "machine": {"de": "Setzgeräte", "en": "installation tools", "fr": "outils de pose", "it": "attrezzi di posa"},
@@ -81,6 +81,8 @@ def _kind(r: dict[str, Any]) -> str:
 def tools_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
     if _SPEED.search(question) or foreign(question):
         return None
+    if re.search(r"\b(?:ohne|without|sans|senza|manuell\w*|manual\w*|à la main|a mano|von hand)\b", question, re.I):
+        return None  # "auch ohne Setzgerät?" asks whether manual installation works, not which tool (loop round 48)
     if re.search("durchmesser|diameter|diamètre|diametro", question, re.I):
         return None  # a value of the Application table, not a tool list ("drill bit diameter for <product>?", round 17)
     want = [k for k, rx in (("machine", MACHINE), ("drive", _DRIVE), ("drill", _DRILL)) if rx.search(question)]

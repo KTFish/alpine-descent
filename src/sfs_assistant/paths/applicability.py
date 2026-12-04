@@ -45,7 +45,7 @@ ALT = {
     "it": "Previsti per {sub} secondo le loro schede prodotto, tra gli altri: {lst}",
 }
 # tool / speed questions are not about the substrate ("Welche Drehzahl und welches Gerät … BS-6,1 in Holz?")
-_NOT_APPLIC = re.compile(r"drehzahl|rpm|u/min|gerät|werkzeug|\btools?\b|setzger|outil|attrezz|avvitatore|\bbits?\b|embout|"
+_NOT_APPLIC = re.compile(r"drehzahl|rpm|u/min|tours?[ /]*(?:par )?min|gerät|werkzeug|\btools?\b|setzger|outil|attrezz|avvitatore|\bbits?\b|embout|"
                          # edge distance, spacing, loads are not in the Application table: answering with its values
                          # replies to a different question at High confidence (loop round 42)
                          r"randabstand|achsabstand|\babstand|edge distance|spacing|distance (?:au|du) bord|entraxe|"
@@ -62,13 +62,17 @@ DET = {
 # only suitability / application-attribute questions; "quante scatole … in magazzino" or "für dicke Schalung"
 # (a length request) must not get an applicability answer
 _INTENT = re.compile(
-    r"verwend|einsetz|nehmen|benutz|geeignet|möglich|\bok\b|okay|\bgeht\b|hält|halten|setzen in|\bin (?:holz|beton|porenbeton)|"
+    r"verwend|einsetz|nehmen|benutz|geeignet|möglich|\bok\b|okay|\bgeht\b|hält|halten|setzen in|\bin (?:holz|beton|porenbeton|stahl-?beton\w*)|"
     r"\buse\b|usable|suitable|possible|\binto\b|\bwork|convient|utilis|possible|adatt|usare|utilizz|va bene|"
     # "Kann ich BSA-N-4,8 auf Beton setzen?" (loop round 38 went to RAG and refused)
     r"kann (?:ich|man)|darf (?:ich|man)|can (?:i|you|we|it)\b|puis-je|peut-on|on peut|posso|si può|"
     r"marche|fonctionne|funziona|klappt|passt|taugt|\bfit|\bok\?|"
+    r"auch (?:für|in|auf)|also (?:for|in|on)|aussi (?:pour|dans|sur)|anche (?:per|in|su)|"  # loop round 68
+    r"\b(?:in|für|for|on|pour|dans|per|su)\s+c\d{1,2}/\d{1,3}\b|"  # "DT-4,8 in C8/10?"
     r"wie tief|how deep|setztiefe|setting depth|profond|qualität|quality|qualité|qualità|"
     r"dicke|thickness|épaisseur|spessore|mindest|minimum|\bmin\b|bohr|drill|perç|forat|forar|preforo|punta|"
+    # "Quanto deve essere spesso il calcestruzzo minimo per DT-4,8?" went to RAG, which answered C12/15 (round 52)
+    r"\bspess[oa]\b|\bminim[oa]\b|\bépais\b|"
     # "TPR-L-6,3 auf Holz zulässig?" (loop round 13); the answer only reports what is listed, never "forbidden"
     r"zulässig|zugelassen|erlaubt|\bdarf|allowed|permitted|approved|admissible|autoris|admis|ammess|consentit",
     re.I,
@@ -84,6 +88,8 @@ _EXTRA = {
 _ASKS_DRILL = re.compile(r"bohr|drill|perç|percer|for[oa]\b|forat|forar|preforo", re.I)
 _DASH = {"de": "im Datenblatt kein Wert angegeben (–)", "en": "no value given in the sheet (–)",
          "fr": "aucune valeur indiquée dans la fiche (–)", "it": "nessun valore indicato nella scheda (–)"}
+_NOT_LISTED = {"de": "für diesen Untergrund im Datenblatt nicht angegeben", "en": "not given in the sheet for this substrate",
+               "fr": "non indiqué dans la fiche pour ce support", "it": "non indicato nella scheda per questo supporto"}
 _HOLE_DEPTH = re.compile(r"bohrloch|lochtiefe|hole depth|depth of (?:the )?(?:pilot )?hole|profondeur du trou|"
                          r"profondità del foro|wie tief|profond\w* (?:il |le |du |del )?(?:foro|trou)", re.I)
 # a starred pre-drill diameter has a footnote on the sheet (local conditions may need another diameter): it is
@@ -121,6 +127,11 @@ def _det(r: dict[str, Any], lang: Lang, question: str = "") -> str:
             continue  # only when asked (C9d SY-018: the unasked pilot-hole depth counted as an invented value)
         raw = (extra.get(k) or "").strip()
         v = raw.rstrip("*").strip()
+        if k == "Pre-drill diameter" and not raw and _ASKS_DRILL.search(question):
+            # "Is pre-drilling needed for BS-4,8 in timber?" listed thickness and depth only (loop round 55): the
+            # sheet's row has no pre-drill column for this substrate, said as such (no yes/no claimed)
+            parts.append(f"{names[lang]}: {_NOT_LISTED[lang]}")
+            continue
         if k == "Pre-drill diameter" and v in ("–", "-") and _ASKS_DRILL.search(question):
             # "TS-6,0 Bohrdurchmesser in Porenbeton?": the sheet's dash, said as such (loop round 25 left it out)
             parts.append(f"{names[lang]}: {_DASH[lang]}")
@@ -207,7 +218,17 @@ _OTHER_SUB = re.compile(r"\b(?:ziegel\w*|mauerwerk|backstein|klinker|kalksandste
                         r"maçonnerie|mattone|mattoni|muratura|laterizio|gips\w*|plaster\w*|plâtre|gesso|"
                         r"naturstein|natural stone|pierre naturelle|pietra naturale|glas|glass|verre|vetro|"
                         # metals other than steel ("BS-4,8 auch für Aluminium-Trapezblech?", loop round 40)
-                        r"alu\w*|kupfer\w*|copper|cuivre|rame|zink\w*|zinc)\b", re.I)
+                        r"alu\w*|kupfer\w*|copper|cuivre|rame|zink\w*|zinc|"
+                        # wood-fibre insulation boards are not a timber deck ("isotak auf Holzweichfaserplatten?" got
+                        # "auf Holz einsetzbar" at High, loop round 56)
+                        r"holz(?:weich)?faser\w*|weichfaser\w*|wood ?fib(?:re|er)\w*|fibre de bois|fibra di legno|"
+                        # special concretes the sheets do not name ("DT-4,8 für Spannbeton?" got the normal-concrete
+                        # values at High, loop round 60)
+                        r"spannbeton\w*|vorgespannt\w*|prestressed|précontraint\w*|precompress\w*|hohldiel\w*|"
+                        r"hohlkammer\w*|hollow[- ]core|leichtbeton\w*|lightweight concrete|béton léger|"
+                        r"calcestruzzo leggero|"
+                        # "Ist BS-4,8 für Sandwichpaneele geeignet?" got the description at High (loop round 61)
+                        r"sandwich\w*|panneaux? sandwich|pannell\w* sandwich)\b", re.I)
 # "DT-4,8 in Ziegel?": a preposition right before the substrate is intent enough (loop round 40 refused)
 _PREP_SUB = re.compile(r"\b(?:in|auf|für|on|into|for|dans|sur|pour|en|su|nel|nella|per)\s+(?:\w+\s+)?$", re.I)
 
@@ -264,6 +285,45 @@ def cl_definition(question: str, lang: Lang) -> Draft | None:
     d.evidence.append(ev)
     d.sentences.append(f"{CL_DEF[lang]} {_cite(ev)}.")
     d.claims.append(Claim(text=CL_DEF[lang], evidence_ids=[ev.id], quote=ev.text))
+    return d
+
+
+_WHICH_SUB = re.compile(r"welche[rnms]? untergr\w*|auf welche[nm]? untergr\w*|für welche[nm]? untergr\w*|"
+                        r"which substrates?|what substrates?|for which substrates?|quels? supports?|"
+                        r"sur quels? supports?|quali supporti|quale supporto|su quali supporti", re.I)
+SUBS = {
+    "de": "Laut Produktdatenblatt ist {p} für folgende Untergründe vorgesehen: {lst}",
+    "en": "Per the {p} product sheet, its substrates are: {lst}",
+    "fr": "Selon la fiche produit {p}, les supports prévus sont : {lst}",
+    "it": "Secondo la scheda prodotto {p}, i supporti previsti sono: {lst}",
+}
+
+
+def substrates_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
+    """"Welcher Untergrund für LBS-8,0?" -> the substrates of the product's Application table."""
+    if not _WHICH_SUB.search(question) or pr.issues:
+        return None
+    fams = {r.family for r in pr.resolved if r.family}
+    if len(fams) != 1:
+        return None
+    fam = next(iter(fams))
+    rows = [dict(r) for r in facts._q("SELECT * FROM product_application WHERE family_key=?", (fam,))]
+    rows = [r for r in rows if _slot(r["substrate"])]
+    if not rows:
+        return None
+    names: list[str] = []
+    for r in rows:
+        n = SUB_NAME[_slot(r["substrate"]) or "concrete"][lang]
+        if n not in names:
+            names.append(n)
+    p = rows[0]["family_code"]
+    txt = SUBS[lang].format(p=p, lst=", ".join(names))
+    d = Draft(route="template", confidence="Hoch")
+    ev = _row_evidence("E1", rows[0], "product_application", _ev_text(p, rows))
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} {_cite(ev)}.")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    d.notes.append("no_buildup_question")
     return d
 
 

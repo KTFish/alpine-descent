@@ -186,6 +186,18 @@ T: dict[str, dict[Lang, str]] = {
         "it": "Qual è lo spessore del pacchetto (lunghezza di serraggio CL in mm)? Così posso scegliere la lunghezza "
         "esatta di boccola e fissaggio.",
     },
+    "ask_use_context": {
+        "de": "Wofür bzw. wo möchten Sie es einsetzen (Untergrund, Befestiger bzw. System, Dachaufbau)?",
+        "en": "What do you want to use it for (substrate, fastener or system, build-up)?",
+        "fr": "Pour quelle application souhaitez-vous l'utiliser (support, fixation ou système, complexe) ?",
+        "it": "Per quale applicazione vuole usarlo (supporto, fissaggio o sistema, pacchetto)?",
+    },
+    "ask_board_deck": {
+        "de": "Auf welcher Unterkonstruktion liegt die Platte (Stahltrapezblech, Beton, Holz)? Sie bestimmt den Befestiger.",
+        "en": "What deck is the board laid on (steel deck, concrete, timber)? The deck determines the fastener.",
+        "fr": "Sur quel support le panneau est-il posé (tôle d'acier, béton, bois) ? C'est lui qui détermine la fixation.",
+        "it": "Su quale supporto è posato il pannello (lamiera grecata, calcestruzzo, legno)? È il supporto a determinare il fissaggio.",
+    },
     "ask_substrate": {
         "de": "Auf welchem Untergrund wird befestigt (Stahltrapezblech, Beton, Holz, Porenbeton, Hartplatte)?",
         "en": "Which substrate are you fastening into (steel deck, concrete, timber, aerated concrete, hardboard)?",

@@ -66,7 +66,7 @@ def strip_n(code_key: str) -> str:
 # Broad candidate pattern for product-code-like tokens in free text.
 # Letters (1–6) then hyphen/slash segments with letters/digits, optional ×length and optional n suffix.
 _CAND = re.compile(
-    r"(?<![A-Za-z0-9])"
+    r"(?<![^\W_])"  # no letter of any script before ("für 50 mm" gave the code "r 50", loop round 71)
     r"(?:[A-Za-z]{1,6}\d{0,3}(?:\s?[-/_]\s?[A-Za-z0-9]{1,6}(?:[.,]\d{1,2})?){0,4}"
     r"(?:\s?[-/_]?\s?\d{1,3}(?:[.,]\d{1,2})?)?"
     r"(?:\s?[x×X\*]\s?\d{2,4})?n?)"

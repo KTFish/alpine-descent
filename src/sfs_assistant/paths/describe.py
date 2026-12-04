@@ -39,6 +39,13 @@ LEAD = {
     "fr": "Selon la fiche produit {p} : « {q} »",
     "it": "Secondo la scheda prodotto {p}: «{q}»",
 }
+SIBLING = {
+    "de": "Als Edelstahlvariante dokumentiert: {p} – „{q}“",
+    "en": "Documented stainless variant: {p} – \"{q}\"",
+    "fr": "Variante inox documentée : {p} – « {q} »",
+    "it": "Variante inox documentata: {p} – «{q}»",
+}
+_STAINLESS_Q = re.compile(r"edelstahl|rostfrei|nichtrostend|stainless|inox|\bA[24]\b", re.I)
 MAT = {"de": "Material", "en": "material", "fr": "matériau", "it": "materiale"}
 
 
@@ -89,4 +96,19 @@ def describe_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | Non
         d.evidence.append(ev)
         d.sentences.append(f"{txt} ({src.label}).")
         d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=q))
+    if mat and len(res) == 1 and _STAINLESS_Q.search(question) and "-S-" not in res[0].surface:
+        # "Gibt es die DT-4,8 in Edelstahl A4?" got only the carbon sheet (loop round 51): name the documented
+        # stainless variant (<prefix>-S-<size>) with its own sheet line, if there is one
+        sib = re.sub(r"^([A-Z]+\d*)-", r"\1-S-", res[0].surface)
+        pg = _sheet_page1(codes.key(sib)) if sib != res[0].surface else None
+        m = _DESC.search(pg["text"] or "") if pg else None
+        ml = _MATLINE.search(pg["text"] or "") if pg else None
+        if pg and m and ml:
+            q = f"{_sentences(m.group(1), 1)} {MAT['en'].capitalize()}: {' '.join(ml.group(1).split()).rstrip(',;')}"
+            src = facts.source_for(pg["doc_id"], pg["page_printed"], pg["page_pdf"])
+            ev = EvidenceItem(id=f"E{len(d.evidence) + 1}", kind="page", source=src, text=pg["text"] or "")
+            txt = SIBLING[lang].format(p=sib, q=q)
+            d.evidence.append(ev)
+            d.sentences.append(f"{txt} ({src.label}).")
+            d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=q))
     return d

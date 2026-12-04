@@ -41,7 +41,7 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
     ),
 }
 _DE_COMPOUND = re.compile(r"(?:decke|blech|schalung|dämmung|daemmung|platte|tülle|schraube|aufbau|beton|holz|"
-                          r"stärke|dicke|bahn|teller|länge|tiefe|bohrer|werk|ziegel)$")
+                          r"stärke|dicke|bahn|teller|länge|tiefe|bohrer|werk|ziegel|dielen?|beton)$")
 _WORD = re.compile(r"[a-zàâçéèêëîïôûùüÿñæœäöüß']+", re.IGNORECASE)
 
 

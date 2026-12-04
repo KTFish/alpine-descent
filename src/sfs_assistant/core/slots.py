@@ -26,7 +26,8 @@ SUBSTRATES: dict[str, tuple[str, ...]] = {
     "concrete": ("beton", "concrete", "béton", "calcestruzzo", "cemento"),
     "aerated": ("porenbeton", "gasbeton", "aerated", "cellulaire", "cellulare", "ytong"),
     "timber": ("holz", "wood", "timber", "bois", "legno", "osb", "sperrholz", "plywood", "schalung", "brett"),
-    "hardboard": ("aquapanel", "densdeck", "fermacell", "solarrock", "hardboard", "deckplatte", "cover board"),
+    "hardboard": ("aquapanel", "densdeck", "fermacell", "solarrock", "hardboard", "deckplatte", "cover board",
+                  "hartplatte", "panneau dur", "pannello rigido"),  # our own clarify names "Hartplatte" (round 72)
 }
 SYSTEMS = {"isofast": "isofast", "isotak": "isotak", "isoweld": "isoweld"}
 MEMBRANES = ("pvc", "tpo", "fpo", "epdm", "bitumen", "bituminös", "bitume", "bituminoso")
@@ -34,7 +35,9 @@ BOARDS = ("aquapanel", "densdeck", "fermacell", "powerpanel", "solarrock")
 
 _BUILDUP = re.compile(
     r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:d'|di\s+|de\s+)?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|[a-zäöüß]*dämmung|insulation|isolant|isolamento|eps|xps|pir|pur|mineralwolle|steinwolle|glaswolle|laine|lana|"
-    r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore|pacchetto|complexe)"
+    r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore|pacchetto|complexe|"
+    # the insulation word first ("con isolamento 160 mm" was refused, loop round 58)
+    r"isolamento|isolation|isolant|insulation|[a-zäöüß]*dämmung|eps|xps|pir|pur|mineralwolle|steinwolle)"
     r"\D{0,15}(\d{2,3})\s*mm"
     # bare number right after the term, no unit: "Aufbau 150", "CL 125" (not part of a code or a longer number)
     r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore)\s*(?:von|of|de|di|=|:)?\s*(\d{2,3})(?![\d×x]|[,.]\d)"
@@ -43,10 +46,14 @@ _BUILDUP = re.compile(
     # "Welche Länge IR2-4,8 für 200 mm auf Holz?": a thickness followed by the substrate is the build-up (loop round
     # 23: the writer answered "200 mm"); the substrate word must follow, "für 15 mm Schalung" stays a deck thickness
     r"|\b(?:für|for|pour|per|bei|at|à|a|con)\s+(\d{2,3})\s*mm\s+(?:auf|on|sur|su)\s+(?:dem\s+|der\s+|the\s+|le\s+|la\s+|du\s+)?"
-    r"(?:holz|beton|stahl|trapez|porenbeton|timber|wood|concrete|steel|bois|béton|tôle|bac|legno|calcestruzzo|lamiera)"
+    r"(?:holz|beton|stahl|trapez|porenbeton|timber|wood|concrete|steel|bois|béton|tôle|bac|legno|calcestruzzo|lamiera|"
+    r"hartplatte|hardboard|aquapanel|fermacell)"
     # "isofast auf Holz 22 mm Schalung, welche Schraube bei 160 mm?": a bare "bei N mm" closing the question
     # (loop round 26); a deck/board thickness names its noun ("22 mm Schalung") and does not end the question
-    r"|\b(?:bei|at|à|con|with|avec)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$"
+    r"|\b(?:bei|at|à|con|with|avec|mit)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$"  # "mit": loop round 52
+    # "Welche Schraube für Stahltrapez 0,88 mm, isotak, 240 mm?": a bare thickness after a comma closing the
+    # question (loop round 70); 40 mm and more, so a deck or board thickness is not taken
+    r"|,\s*(\d{3}|[4-9]\d)\s*mm\s*[?!.]*\s*$"
     # "Welche Länge FI-R-20n für 95 mm?": a length asked FOR a thickness closing the question (loop round 41 refused)
     r"|(?:welche länge|what length|which length|quelle longueur|quale lunghezza)\b.{0,40}?"
     r"\b(?:für|for|pour|per)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$",
@@ -55,11 +62,22 @@ _BUILDUP = re.compile(
 
 # definitional questions are general, even when they name CL ("Was heißt CL in der Tabelle?" got a CL clarify)
 _DEFINE = re.compile(
-    r"was (?:heißt|heisst|bedeutet)|was ist (?:mit )?.{0,25}gemeint|what (?:does|is meant by) .{0,30}(?:mean|stand for)|"
+    r"was (?:heißt|heisst|bedeutet)|was ist (?:mit )?.{0,25}gemeint|wofür steht|wofuer steht|"  # "Wofür steht CL?" (round 48)
+    r"what (?:does|is meant by) .{0,30}(?:mean|stand for)|"
     r"\bmeaning of\b|que (?:signifie|veut dire)|cosa (?:significa|vuol dire)|che cosa si intende|"
     # "Was ist eine Klemmlänge?" got the sizing clarify (loop round 24)
     r"^\W*(?:was ist (?:eine?|die|der|das)|what is (?:a|an|the)|qu'est-ce qu'une?|cos'è (?:una?|la|il|lo))\s+"
-    r"(?:klemmlänge|clamping length|longueur de serrage|lunghezza di serraggio|cl|setztiefe|setting depth)\W*$",
+    r"(?:klemmlänge|clamping length|longueur de serrage|lunghezza di serraggio|cl|setztiefe|setting depth|"
+    # "Was ist ein Lastverteilteller?" got the sizing clarify (loop round 58)
+    r"lastverteilteller|teller|tülle|stress plate|sleeve|plaquette(?: de répartition)?|douille|boccola|piastra|"
+    r"setzgerät|installation tool)\W*$",
+    re.I,
+)
+# "what does X mean / stand for" about anything (a suffix, a letter, an abbreviation): the router must not turn it
+# into a lookup ("Was bedeutet das n bei RP50n?" got the length range, loop round 47)
+_DEFINE_ANY = re.compile(
+    r"was (?:heißt|heisst|bedeutet|steht)|wofür steht|what does .{0,40}(?:mean|stand for)|what is meant by|"
+    r"que (?:signifie|veut dire)|cosa (?:significa|vuol dire)|che cosa (?:significa|indica)",
     re.I,
 )
 # tools and bits are installation questions, not selection ("Welche Bits brauche ich für die BS-4,8?")
@@ -78,6 +96,8 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
     ("range_lookup", re.compile(r"materialnummer|material (?:no|number)|mat\.?[\s-]?nr|numéro (?:de )?matériel|"
                                 r"stück (?:im|pro|per) (?:karton|packung|paket)|wie viele? stück|how many (?:pieces|pcs)|"
                                 r"pieces per (?:box|pack)|pcs per|par carton|combien de pi|pezzi per|quanti pezzi|"
+                                # "IR2-M-4,8x100 magaziniert, wieviel pro Karton?" was refused (loop round 54)
+                                r"(?:pro|je|im|per|in einer|in der) (?:karton|packung|schachtel|box)|wie ?viel\w* (?:sind )?(?:im|pro|in)|"
                                 r"codice|länge|lengths?|longueur|lunghezz|verpackungseinheit|\bve\b|\bpu\b|"
                                 r"packaging|bis zu welcher", re.I)),
     # plates/washers too ("Welche Unterlegscheibe für isofast auf Holz mit 120 mm?" refused, loop round 20)
@@ -85,13 +105,16 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
                              r"which (?:sleeve|screw|fastener|length|plate|stress plate|washer)|"
                              r"quelle (?:douille|vis|longueur|plaquette|rondelle)|"
                              r"quale (?:boccola|vite|lunghezza|piastra|rondella)|brauche ich|"
+                             r"quali (?:boccole|viti|piastre|rondelle)|quelles (?:douilles|vis|plaquettes)|"
+                             r"which (?:sleeves|screws|fasteners|plates)|welche (?:tüllen|schrauben|teller)\b|"
                              # "Je cherche une vis pour tôle d'acier 0,63 mm" was general (loop round 21)
                              r"(?:une|des) vis pour|una vite per|(?:a|any) screw for|"
                              r"aufbau|build[- ]?up|stress plate|lastverteilteller", re.I)),
     ("compatibility", re.compile(r"passt|fits?\b|compatib|kombinier|verwenden auf|use (?:it |this )?on|"
                                  r"geeignet|suitable|convient|adatt|va bene|darf ich|can i use", re.I)),
-    ("installation", re.compile(r"drehzahl|rpm|u/min|gerät|tool|schrauber|vorbohr|pre-?drill|percer|forare|"
-                                r"setzen|install|montage|posa|flamme|flame|torch", re.I)),
+    ("installation", re.compile(r"drehzahl|rpm|u/min|tours?[ /]*(?:par )?min|gerät|tool|schrauber|vorbohr|pre-?drill|percer|forare|"
+                                # "einsetzen" = use (loop round 56: "isotak auf Holz einsetzen?" was typed installation)
+                                r"(?<!ein)setzen|install|montage|posa|flamme|flame|torch", re.I)),
 ]
 
 
@@ -102,10 +125,25 @@ _MATERIAL = re.compile(
     r"(?:vis|viti|vite|schrauben?|screws?)\s+(?:en\s+|in\s+|aus\s+|d'|di\s+)?(?:acier|acciaio|stahl|steel)",
     re.I,
 )
+_REINFORCED = re.compile(r"stahl-?beton\w*|stahlbetondecke\w*|reinforced concrete|béton armé|cemento armato|"
+                         r"calcestruzzo armato", re.I)
+# wood-fibre insulation boards contain "holz" / "wood" but are not a timber deck (loop round 56)
+_WOOD_FIBRE = re.compile(r"holz(?:weich)?faser\w*|weichfaser\w*|wood ?fib(?:re|er)\w*|fibre de bois|fibra di legno|"
+                         # special concretes: not the sheets' "concrete" (loop round 60), see applicability._OTHER_SUB
+                         r"spannbeton\w*|hohldiel\w*|hohlkammer\w*|leichtbeton\w*|prestressed concrete|hollow[- ]core\w*|"
+                         r"lightweight concrete|béton précontraint|béton léger|calcestruzzo (?:precompresso|leggero)", re.I)
 SLEEVE_WORD = re.compile(r"tülle|\bsleeve|douille|boccol|hülse")
 # "TS-6,0 Bohrdurchmesser in Porenbeton?" was general and got the applicability line (loop round 25)
 _PREDRILL = re.compile(r"vorbohr|pre-?drill|pré-?perç|percer|preforar|pre-?forar|bohrdurchmesser|bohrloch|"
                        r"drill(?:ing)? (?:hole|diameter|bit size)|diamètre de perçage|diametro (?:del |di )?for", re.I)
+
+
+_CM = re.compile(r"\b(\d{1,2}(?:[,.]5)?)\s*cm\b", re.I)
+
+
+def cm_to_mm(text: str) -> str:
+    """"18 cm Dämmung" -> "180 mm Dämmung" (loop round 64: site people give build-ups in cm)."""
+    return _CM.sub(lambda m: f"{round(float(m.group(1).replace(',', '.')) * 10)} mm", text)
 
 
 def extract(text: str, slots: Slots) -> Slots:
@@ -113,7 +151,11 @@ def extract(text: str, slots: Slots) -> Slots:
     # aerated concrete first: "porenbeton" contains "beton"
     # fastener materials are not substrates: "Edelstahlschraube", "stainless steel", "acier inox" said nothing about
     # a steel deck (it made the substrate "steel" for an Aquapanel question)
-    sub_text = _MATERIAL.sub(" ", low)
+    sub_text = _WOOD_FIBRE.sub(" ", _MATERIAL.sub(" ", low))
+    # reinforced concrete is concrete ("Stahlbeton, Aufbau 260 mm" read "stahl" and got steel-deck rows, round 57)
+    sub_text = _REINFORCED.sub(" beton ", sub_text)
+    # a concrete strength class alone names the substrate ("DT-4,8 auch für C50/60?" refused, loop round 68)
+    sub_text = re.sub(r"\bc\d{1,2}/\d{1,3}\b", " beton ", sub_text)
     for name in ("aerated", *[n for n in SUBSTRATES if n != "aerated"]):
         if any(w in sub_text for w in SUBSTRATES[name]):
             slots.substrate = slots.substrate or name
@@ -126,7 +168,7 @@ def extract(text: str, slots: Slots) -> Slots:
     for b in BOARDS:
         if b in low:
             slots.board = slots.board or b
-    m = _BUILDUP.search(text)
+    m = _BUILDUP.search(cm_to_mm(text))
     if m:
         slots.build_up_mm = int(next(g for g in m.groups() if g))
     return slots
@@ -142,6 +184,7 @@ def qtype(text: str) -> QType:
     if re.search(r"vormontiert|pre-?assembled|prémont|premontat", text, re.I) and re.search(
             r"kombination|combination|combinaison|combinazione|set\b|kit\b", text, re.I):
         return "selection"
+    text = cm_to_mm(text)
     if _TOOL.search(text) and not _BUILDUP.search(text):
         return "installation"
     # a build-up thickness makes it a selection question ("Tüllenlänge für 250 mm Aufbau"), even if "länge" occurs

@@ -191,12 +191,17 @@ def _sheet_info(question: str, sl: Slots, lang: Lang) -> tuple[set[str], Draft] 
     if not d.evidence:
         return None
     tt = _fmt_dec(t, lang)
-    s = SHEET[lang].format(t=tt, ok=", ".join(ok) or "–", no=", ".join(no) or "–")
+    s = _drop_empty(SHEET[lang].format(t=tt, ok=", ".join(ok) or "–", no=", ".join(no) or "–"))
     d.sentences.append(s + ".")
-    d.claims.append(Claim(text=SHEET[lang].format(t=tt, ok=", ".join(_strip_cites(ok)) or "–",
-                                                    no=", ".join(_strip_cites(no)) or "–"),
+    d.claims.append(Claim(text=_drop_empty(SHEET[lang].format(t=tt, ok=", ".join(_strip_cites(ok)) or "–",
+                                                                no=", ".join(_strip_cites(no)) or "–")),
                           evidence_ids=[e.id for e in d.evidence], quote=" | ".join(e.text for e in d.evidence)))
     return allowed, d
+
+
+def _drop_empty(s: str) -> str:
+    """"…; nicht ausreichend: –" -> "…" (loop round 68: an empty list was printed as a dash)."""
+    return re.sub(r"\s*;\s*[^;:]+:\s*–$", "", s)
 
 
 def _fmt_dec(x: float, lang: Lang) -> str:
@@ -293,7 +298,7 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     # a sleeve word picks the sleeve tables when no system is named ("boccola per 180 mm su lamiera, quale?"); only
     # here, not as a global slot (it would also count as context for the vague-question check)
     # not when a product is named: "FI-R-20n Tülle mit welcher Schraube für Beton?" is an isoweld sleeve (loop round 14)
-    system = sl.system or ("isotak" if SLEEVE_WORD.search(question.lower())
+    system = sl.system or ("isotak" if SLEEVE_WORD.search(question.lower()) and not _NO_SLEEVE.search(question)
                            and not any(r.family_known for r in pr.resolved) else None)
     # two named products that no table combines: the tables say nothing about the pair (C19 SY-040 "TIA-T25-6,3 with
     # IRD-82x40 plate, fine?" got the TIA + sleeve table as if it answered)
@@ -320,6 +325,9 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
         cand = [g for g in groups if _system_ok(g, system)]
     if allowed is not None:
         cand = [g for g in cand if _fam_allowed(g, allowed)]
+    if _NO_SLEEVE.search(question):
+        # "… wenn ich ohne Tülle arbeite bei 80 mm Aufbau auf Trapez?" got sleeve rows (loop round 54)
+        cand = [g for g in cand if not g[2]]
     sub_name = SUB_NAME[sl.substrate or "concrete"][lang]
     d = Draft(route="template")
     n = 0
@@ -331,6 +339,21 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
             cand = [g for g in cand if any("/" in (r.get("fastener_code") or "") for r in groups[g])]
         if not cand:
             return None
+        if _MAXCL.search(question) and len(cand) <= 6:
+            # "What's the maximum clamping length for BS-4,8 + RP50n on steel?" asked for the build-up (loop round
+            # 53): the last row of each selection table is the largest documented CL
+            for g in cand:
+                top = max(groups[g], key=lambda x: x["cl_max_mm"] or 0)
+                n += 1
+                ev = _row_evidence(f"E{n}", top, "cat_selection", _row_text(top))
+                d.evidence.append(ev)
+                txt = MAXCL[lang].format(combo=_combo_header(g, lang), cl=_fmt_dec(top["cl_max_mm"], lang),
+                                         row=_combo_row(top, lang))
+                d.sentences.append(f"{txt} {_cite(ev)}.")
+                d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+            d.confidence = "Hoch"
+            d.notes.append("no_buildup_question")
+            return d
         if len(cand) > 6:
             d = Draft(route="clarify", confidence="Mittel")
             d.clarifying_question = _which(system, [g for g in cand], lang) + " " + {
@@ -417,6 +440,21 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     if len(hits) > 1 and not same_sleeve:
         d.clarifying_question = T["which"][lang]
     return d
+
+
+_NO_SLEEVE = re.compile(r"\b(?:ohne|without|sans|senza)\s+(?:\w+\s+)?(?:tülle|sleeve|douille|boccol)", re.I)
+
+# the largest / smallest documented clamping length of a combination
+_MAXCL = re.compile(r"(?:max\w*|größte\w*|grösste\w*|höchste\w*|longest|largest|plus grande|massim\w*)\W+(?:\w+\W+)?"
+                    r"(?:klemmlänge|clamping length|cl\b|longueur de serrage|lunghezza di serraggio)|"
+                    r"(?:klemmlänge|clamping length|longueur de serrage|lunghezza di serraggio)\W+(?:max\w*|massim\w*)|"
+                    r"bis zu welcher (?:klemmlänge|cl\b)|up to (?:what|which) (?:clamping length|cl\b)", re.I)
+MAXCL = {
+    "de": "{combo}: größte in der Auswahltabelle dokumentierte Klemmlänge CL {cl} mm ({row})",
+    "en": "{combo}: largest clamping length documented in the selection table CL {cl} mm ({row})",
+    "fr": "{combo} : plus grande longueur de serrage documentée dans le tableau de sélection CL {cl} mm ({row})",
+    "it": "{combo}: massima lunghezza di serraggio documentata nella tabella di selezione CL {cl} mm ({row})",
+}
 
 
 def _hint_is_family(hints: set[str]) -> bool:

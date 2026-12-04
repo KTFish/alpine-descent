@@ -20,7 +20,7 @@ from . import applicability
 from .base import Draft
 from .guards import foreign
 
-_ASK = re.compile(r"drehzahl|rpm|u/min|tr/min|giri|gerät|maschine|schrauber|setzger|bohrhammer|akku|"
+_ASK = re.compile(r"drehzahl|rpm|u/min|tr/min|tours?[ /]*(?:par )?min|vitesse de rotation|giri|velocità di rotazione|gerät|maschine|schrauber|setzger|bohrhammer|akku|"
                   r"screwdriver|impact|visseuse|perforat|avvitatore|trapano|\btools? (?:to|for) (?:set|install)|"
                   r"wie setze|wie wird .{0,30} gesetzt|how (?:do i|to) (?:set|install|fix)|comment (?:poser|fixer)|"
                   r"come (?:posare|fissare)|installation|montage|verarbeitung|recommend", re.I)

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import logging
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -187,7 +188,52 @@ def is_vague(question: str, pr: ProbeResult | None, *, known_product: bool, has_
         return True
     if pr is None or pr.vague_p is None:
         return False
-    if has_context:
-        return pr.vague_p >= 0.8
     deictic = bool(_DEICTIC_DE.search(question) or _DEICTIC_X.search(question))
+    if has_context:
+        # "can I use this on wood?": the substrate is context, "this" is still unnamed (C30k SY-051: Kev's 0.754
+        # missed the 0.8 bar and the bot listed wood fasteners)
+        return pr.vague_p >= 0.8 or (deictic and _DEICTIC_X.search(question) is not None and pr.vague_p >= 0.5)
     return pr.vague_p >= 0.6 or (pr.vague_p >= 0.4 and deictic)
+
+
+# ---- Kev: the same three decisions from our fine-tuned Apertus-8B decision model (one call, ~0.1 s).
+# Served by kev.serve (open weights: Apertus v1.5 8B base + LoRA + pointer heads), see docs/experiments.md.
+KEV_URL = os.getenv("KEV_URL", "http://127.0.0.1:8009").rstrip("/")
+_KEV_UNDERSPEC = ("Would an expert first need to ask back for a missing key input (exact product, substrate, "
+                  "build-up thickness or system)?")
+
+
+def _kev_payload(question: str) -> dict[str, object]:
+    return {
+        "state": question,
+        "model": "kev-latest",
+        "questions": {
+            "category": {"type": "choice", "instructions": "Which kind of question is this?",
+                         "criteria": dict(CATEGORIES)},
+            "qtype": {"type": "choice", "instructions": "Which type of question is this?", "criteria": dict(QTYPES)},
+            "underspecified": {"type": "noul", "instructions": _KEV_UNDERSPEC},
+        },
+    }
+
+
+def run_kev(question: str, *, timeout: float = 1.5) -> ProbeResult:
+    """Same ProbeResult as run(); if Kev is unreachable, the 70B router answers instead (logged in errors)."""
+    import json
+    import urllib.request
+
+    t0 = time.perf_counter()
+    res = ProbeResult()
+    try:
+        req = urllib.request.Request(f"{KEV_URL}/v1/systemone", data=json.dumps(_kev_payload(question)).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            ans = json.loads(r.read())["answers"]
+        res.category_probs = {k: float(v) for k, v in ans["category"]["probabilities"].items()}
+        res.qtype_probs = {k: float(v) for k, v in ans["qtype"]["probabilities"].items()}
+        res.vague_p = float(ans["underspecified"]["noul"])
+    except Exception as exc:  # Kev down (tunnel, reboot): the 70B router answers, so the batch never loses G3
+        log.warning("kev router failed, falling back to the 70B router: %s", exc)
+        res = run(question)
+        res.errors.append(f"kev fallback: {exc}")
+    res.ms = (time.perf_counter() - t0) * 1000
+    return res

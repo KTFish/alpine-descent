@@ -626,3 +626,182 @@ def test_brand_guard_names_other_makers() -> None:
 
     assert _BRAND.search("Ist die XX-1 mit Hilti-Setzgerät kompatibel?")
     assert not _BRAND.search("Ist die XX-1 mit dem Setzgerät kompatibel? sikaflex")
+
+
+def test_definition_of_a_suffix_stays_general() -> None:
+    from src.sfs_assistant.core.slots import _DEFINE_ANY
+
+    assert _DEFINE_ANY.search("Was bedeutet das n bei XX-1n?")
+    assert _DEFINE_ANY.search("What does the S in XX-S-1 stand for?")
+    assert not _DEFINE_ANY.search("Welche Länge XX-1 für 95 mm?")
+
+
+def test_plate_question_needs_no_buildup() -> None:
+    from src.sfs_assistant.pipeline import _LEN_ASK, _PLATE_ONLY
+
+    assert _PLATE_ONLY.search("Welcher Teller passt zur XX-1?") and not _LEN_ASK.search("Welcher Teller passt zur XX-1?")
+    assert _LEN_ASK.search("Welcher Teller und welche Länge bei 160 mm?")
+
+
+def test_stainless_question_words() -> None:
+    from src.sfs_assistant.paths.describe import _STAINLESS_Q
+
+    assert _STAINLESS_Q.search("Gibt es die XX-1 in Edelstahl A4?")
+    assert _STAINLESS_Q.search("XX-1 rostfrei?")
+    assert not _STAINLESS_Q.search("Aus welchem Material ist XX-1?")
+
+
+def test_italian_thickness_is_an_application_question() -> None:
+    from src.sfs_assistant.paths.applicability import _INTENT
+
+    assert _INTENT.search("Quanto deve essere spesso il calcestruzzo minimo per XX-1?")
+
+
+def test_mit_thickness_closing_the_question_is_buildup() -> None:
+    from src.sfs_assistant.core.slots import extract
+    from src.sfs_assistant.core.types import Slots
+
+    assert extract("Welcher Teller für XX auf Beton mit 140 mm?", Slots()).build_up_mm == 140
+    assert extract("Holz mit 22 mm Schalung, welche Schraube?", Slots()).build_up_mm is None
+
+
+def test_max_clamping_length_question() -> None:
+    from src.sfs_assistant.paths.selection import _MAXCL
+
+    assert _MAXCL.search("What's the maximum clamping length for XX + YY on steel?")
+    assert _MAXCL.search("Bis zu welcher Klemmlänge geht YY?")
+    assert _MAXCL.search("Max. Klemmlänge XX?")
+    assert not _MAXCL.search("Welche Klemmlänge bei 120 mm?")
+
+
+def test_without_sleeve_and_per_box_words() -> None:
+    from src.sfs_assistant.core.slots import qtype
+    from src.sfs_assistant.paths.selection import _NO_SLEEVE
+
+    assert _NO_SLEEVE.search("wenn ich ohne Tülle arbeite")
+    assert _NO_SLEEVE.search("without a sleeve")
+    assert not _NO_SLEEVE.search("Welche Tülle für 80 mm?")
+    assert qtype("XX-1x100 magaziniert, wieviel pro Karton?") == "range_lookup"
+
+
+def test_wood_fibre_is_not_a_timber_deck() -> None:
+    from src.sfs_assistant.core.slots import extract, qtype
+    from src.sfs_assistant.core.types import Slots
+    from src.sfs_assistant.paths.applicability import _OTHER_SUB
+
+    assert extract("Kann ich XX auf Holzweichfaserplatten einsetzen?", Slots()).substrate is None
+    assert extract("Kann ich XX auf Holz einsetzen?", Slots()).substrate == "timber"
+    assert _OTHER_SUB.search("XX auf Holzfaserplatte?")
+    assert qtype("Kann ich XX auf Holz einsetzen?") != "installation"
+
+
+@pytest.mark.parametrize("q", ["Ich brauche was für Stahlbeton, Aufbau 260 mm", "XX on reinforced concrete?",
+                               "XX sur béton armé ?", "XX su cemento armato?"])
+def test_reinforced_concrete_is_concrete(q: str) -> None:
+    from src.sfs_assistant.core.slots import extract
+    from src.sfs_assistant.core.types import Slots
+
+    assert extract(q, Slots()).substrate == "concrete"
+
+
+def test_insulation_word_before_number_and_plural_selection() -> None:
+    from src.sfs_assistant.core.slots import extract, qtype
+    from src.sfs_assistant.core.types import Slots
+
+    assert extract("Quali viti per lamiera con isolamento 160 mm?", Slots()).build_up_mm == 160
+    assert extract("Welche Tülle für Holz 22 mm Schalung, Dämmung 140 mm?", Slots()).build_up_mm == 140
+    assert qtype("Quali viti per lamiera grecata?") == "selection"
+    assert qtype("Was ist ein Lastverteilteller?") == "general"
+
+
+@pytest.mark.parametrize("q", ["Ist die XX-1 für Spannbeton geeignet?", "XX-1 in Hohldielen?", "XX-1 for prestressed concrete?"])
+def test_special_concrete_is_another_substrate(q: str) -> None:
+    from src.sfs_assistant.core.slots import extract
+    from src.sfs_assistant.core.types import Slots
+    from src.sfs_assistant.paths.applicability import _OTHER_SUB
+
+    assert extract(q, Slots()).substrate is None
+    assert _OTHER_SUB.search(q)
+
+
+def test_hohldielen_is_german() -> None:
+    from src.sfs_assistant.core.lang import detect
+
+    assert detect("XX-1 in Hohldielen?") == "de"
+
+
+def test_which_substrate_and_property_words() -> None:
+    from src.sfs_assistant.paths.applicability import _WHICH_SUB
+    from src.sfs_assistant.pipeline import _PROPERTY
+
+    assert _WHICH_SUB.search("Welcher Untergrund für XX-1?")
+    assert _WHICH_SUB.search("Sur quels supports peut-on poser la XX-1 ?")
+    assert not _WHICH_SUB.search("XX-1 auf Holz?")
+    uv_q, uv_a = _PROPERTY[0]
+    assert uv_q.search("Ist XX UV-stabilisiert?") and not uv_a.search("XX is a polyamide sleeve with round head")
+
+
+def test_bare_use_question() -> None:
+    from src.sfs_assistant.pipeline import _BARE_USE
+
+    assert _BARE_USE.match("Si può usare l'XX-1?")
+    assert _BARE_USE.match("Kann ich die XX-1 verwenden?")
+    assert not _BARE_USE.match("Kann ich die XX-1 auf Holz verwenden?")
+    assert not _BARE_USE.match("can I use this on wood?")
+
+
+def test_deictic_question_with_substrate_is_vague() -> None:
+    from src.sfs_assistant.gates.probes import ProbeResult, is_vague
+
+    pr = ProbeResult(vague_p=0.75)
+    assert is_vague("can I use this on wood?", pr, known_product=False, has_context=True)
+    assert not is_vague("which fastener on wood with 120 mm?", pr, known_product=False, has_context=True)
+
+
+def test_guard_names_word_at_word_start() -> None:
+    from src.sfs_assistant.pipeline import _SITUATION, _names
+
+    assert not _names("Gründach", "Untergründe wie Stahl")
+    assert _names("Gründach", "auf Gründächern")
+    assert _SITUATION.search("Ist XX für Gründach geeignet?")
+
+
+@pytest.mark.parametrize("q", ["XX-1 auch für C50/60?", "XX-1 in C8/10?"])
+def test_concrete_class_names_concrete(q: str) -> None:
+    from src.sfs_assistant.core.slots import extract
+    from src.sfs_assistant.core.types import Slots
+
+    assert extract(q, Slots()).substrate == "concrete"
+
+
+def test_empty_insufficient_clause_dropped() -> None:
+    from src.sfs_assistant.paths.selection import _drop_empty
+
+    assert _drop_empty("Min 1,5 mm – ausreichend: A, B; nicht ausreichend: –") == "Min 1,5 mm – ausreichend: A, B"
+    assert _drop_empty("ok: A; nicht ausreichend: C") == "ok: A; nicht ausreichend: C"
+
+
+def test_deck_thickness_and_diameter_words() -> None:
+    from src.sfs_assistant.pipeline import _DECK_THICK, _DIAMETER
+
+    assert _DECK_THICK.search("XX-1 in Beton C16/20 mit 50 mm Dicke?")
+    assert not _DECK_THICK.search("Welche Tülle für 160 mm Aufbau?")
+    assert _DIAMETER.search("Welchen Durchmesser hat die XX?") and not _DIAMETER.search("XX in welchen Längen?")
+
+
+def test_comma_thickness_closing_the_question() -> None:
+    from src.sfs_assistant.core.slots import extract
+    from src.sfs_assistant.core.types import Slots
+    from src.sfs_assistant.gates import rules
+
+    assert extract("Welche Schraube für Stahltrapez 0,88 mm, isotak, 240 mm?", Slots()).build_up_mm == 240
+    assert extract("Holz, 22 mm?", Slots()).build_up_mm is None
+    hit = rules.check("Wer ist mein Ansprechpartner bei SFS?")
+    assert hit is not None and hit.category == "commercial"
+
+
+def test_no_code_from_word_ending() -> None:
+    from src.sfs_assistant.core import codes
+
+    assert codes.candidates("Welche Tülle für 50 mm Aufbau?") == []
+    assert codes.candidates("XX-1 für YY-2,5") == ["XX-1", "YY-2,5"]
