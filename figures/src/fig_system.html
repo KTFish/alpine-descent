@@ -15,9 +15,14 @@ head(155, 200, 'Question');
 text(155, 240, ['in DE, EN, FR or IT,', 'often just a', 'product code'], { size: 22 });
 
 // gates
-box(340, 140, 270, 190, { fill: '#fff3bf', seed: 12 });
-head(475, 190, 'Gates');
-text(475, 228, ['rules: price? EAN?', 'does it exist?', 'Kev router decides:', 'answer, ask or refuse'], { size: 21 });
+box(320, 100, 330, 352, { seed: 12 });
+head(485, 145, 'Gates');
+text(485, 180, ['rules: price? EAN?', 'SQL: does it exist?'], { size: 20 });
+box(338, 232, 294, 202, { fill: '#ffd8a8', fillStyle: 'hachure', seed: 25 });
+text(485, 268, 'A P E R T U S', { size: 20, font: "Georgia, serif", color: INK });
+head(485, 303, 'Kev router', { size: 29 });
+text(485, 336, ['Apertus-8B + LoRA,', 'fine-tuned by us:', 'answer, ask or refuse?'], { size: 20 });
+text(485, 414, 'one call, about 0.2 s', { size: 20, color: BLUE });
 
 // three paths
 box(690, 100, 330, 150, { fill: '#b2f2bb', fillStyle: 'hachure', seed: 13 });
@@ -32,10 +37,10 @@ box(690, 500, 330, 155, { seed: 15 });
 head(855, 545, 'Refuse or ask back');
 text(855, 582, ['price, web shop, design:', 'point to the right place;', 'build-up missing: ask'], { size: 21 });
 
-arrow(280, 235, 340, 235);
-arrow(610, 205, 690, 175);
-arrow(610, 240, 690, 375);
-arrow(610, 280, 690, 570);
+arrow(280, 235, 320, 235);
+arrow(650, 190, 690, 175);
+arrow(650, 300, 690, 375);
+arrow(650, 410, 690, 560);
 
 // verify
 box(1070, 285, 260, 180, { fill: '#a5d8ff', fillStyle: 'hachure', seed: 16 });
@@ -55,8 +60,8 @@ arrow(1020, 575, 1380, 470);
 box(30, 470, 400, 130, { fill: '#e7f5ff', seed: 18 });
 head(230, 512, 'Built once per release', { color: BLUE });
 text(230, 550, ['819 documents become pages,', 'a search index and fact tables'], { size: 21 });
-curve(330, 470, 520, 420, 690, 200);
-curve(420, 545, 560, 470, 690, 400);
+curve(430, 495, 670, 492, 672, 258);
+curve(430, 545, 600, 520, 690, 430);
 text(330, 655, ['Newest document wins: a newer memo', 'replaces the older one in the tables,', 'decided in code, not by the model'], { size: 21, color: BLUE });
 
 // human review loop
