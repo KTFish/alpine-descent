@@ -25,7 +25,7 @@ class Flags:
     """Experiment switches. Defaults = the configuration we expect to ship."""
 
     use_template_path: bool = True
-    use_dense: bool = True
+    use_dense: bool = False  # measured and cut: C5-dense -33 vs C5 -8 (docs/experiments.md)
     use_reranker: bool = False  # on once a GPU reranker service is measured (CPU too slow for 20 pairs)
     use_en_rewrite: bool = True
     use_llm_gate: bool = True  # Jan's classify_query + logprob A/B gate

@@ -1,8 +1,8 @@
 """answer(question) -> Result. The whole online pipeline with a per-stage trace.
 
-normalise -> gates in parallel (G1 rules, G2 premise, G3 LLM scope gate, EN rewrite) -> route:
-  refuse (grounded) | template (SQL rows) | clarify | rag (retrieve -> 70B claims)
--> verify -> render -> post-render number check -> confidence.
+normalise -> gates in parallel (G1 rules, G2 premise, G3 70B router, EN rewrite) -> route:
+  refuse (grounded) | template (SQL rows) | clarify | rag (retrieve -> 8B claims)
+-> verify (70B support check) -> translate claims into the question's language -> render -> post-render number check -> confidence.
 """
 
 from __future__ import annotations

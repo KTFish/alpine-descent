@@ -2,8 +2,9 @@
 
 (1) quote check: the quote fuzzy-matches the cited evidence text
 (2) number/code whitelist: every number and product code in the claim occurs in the cited evidence
-(3) 8B support gate: A/B "does the evidence support the claim?" -> p(support)   (parallel swarm)
-(4) optional 70B logprob check: may only downgrade confidence or drop a claim
+(3) support check on SETTINGS.model_judge (default the 70B): A/B "does the evidence support the claim?" -> p(support),
+    one call per claim in parallel. A failed call returns 0.5 (fails open: the claim is kept).
+(4) 70B downgrade check: runs only when the judge is not the 70B, so with the defaults it is a no-op
 A claim failing (1)+(2) or with p(support) < tau_drop is dropped. Unsupported claims never reach the user.
 """
 
