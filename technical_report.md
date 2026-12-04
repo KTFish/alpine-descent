@@ -2,7 +2,7 @@
 
 Trusted answers from SFS product documents with Apertus, for the person on the roof.
 
-- **Code:** https://github.com/KTFish/alpinedescent
+- **Code:** `[public repo URL]`
 - **Team:** Alpine Descent (Ghassen Zaara, Jan Karaś, Ahlem Trabelsi, Amine Cheikhrouhou, Jacob Behrendt)
 - **Challenge:** SFS, Product Knowledge Assistant: trusted answers from technical product documentation
 - **Event:** Hack Apertus, Basel, 4 and 5 December 2026
@@ -14,7 +14,7 @@ A roofer stands on a flat roof, holds a box of fasteners and types the product c
 
 Our assistant treats the documents as two different things. **Numbers and product data** (lengths, article numbers, which sleeve and fastener fit a given roof build-up, minimum substrate thickness, pre-drilling, availability, warranty) are parsed once into checked SQLite tables and copied into the answer from a table row, never typed by a language model. **Everything else** (installation, system questions, approvals) goes through search and Apertus: Apertus-8B writes short claims with a verbatim quote, and Apertus-70B checks each claim against the cited page with a one-token yes/no. A claim that fails a check is dropped. Before any of this, a router we fine-tuned on Apertus-8B (Kev) decides in about 0.2 s whether to answer, ask back or refuse.
 
-On our evaluation set of 231 questions (20 SFS practice questions and 211 harder synthetic ones, about half of which should get no answer), the score rose from +8 with 27 false positives at the first full run to **+104.5 with 15 false positives** (run C36), with a median answer time of **0.36 s** and 224 of 231 answers under 2 s. On 200 new questions that no one had tuned on, the assistant chose the expected outcome (answer, ask back or no answer) in **145 of 200** cases; a hand reading of the answers where it should not have answered found 3 clear false positives (Section 4).
+On our evaluation set of 231 questions (20 SFS practice questions and 211 harder synthetic ones, about half of which should get no answer), the score rose from +8 with 27 false positives at the first full run to **+104.5 with 15 false positives** (run C36), with a median answer time of **0.36 s** and 224 of 231 answers under 2 s. On 200 new questions that no one had tuned on, the assistant chose the expected outcome (answer, ask back or no answer) in **145 of 200** cases. Among the 20 answers it gave where a refusal or question was expected, we found 3 clear false positives; the other 62 answers are not graded yet (Section 4).
 
 Three answers as the user sees them (product codes replaced by placeholders):
 
@@ -48,9 +48,9 @@ Confiance IA: Faible
 
 **When it refuses.** The router refuses only at a probability of 0.90 or more, and a known product code overrides "off-topic". The assistant asks back when the substrate, the build-up thickness or the product itself is missing ("this screw"). It says "not documented" when no claim survives verification, and it calls a product nonexistent only when its family table is fully validated and the code appears on no page.
 
-**Target architecture.** Every component at runtime is open source or has open weights. The runtime needs an OpenAI-compatible Apertus v1.5 endpoint that returns token probabilities, one GPU for the Kev router (optional: without it the 70B router decides), a single SQLite file and a Python process. Today Apertus is served by CSCS through the Keera gateway, Kev runs on a team member's GPU server `[Kev host location]`, and the application runs on a laptop. On premises (architecture a) and air-gapped (architecture b) are a change of two URLs: `LLM_BASE_URL` to a self-hosted vLLM server with the open Apertus weights and `KEV_URL` to a local Kev server; the 8B model and Kev fit on one GPU, the 70B needs several data-centre GPUs or quantisation. We have not yet run a self-hosted deployment. For SFS's own cloud (Microsoft Azure, Databricks desired), ingest becomes a scheduled Databricks job that writes the same tables, Apertus and Kev run on Databricks Model Serving or a vLLM container on Azure, and the FastAPI app runs as a container behind SFS's sign-in. An Azure Swiss region gives data residency, although Azure itself is not a Swiss provider.
+**Target architecture.** Our target is (a) on premises: the whole assistant inside SFS's own infrastructure, which is a configuration change, described below. The event setup is (c) a sovereign Swiss cloud for Apertus, which CSCS serves, provided the Kev server also counts `[Kev host location]`. Every component at runtime is open source or has open weights. The runtime needs an OpenAI-compatible Apertus v1.5 endpoint that returns token probabilities, one GPU for the Kev router (optional: without it the 70B router decides), a single SQLite file and a Python process. Today Apertus is served by CSCS through the Keera gateway, Kev runs on a team member's GPU server, and the application runs on a laptop. On premises (architecture a) and air-gapped (architecture b) are a change of two URLs: `LLM_BASE_URL` to a self-hosted vLLM server with the open Apertus weights and `KEV_URL` to a local Kev server; the 8B model and Kev fit on one GPU, the 70B needs several data-centre GPUs or quantisation. We have not yet run a self-hosted deployment. For SFS's own cloud (Microsoft Azure, Databricks desired), ingest becomes a scheduled Databricks job that writes the same tables, Apertus and Kev run on Databricks Model Serving or a vLLM container on Azure, and the FastAPI app runs as a container behind SFS's sign-in. An Azure Swiss region gives data residency, although Azure itself is not a Swiss provider.
 
-**Operation.** A new document release means rerunning ingest (no model needed) and adding new memos to the supersession table. Experts check answers on the review page, which runs a list of questions through the live assistant one by one and stores a verdict per answer (correct, partial, wrong, should refuse, should ask, needless refusal), weighted like our evaluation and stamped with the code version. The verdicts, with the reviewer's notes, feed the next round of fixes.
+**Operation.** A new document release means rerunning ingest (no model needed) and adding new memos to the supersession table. For expert supervision we built a review page (tested, no expert verdicts yet), which runs a list of questions through the live assistant one by one and stores a verdict per answer (correct, partial, wrong, should refuse, should ask, needless refusal), weighted like our evaluation and stamped with the code version. The verdicts, with the reviewer's notes, are meant to feed the next round of fixes.
 
 ## 3. Use of Apertus
 
@@ -65,13 +65,14 @@ Apertus v1.5 does every language task at runtime: Apertus-70B (`swiss-ai/Apertus
 | Model (version) | Role | Used at runtime |
 |---|---|---|
 | Apertus-v1.5-70B | Claim support and relevance checks (one token); fallback router; evaluation judge | Yes |
-| Apertus-v1.5-8B | Claim writer, English search rewrite, translation | Yes |
+| Apertus-v1.5-8B | Claim writer, English search rewrite, translation; two scope gates that are logged and decide only if the router fails; the teammate baseline engine selectable in the chat page | Yes |
 | Kev: Apertus-v1.5-8B + LoRA r16 + pointer heads | Router (category, question type, vague) | Yes, default |
 | Apertus-v1.5-70B-thinking | Optional analysis pass | No (flag off) |
 | BAAI/bge-m3 | Dense retrieval | No: measured, −25 points, cut |
 | BAAI/bge-reranker-v2-m3 | Reranker | No: built, never measured |
 | OCR | None; image-only files are not searchable | No |
 | Claude Opus 5.5 (closed) | Coding assistant, synthetic evaluation questions, Kev training labels | No: development only |
+| `[other development tools used by teammates]` | Development | No |
 
 ## 4. Data and evaluation
 
@@ -92,7 +93,7 @@ Apertus v1.5 does every language task at runtime: Apertus-70B (`swiss-ai/Apertus
 
 In C36 the 231 questions ended as 53 correct answers, 80 correct refusals, 24 correct questions back, 16 partial answers, 15 false positives, 22 needless refusals, 13 needless questions and 8 cases that refused instead of asking or the reverse. The committed code (`c65d534`) is the C36 snapshot plus two narrower rules, each checked on the item that motivated it.
 
-**Unseen questions.** Because we tuned on the evaluation set for two days, we had a separate agent write 200 new questions from document pages only, without seeing our questions (90 answerable, 40 needing a question back, 70 with no documented answer; 90 German, 50 English, 30 French, 30 Italian, with typos and bare article numbers), and ran them once on the committed code. The assistant chose the expected outcome in 145 of 200; median 0.42 s, p95 2.1 s, no errors. Of the 20 questions it answered where a refusal or question was expected, a hand reading found 3 clear false positives (a question with no product named, an ambiguous "6.1 screw" answered for one variant, and a tool combination implied by two product lists), 1 off-target answer, 6 partial answers and 10 correct ones, mostly because the assistant listed all documented options instead of asking. The larger cost is caution: 23 of the 90 answerable questions were refused. The expected outcomes were written by the generating agent and not checked by a person; the answer texts of the 62 answered questions are still under review on the review page.
+**Unseen questions.** Because we tuned on the evaluation set over many rounds, we had a separate agent write 200 new questions from document pages only, without seeing our questions (90 answerable, 40 needing a question back, 70 with no documented answer; 90 German, 50 English, 30 French, 30 Italian, with typos and bare article numbers), and ran them once on the committed code. The assistant chose the expected outcome in 145 of 200; median 0.42 s, p95 2.1 s, no errors. We (the team, with Claude Code) read the 20 answers it gave where a refusal or question was expected: 3 are clear false positives (a question with no product named, a product name shared by two variants answered for one of them, and a tool combination implied by two product lists), 1 is off-target, 5 are partial and 11 are correct, mostly because the assistant listed all documented options instead of asking. The larger cost is caution: 23 of the 90 answerable questions were refused. The expected outcomes were written by the generating agent and not checked by a person; the answer texts of the 62 answered questions are not graded yet.
 
 **What we tried.**
 
