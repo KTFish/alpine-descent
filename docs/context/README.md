@@ -1,5 +1,7 @@
 # Team brief — SFS Product Knowledge Assistant
 
+**As of `d44ec57` (4 Dec 2026).** Event rules and the task, not the pipeline. How the pipeline works and why: [../decisions.md](../decisions.md); numbers: [../experiments.md](../experiments.md).
+
 Start here. One page covering what we build, the rules, and how we're judged. Details: [`sfs-kickoff-requirements.md`](sfs-kickoff-requirements.md) and [`event/`](event/).
 
 ## Setup: getting the data

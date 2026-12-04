@@ -1,5 +1,7 @@
 # How/What to Submit
 
+*Verbatim snapshot of the event page, copied 4 Dec 2026 (as of `d44ec57`). Not maintained; the source link below is authoritative.*
+
 Source: https://hackapertus.notion.site/How-What-to-Submit-b44b4fec112a83399ebb8197dc3859ff
 
 ---

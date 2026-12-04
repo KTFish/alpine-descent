@@ -1,5 +1,7 @@
 # Experiment log
 
+**As of `d44ec57` (4 Dec 2026).** No full run since C6 (`ad16d4d`); the translation step added in `d44ec57` is not yet measured on the 231 questions. The "why" behind each choice is in [decisions.md](decisions.md).
+
 Every run is listed here with commit, config, metrics and latency. Raw per-item outputs stay local in `../data/derived/runs/`, because they contain SFS content. Metrics are explained in `src/sfs_assistant/eval/`.
 
 Score: FP −3, correct answer or correct refusal +1, needless refusal or clarification −0.5. **Target: 0 false positives, p50 < 5 s, ceiling 20 s.**
@@ -26,10 +28,14 @@ Score: FP −3, correct answer or correct refusal +1, needless refusal or clarif
 | Date | Tag | Commit | Sets | Score | FP | Answer ok | Refusal ok | Clarify ok | Citation acc. | p50 / p95 s | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 12-04 | c6-vague | ad16d4d | 231, G3 + vague-question clarify, build-up/CL regex fixes, plate rows, language markers | **+17.0** | 28 | 29 (+6 partial) | 82 | 12 | 0.89 / 0.76 | 1.24 / 4.71 | Best so far. Vague questions now ask back (correct clarifications 6 → 12); FR still weakest (−6.5, 7 FP) |
-| 12-04 | c5-g3-dense | e326744 | 231, G3 v2 router, bge-m3 dense ON | −33.0 | 43 | | | | 0.85 / 0.69 | 1.32 / 3.60 | Dense retrieval adds loosely related pages; writer uses them → more FP. Cut unless re-weighted |
+| 12-04 | c5-g3-dense | e326744 | 231, G3 v2 router, bge-m3 dense ON | −33.0 | 43 | | | | 0.85 / 0.69 | 1.32 / 3.60 | Dense retrieval adds loosely related pages; writer uses them → more FP. Cut (but `use_dense` still defaults to True in `config.py`) |
 | 12-04 | c5-g3 | e326744 | 231, G3 v2 router, dense off | −8.0 | 33 | 26 (+7 partial) | 81 | 6 | 0.84 / 0.71 | 1.07 / 4.05 | Fewer needless refusals (40 vs 50) but more FP: G3 lets more questions reach the answer paths. Both C5 runs ran concurrently |
 | 12-04 | c4-all | 946368d | train+extra+synth (231), judge v2, no dense | +8.0 | 27 | 26 (+7 partial) | 84 | 4 | 0.87 / 0.73 | 0.93 / 3.15 | First run on the full set: n-suffix fix, neighbouring lengths for traps, SQL selection + hardboard paths. FP analysis pending |
-| 12-04 | c0-no-tables | uncommitted | train+extra (20), no lang hint, judge on | −4.5 | **2** | 1/11 | 5/5 | 1/1 | 3/3 doc+page | 1.53 / 3.26 | No fact tables yet → codes unresolved → 11 needless refusals. FP 1: the 8B writer distorted a paraphrase ("magnets" → "magnetic heaters"); the lenient support check let it through (p=0.99). FP 2: incomplete answer at High confidence. → strict element-wise support prompt (v2) |
+| 12-04 | c3-synth | 6014f18 | synth (211) | −54.0 | 40 | 16 (+8 partial) | 71 | 0 | 0.83 / 0.67 | 1.16 / 4.67 | First run on the synthetic set |
+| 12-04 | c3-selection | 4578749 | train+extra (20) | −5.0 | 4 | 4 | 5 | 1 | 1.00 / 1.00 | 1.51 / 3.37 | Selection-table answers; 4 FP |
+| 12-04 | c2-fixes | 4578749 | train+extra (20) | +4.0 | 2 | 6 (+1 partial) | 5 | 1 | 0.89 / 0.78 | 2.47 / 6.92 | Needless refusals 11 → 5 |
+| 12-04 | c1-tables | 4578749 | train+extra (20) | −4.5 | 2 | 1 | 5 | 1 | 1.00 / 0.67 | 2.51 / 9.33 | Same outcomes as C0 |
+| 12-04 | c0-no-tables | 423c63d + uncommitted | train+extra (20), no lang hint, judge on | −4.5 | **2** | 1/11 | 5/5 | 1/1 | 3/3 doc+page | 1.53 / 3.26 | No fact tables yet → codes unresolved → 11 needless refusals. FP 1: the 8B writer distorted a paraphrase ("magnets" → "magnetic heaters"); the lenient support check let it through (p=0.99). FP 2: incomplete answer at High confidence. → strict element-wise support prompt (v2) |
 
 ## Gate prompt probe (4 Dec, 20 practice questions, 8B A/B logprob)
 | Prompt | Technical in-scope questions with p(in) ≥ 0.5 | Out-of-scope (price, wind load, third-party) p(in) |
@@ -65,15 +71,15 @@ off-topic rule ("no domain word") now refuses only if G3 does not see a technica
 | G3 v2 70B + G1 rules (hard/soft split) | **0** | 33 | **0.75** | 390* |
 
 \* measured while a full eval ran on the gateway. Before the hard/soft split, the rules added 3 wrong rejections
-("DT-4,8 in 200 mm lieferbar?", "can I still order it?", "bestellen möglich?" are existence questions). Now
+(questions like "is product X available in length Y?", "can I still order it?", "bestellen möglich?" ask whether a product exists, not about buying it). Now
 ambiguous words (lieferbar, order, bestellen, stock) refuse only if G3 agrees; price/EAN/currency refuse directly.
 Shipped: G1 (hard) → G3 70B router → G1 soft/off-topic only with G3 agreement. The 22 out-of-scope questions the
 gate lets through still reach the grounded answer paths (mostly "not documented").
 
-## Planned ablations (in order)
-1. Template path vs RAG-only 70B.
-2. Retrieval: entity filter / BM25 / with and without EN rewrite / bge-m3 dense / reranker (recall@5, doc+page hit).
-3. Verification: number whitelist → + 8B support check → + 70B downgrade (FP vs needless refusals).
-4. Gate: Jan's tool-call gate vs Kev-style logprob A/B gate (in/out-of-scope F1, abstention rate, latency).
-5. Agentic path: Apertus-70B calling the SQL/search tools itself vs the fixed router.
-6. Tier 2 (only after FP = 0 and p50 < 5 s): thinking pass, self-consistency N=3, 8B/70B agreement, hallucination probe, LoRA gate.
+## Ablations: status
+1. Template path vs RAG-only: **not run.**
+2. Retrieval: bge-m3 dense **measured and cut** (C5, −33 vs −8). Reranker **never measured** (blocked on a GPU service). English rewrite on/off and recall@k: not run.
+3. Verification (number whitelist → + 70B support check; which checks are needed, FP vs needless refusals): **not run.**
+4. Gate: **done**, see the gate eval table above; the 70B router replaced the 8B gates. Jan's V2 gate (on `main`) not yet measured on the 231 questions.
+5. Agentic path (Apertus-70B calling the SQL/search tools itself vs the fixed router): not run.
+6. Tier 2: thinking pass, self-consistency, 8B/70B agreement and the hallucination probe not started. LoRA decision model (Kev-style, Apertus-8B): training run in progress, no result.

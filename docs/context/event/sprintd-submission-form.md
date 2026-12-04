@@ -1,5 +1,7 @@
 # sprintd submission form — «Hack Apertus» Basel
 
+*Verbatim snapshot of the event page, copied 4 Dec 2026 (as of `d44ec57`). Not maintained; the source link below is authoritative.*
+
 Source: https://app.sprintd.org/events/hack-apertus-basel (pasted by the team). See also `how-what-to-submit.md`.
 
 **Deadline: 5 December 2026, 14:30 CET (no extension).** One submission per team. Anyone on the team can edit it until the deadline. A draft is not a submission: only **Submit project** counts.

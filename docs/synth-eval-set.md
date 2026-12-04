@@ -1,8 +1,10 @@
 # Synthetic eval set (synth_v1)
 
+**As of `d44ec57` (4 Dec 2026).**
+
 211 extra eval questions, generated with Claude Opus 5.5 from the SFS documents during development (not at runtime). Each one has a gold answer, must-have facts, must-not facts and a source (document + page). A script reopened the cited page and checked every listed number and code.
 
-**The data file is not in git.** It contains extracted SFS facts: material numbers, page citations and quoted text. CLAUDE.md rule 5 and the SFS terms forbid committing that, and the repo will go public later. Ask Amine for `synth_v1.jsonl` and put it at:
+**The data file is not in git.** It contains extracted SFS facts: material numbers, page citations and quoted text. The SFS terms forbid committing that (see [context/README.md](context/README.md)), and the repo will go public later. Ask Amine for `synth_v1.jsonl` and put it at:
 
 ```
 <workspace>/data/derived/synth/synth_v1.jsonl      # i.e. $SFS_DERIVED_DIR/synth/
@@ -18,14 +20,19 @@
 Languages: DE 81, EN 64, IT 34, FR 32.
 
 ## Format
-One JSON object per line, with the same columns as `practice_set/*.xlsx`:
-`ID, Question, Language, Expected result, Category, Expected answer, Must-have facts, Must not say, Source of truth, Verified`.
+One JSON object per line, with the columns of `practice_set/*.xlsx` plus `Generator`:
+`ID, Question, Language, Expected result, Category, Expected answer, Must-have facts, Must not say, Source of truth, Generator, Verified`.
 
 ## Use
 ```bash
 uv run python -m src.sfs_assistant.eval.run --sets synth --no-lang-hint            # full pipeline
 uv run python -m src.sfs_assistant.eval.run --sets train,extra,synth --judge       # + Apertus-70B judge
-# gate only (in/out of scope): Jan's tool-call gate vs the Kev-style logprob gate
+# gate only (in/out of scope). The pipeline's gate is G1 rules + the 70B router:
+uv run python -m src.sfs_assistant.eval.gate_eval --sets train,extra,synth --gate src.sfs_assistant.gates.probes:gate_fn_with_rules
+# baselines: router alone, router on 8B, rules alone, Jan's tool-call gate, 8B A/B logprob gate
+uv run python -m src.sfs_assistant.eval.gate_eval --sets train,extra,synth --gate src.sfs_assistant.gates.probes:gate_fn
+uv run python -m src.sfs_assistant.eval.gate_eval --sets train,extra,synth --gate src.sfs_assistant.gates.probes:gate_fn_8b
+uv run python -m src.sfs_assistant.eval.gate_eval --sets train,extra,synth --gate src.sfs_assistant.gates.probes:rules_gate_fn
 uv run python -m src.sfs_assistant.eval.gate_eval --sets train,extra,synth --gate src.sfs_assistant.gates.llm_gate:jan_gate_fn
 uv run python -m src.sfs_assistant.eval.gate_eval --sets train,extra,synth --gate src.sfs_assistant.gates.llm_gate:ab_gate_fn
 ```

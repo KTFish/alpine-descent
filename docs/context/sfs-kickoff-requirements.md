@@ -1,5 +1,7 @@
 # SFS kickoff, 4 Dec 2026: requirements & takeaways
 
+**As of `d44ec57` (4 Dec 2026).** Sections 1–8 are meeting notes and stay as recorded. Only the checklist at the end is updated with the build status.
+
 Our notes from the SFS challenge kickoff with the SFS mentor. The short version is in [README.md](README.md).
 
 ## 1. Final test (5 Dec, at the SFS pitch): build for this first
@@ -64,12 +66,12 @@ Our notes from the SFS challenge kickoff with the SFS mentor. The short version 
 - The idea for this chatbot came bottom-up from SFS end users.
 
 ## Design implications (our checklist)
-- [ ] Batch runner: file (xlsx/json/xml) in, file out with question, answer, sources, `started_at`, `finished_at`, `duration_s`, measured for real
-- [ ] Chat UI with streaming and progress steps; first visible feedback within about 2 s
-- [ ] Hybrid retrieval (product numbers and codes need exact/BM25 match, plus multilingual embeddings), metadata for doc type, date, version and language
-- [ ] "Newest wins" resolution on doc date and version before generation
-- [ ] Grounded answer with a citation per claim (doc and page); a verification step that rejects unsupported claims, so false positives go to "not certain"
-- [ ] Explicit refusal paths: out of scope, price or web-shop info, not in docs, and clarifying question when key inputs are missing (substrate, build-up thickness, …)
-- [ ] Confidence line in the user's language (Hoch/Mittel/Niedrig) based on retrieval and verification signals, not on the model's own guess
-- [ ] Self-eval on the training and extra sets with must-have / must-not-say checks; report the numbers in the pitch
+- [x] Batch runner: file (xlsx/json/xml) in, file out with question, answer, sources, `started_at`, `finished_at`, `duration_s`, measured for real (`batch.py`)
+- [x] Chat UI with streaming and progress steps (`server.py` + `web/`, Server-Sent Events). Time to first feedback not yet measured.
+- [ ] Hybrid retrieval: exact codes + BM25 and document metadata are built. Multilingual embeddings (bge-m3) were measured and cut (C5, see `docs/decisions.md` §4); an English rewrite of the question covers part of the cross-language gap.
+- [ ] "Newest wins" (partial): superseded documents are demoted and supersession notes are cited; a filter within a document family is not built.
+- [x] Grounded answer with a citation per claim (doc and page) and per-claim verification; unsupported claims are dropped
+- [x] Explicit refusal paths: out of scope, price or web-shop info, not documented, and clarifying questions for missing product, substrate or build-up
+- [x] Confidence line in the user's language, computed from verification signals, not from the model's own guess
+- [x] Self-eval on the training, extra and synthetic sets with must-have / must-not-say checks (`docs/experiments.md`)
 - [ ] Architecture slide: Apertus core, open-weights helpers only, path to Azure / internal cloud

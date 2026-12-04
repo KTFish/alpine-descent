@@ -1,5 +1,7 @@
 # Inference access & credits (sprintd perks, after check-in)
 
+*Verbatim snapshot of the event page, copied 4 Dec 2026 (as of `d44ec57`). Not maintained; the source link below is authoritative.*
+
 Source: sprintd event page (pasted by the team)
 
 ---
