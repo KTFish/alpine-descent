@@ -80,15 +80,19 @@ const DIAGRAM = `flowchart TD
   G1 --> RT{"Weg wählen"}
   G2 --> RT
   G3 --> RT
+  RT -->|"„gibt's die noch?“ + Eintrag in Ersetzt-Tabelle"| AV["Verfügbarkeit aus SQL<br/>ersetzt / umbenannt / gestrichen<br/>mit Datum, Dokument, Seite"]
+  RT -->|"Garantie für Produkt X"| WAR["Garantie aus SQL<br/>Garantiedokumente des Produkts"]
   RT -->|"Preis · Shop · Windlast · fremd"| REF["Begründete Ablehnung<br/>+ Verweis (Webshop, Roof Calculator)"]
   RT -->|"Code / Länge existiert nicht"| PREM["Fallen-Antwort aus SQL<br/>dokumentierte Spanne + nächste Längen"]
   RT -->|"Mat.-Nr. · Längen · Tülle für Aufbau · Hartplatte"| TPL["SQL-Vorlage<br/>Zeilen aus Faktentabellen"]
-  RT -->|"vage · Produkt / Untergrund fehlt"| CLR["Rückfrage"]
-  RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>RRF · neueste Version gewinnt · Top 8"]
+  RT -->|"vage · Produkt / Untergrund / Länge fehlt"| CLR["Rückfrage"]
+  RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>+ ETA / DoP / Garantie-Dokumente, wenn gefragt<br/>RRF · neueste Version gewinnt · Top 8"]
   RW -.-> RET
   RET --> GEN["Aussagen schreiben · Apertus-8B<br/>JSON: Text, Quelle, Zitat"]
   GEN --> VER["Prüfen je Aussage<br/>Zitat passt · Zahlen / Codes in Quelle<br/>Stützt die Quelle? · Apertus-70B (bei Fehler: verwerfen)"]
   TPL --> VER
+  AV --> VER
+  WAR --> VER
   PREM --> VER
   VER -->|"nichts übrig"| ND["Nicht dokumentiert<br/>+ Support-Verweis"]
   VER --> TR["Übersetzen in Fragesprache · Apertus-8B<br/>erneut geprüft"]
@@ -99,7 +103,7 @@ const DIAGRAM = `flowchart TD
   classDef llm fill:#2a2346,stroke:#8a7bff,color:#e8e6ff
   classDef sql fill:#1f3329,stroke:#2fb47c,color:#dff5ea
   class G3,RW,GEN,TR llm
-  class G2,PREM,TPL sql
+  class G2,PREM,TPL,AV,WAR sql
 `;
 const dark = !matchMedia('(prefers-color-scheme: light)').matches;
 mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict', flowchart:{ htmlLabels:true, curve:'basis' } });
@@ -129,6 +133,10 @@ function pathOf(trace, route, lang) {
     if (st.translate) ids.push('TR');
     if (route === 'refuse') { ids.push('ND'); reason = 'Suche + Prüfung: keine Aussage hat die Prüfung bestanden → „nicht dokumentiert“'; }
     else reason = 'Kein fester Weg passte → Suche in den Dokumenten, Apertus-8B schreibt, Apertus-70B prüft';
+  } else if (routed === 'template' && (st.route || {}).path === 'availability') {
+    ids.push('AV', 'VER'); reason = 'Frage nach Verfügbarkeit: Antwort aus der Tabelle ersetzter / gestrichener Produkte (SQL)';
+  } else if (routed === 'template' && (st.route || {}).path === 'warranty') {
+    ids.push('WAR', 'VER'); reason = 'Garantiefrage zu einem Produkt: Antwort aus den Garantiedokumenten (SQL)';
   } else if (routed === 'template') {
     ids.push(premiseHit ? 'PREM' : 'TPL', 'VER');
     if (route === 'refuse') ids.push('ND');
