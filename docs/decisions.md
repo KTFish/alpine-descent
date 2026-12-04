@@ -49,7 +49,7 @@ Flags live in `config.py` (`Flags`) and can be overridden with `SFS_FLAG_<NAME>=
 | **Code** | `gates/rules.py` (G1), `gates/premise.py` (G2), `gates/probes.py` (G3), `core/slots.py`; routing order in `pipeline.py` |
 | **Why** | On 231 questions the router wrongly refuses **0** answerable questions and catches 33 of 55 out-of-scope ones, in about 0.3 s. The LLM only decides *what kind* of question it is; facts stay with SQL. The vagueness question makes vague questions ask back instead of answering. C6 (vagueness question plus slot-regex and language-detection fixes) raised correct clarifications from 6 to 12 and the score from −8 to +17. |
 | **Lost** | Jan's 8B tool-call gate (`src/gate.py`, 48 answerable questions refused), rules alone (44), the 8B A/B logprob gate (18), an 8B swarm of yes/no questions (chance level: it says "no" almost every time), the 8B multiple-choice router (catches only 12). Jan's gate and the 8B A/B gate (`gates/llm_gate.py`) still run and are logged; they decide only when G3 is unavailable. |
-| **Open** | Jan's V2 two-stage gate (on `main`, not merged here) has not been run on the 231 questions. A Kev-style LoRA decision model on Apertus-8B is training; no result yet. |
+| **Open** | Jan's V2 two-stage gate (on `main`, not merged here) has not been run on the 231 questions. A Kev-style LoRA decision model on Apertus-8B ties the 70B router on the 231 questions (0 wrongly refused, 33 caught); not used, since the gateway cannot serve adapters (experiments.md). |
 | **Status** | decided |
 
 ## 3. Answer paths (SQL template vs RAG)
@@ -77,7 +77,7 @@ Flags live in `config.py` (`Flags`) and can be overridden with `SFS_FLAG_<NAME>=
 | **Choice** | Apertus-8B writes structured claims: JSON with `answerable` (yes / partial / no) and at most 6 claims, each with an evidence id and a verbatim quote (≤ 100 characters). Apertus-70B judges them (§6). Since `d44ec57`, kept claims that are not in the question's language are translated by the 8B; a translation is kept only if its numbers and codes match and the 70B support check still accepts it against the same evidence; otherwise the verified original stays. The writer's free-text clarifying question is replaced by a slot template. |
 | **Code** | `paths/rag.py` (`generate`, `translate_claims`, `rewrite_en`); models in `config.py` (`model_writer`, `model_judge`) |
 | **Why** | The 70B decodes at about 10 tok/s, so a 400-token answer takes about 39 s. The 8B runs at about 160 tok/s. The 70B is used where only one output token is needed (gates, support checks), and there it is as fast as the 8B. Translation: in C6, 7 of 39 RAG answers to DE/FR questions came back in English; asking for the language inside the writer prompt made the 8B drop values, so translation is a separate, re-verified step. |
-| **Open** | Tier 2 (thinking pass, self-consistency, 8B/70B agreement): not started. LoRA decision model: training run in progress, no result. |
+| **Open** | Tier 2 (thinking pass, self-consistency, 8B/70B agreement): not started. LoRA decision model: trained, ties the 70B router; not deployed (no GPU at runtime). |
 | **Status** | decided (writer/judge split); translation step not yet measured in a full run |
 
 ## 6. Verification

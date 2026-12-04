@@ -82,4 +82,20 @@ gate lets through still reach the grounded answer paths (mostly "not documented"
 3. Verification (number whitelist → + 70B support check; which checks are needed, FP vs needless refusals): **not run.**
 4. Gate: **done**, see the gate eval table above; the 70B router replaced the 8B gates. Jan's V2 gate (on `main`) not yet measured on the 231 questions.
 5. Agentic path (Apertus-70B calling the SQL/search tools itself vs the fixed router): not run.
-6. Tier 2: thinking pass, self-consistency, 8B/70B agreement and the hallucination probe not started. LoRA decision model (Kev-style, Apertus-8B): training run in progress, no result.
+6. Tier 2: thinking pass, self-consistency, 8B/70B agreement and the hallucination probe not started. LoRA decision model (Kev-style, Apertus-8B): trained, see below. Matches the 70B router; not wired in (no GPU at runtime).
+
+## Kev decision model on Apertus-v1.5-8B (4 Dec, HF Jobs A100, 35 min, about $1.50)
+Kev (github.com/jaredpalmer/kev @0588f85) with the parlamentsthemen Apertus patch plus our delimiter fix: a LoRA rank-16 adapter plus pointer heads on the frozen base, trained on 870 question → label records (category, question type, underspecified; written by a Claude agent from the practice-set style, no test_5) + 2,500 replay records from Kev's public suite, 2 epochs. Loss went from 1.5 to 0.35. Apertus v1.5 is multimodal; the job extracts a text-only checkpoint first and runs transformers 5.26. The adapter was never uploaded; the private job dataset was deleted afterwards.
+
+| | Kev 8B (trained) | 70B router (G3) | 8B router (untrained) |
+|---|---|---|---|
+| Held-out 108, category accuracy | **0.889** | 0.806 | 0.769 |
+| Held-out, question-type accuracy (technical only) | **0.826** | 0.652 | 0.478 |
+| Held-out, refuse at p ≥ 0.90: false refusals / caught of 39 | 1 / **22** | 0 / 20 | 0 / 6 |
+| 231 eval questions, refuse at p ≥ 0.90: wrongly refused / caught of 55 | **0 / 33** | **0 / 33** | 1 / 12 |
+| 231, p ≥ 0.70 | 5 / 37 | | |
+
+Calibration on the dev split: temperature 1.29 (slightly overconfident); ECE 0.04 on held-out. With that temperature, p ≥ 0.90 catches 30 instead of 33.
+
+**Read:** a trained 8B adapter does as well as the 70B router on our questions, and better on the in-distribution held-out set (question types especially). The held-out set comes from the same generator as the training data, so the 231 eval questions are the fairer comparison: a tie. **Not used at runtime:** the gateway cannot serve a LoRA adapter, and we have no GPU for the batch run. It stays a result for the report: the routing decision can move from a 70B to an 8B on a single GPU. Inference latency per question was not measured.
+
