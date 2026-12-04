@@ -45,11 +45,9 @@ build/
 apm_modules/
 
 # Per harness primitives
-.agents/
 .gemini/
 .github/agents/
 .github/instructions/
-.claude/
 .cursor/
 
 AGENTS.md
