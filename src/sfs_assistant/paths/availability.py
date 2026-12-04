@@ -33,7 +33,10 @@ AVAILABILITY = re.compile(
     r"encore (?:disponible|vendu|en vente|au catalogue|fabriqué)|"
     r"(?:peut-on|on peut) encore (?:commander|acheter)|n'est plus (?:disponible|vendu|proposé)|"
     r"c'è ancora|ci sono ancora|si trova ancora|ancora (?:disponibile|in vendita|a catalogo|prodott\w)|"
-    r"si può ancora (?:ordinare|comprare)|fuori produzione|non (?:è )?più (?:disponibile|in vendita))",
+    r"si può ancora (?:ordinare|comprare)|fuori produzione|non (?:è )?più (?:disponibile|in vendita)|"
+    # "RP50 x 120n ist das noch aktuell oder ersetzt?" (loop round 14: RAG wrote "im aktuellen Angebot" + 8 pages)
+    r"noch aktuell|\boder ersetzt|abgelöst|still current|been replaced|superseded|obsolete|"
+    r"toujours d'actualité|(?:été|est) remplacé|ancora attuale|(?:stato|è) sostituit)",
     re.I,
 )
 
@@ -59,6 +62,46 @@ TEXT = {
         "it": "{old} è la vecchia denominazione; dal {date} il prodotto si chiama {new}",
     },
 }
+
+
+LISTED = {
+    "de": "{p} ist im {doc} aufgeführt (Art.-Nr. {a}); eine Ablösung oder Streichung ist in den Produktänderungs-Infos "
+          "nicht dokumentiert",
+    "en": "{p} is listed in the {doc} (art. no. {a}); no replacement or discontinuation is documented in the product "
+          "change notices",
+    "fr": "{p} figure dans le {doc} (n° art. {a}) ; aucun remplacement ni retrait n'est documenté dans les infos de "
+          "modification produit",
+    "it": "{p} è elencato nel {doc} (n. art. {a}); nessuna sostituzione o eliminazione è documentata nelle note di "
+          "modifica prodotto",
+}
+
+
+def _listed(pr: PremiseResult, lang: Lang) -> Draft | None:
+    """Asked "still current?" and no change row: say where the exact code is listed, newest catalogue first.
+
+    Confidence Mittel: a missing change row is not proof that nothing changed."""
+    exact = [r for r in pr.resolved if r.exists]
+    if len(exact) != 1:
+        return None
+    r = exact[0]
+    rows = [dict(x) for x in facts._q(
+        "SELECT a.*, d.doc_date FROM cat_article a JOIN docs d ON d.doc_id=a.doc_id "
+        "WHERE a.code_key IN (?, ?) AND a.art_no IS NOT NULL ORDER BY a.catalogue = ? DESC, d.doc_date DESC, a.page",
+        (r.key, codes.strip_n(r.key), "it" if lang == "it" else "de"))]  # article numbers differ per national catalogue
+    if not rows:
+        return None
+    a = rows[0]
+    src = facts.source_for(a["doc_id"], a.get("page"), a.get("page_pdf"))
+    doc = facts.doc_meta(a["doc_id"]).get("title") or src.label
+    ev_text = f"{a['product_code']} | art. no. {a['art_no']} | {doc}"
+    ev = EvidenceItem(id="E1", kind="row", source=src, text=ev_text, table="cat_article", row=a)
+    s = LISTED[lang].format(p=a["product_code"], doc=doc, a=a["art_no"])
+    d = Draft(route="template", confidence="Mittel")
+    d.evidence.append(ev)
+    d.claims.append(Claim(text=s, evidence_ids=[ev.id], quote=ev_text))
+    d.sentences.append(f"{s} ({src.label}).")
+    d.notes.append("availability")
+    return d
 
 
 def asks_availability(question: str) -> bool:
@@ -124,6 +167,8 @@ def availability_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft |
         seen.update({r["id"], k})
         uniq.append(r)
     if not uniq:
+        # no change row: say nothing. "Listed, no change documented" was wrong when the change table missed a memo
+        # (C17 SY-041: a discontinued plate); _listed() is kept for when the table is complete
         return None
     # one sentence per memo + change + date + successor: "IF80-S / IF80-L was discontinued"
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}

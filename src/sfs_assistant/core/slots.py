@@ -33,7 +33,7 @@ BOARDS = ("aquapanel", "densdeck", "fermacell", "powerpanel", "solarrock")
 
 _BUILDUP = re.compile(
     r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:d'|di\s+|de\s+)?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|[a-zäöüß]*dämmung|insulation|isolant|isolamento|eps|xps|pir|pur|mineralwolle|steinwolle|glaswolle|laine|lana|"
-    r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore)"
+    r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore|pacchetto|complexe)"
     r"\D{0,15}(\d{2,3})\s*mm"
     # bare number right after the term, no unit: "Aufbau 150", "CL 125" (not part of a code or a longer number)
     r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore)\s*(?:von|of|de|di|=|:)?\s*(\d{2,3})(?![\d×x]|[,.]\d)"
@@ -64,7 +64,7 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
                                 r"pieces per (?:box|pack)|pcs per|par carton|combien de pi|pezzi per|quanti pezzi|"
                                 r"codice|länge|lengths?|longueur|lunghezz|verpackungseinheit|\bve\b|\bpu\b|"
                                 r"packaging|bis zu welcher", re.I)),
-    ("selection", re.compile(r"welche (?:tülle|schraube|befestiger|tia|länge)|which (?:sleeve|screw|fastener|length)|"
+    ("selection", re.compile(r"welche[rnms]? (?:tülle|schraube|befestiger|tia|länge)|which (?:sleeve|screw|fastener|length)|"
                              r"quelle (?:douille|vis|longueur)|quale (?:boccola|vite|lunghezza)|brauche ich|"
                              r"aufbau|build[- ]?up|stress plate|lastverteilteller", re.I)),
     ("compatibility", re.compile(r"passt|fits?\b|compatib|kombinier|verwenden auf|use (?:it |this )?on|"
@@ -76,7 +76,9 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
 
 _MATERIAL = re.compile(
     r"edelstahl\w*|kohlenstoffstahl\w*|\w*stahlschraube\w*|stainless(?:[- ]steel)?|carbon[- ]steel|"
-    r"acier (?:au carbone|inoxydable|inox)|inox\w*|acciaio (?:al carbonio|inox\w*|inossidabile)",
+    r"acier (?:au carbone|carbone|inoxydable|inox)|inox\w*|acciaio (?:al carbonio|carbonio|inox\w*|inossidabile)|"
+    # "vis acier carbone" / "viti in acciaio" (C17 SY-086 read a steel deck): the screw's material, not the deck
+    r"(?:vis|viti|vite|schrauben?|screws?)\s+(?:en\s+|in\s+|aus\s+|d'|di\s+)?(?:acier|acciaio|stahl|steel)",
     re.I,
 )
 SLEEVE_WORD = re.compile(r"tülle|\bsleeve|douille|boccol|hülse")

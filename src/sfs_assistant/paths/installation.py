@@ -16,6 +16,7 @@ from ..core import codes
 from ..core.types import Claim, EvidenceItem, Lang, Slots
 from ..gates.premise import PremiseResult
 from ..retrieval import facts
+from . import applicability
 from .base import Draft
 from .guards import foreign
 
@@ -55,6 +56,10 @@ W = {
                    "en": "hammer drill of weight class {kg} kg, impact energy ≤ {j} J, hammer function without rotation",
                    "fr": "perforateur de classe {kg} kg, énergie de frappe ≤ {j} J, frappe sans rotation",
                    "it": "martello perforatore classe {kg} kg, energia d'impatto ≤ {j} J, percussione senza rotazione"},
+    "no_rot": {"de": "mit demselben Bohrhammer, Schlagfunktion ohne Drehung",
+               "en": "with the same hammer drill, hammer function without rotation",
+               "fr": "avec le même perforateur, frappe sans rotation",
+               "it": "con lo stesso martello perforatore, percussione senza rotazione"},
     "or": {"de": " oder ", "en": " or ", "fr": " ou ", "it": " o "},
     "head": {"de": "Laut Produktdatenblatt {p}", "en": "Per the {p} product sheet", "fr": "Selon la fiche produit {p}",
              "it": "Secondo la scheda prodotto {p}"},
@@ -107,9 +112,12 @@ def _sheet_page(fam: str) -> dict[str, Any] | None:
         "SELECT p.page_uid, p.doc_id, p.page_pdf, p.text, d.title FROM pages p JOIN docs d ON d.doc_id=p.doc_id "
         "WHERE d.role='core' AND d.title LIKE 'Product Sheet%' AND p.text LIKE '%Recommendations for Installation%'"
     ):
-        tk = codes.key((r["title"] or "").replace("Product Sheet", "").replace("System", "").replace("Sarnafast", ""))
-        if tk.startswith(fam) and (len(tk) == len(fam) or not tk[len(fam)].isalnum()):
-            return dict(r)
+        name = (r["title"] or "").replace("Product Sheet", "").replace("System", "").replace("Sarnafast", "")
+        # "<A> / <B>" titles: one sheet for two products (loop round 13: the joined key never matched <A>)
+        for part in name.split("/"):
+            tk = codes.key(part)
+            if tk.startswith(fam) and (len(tk) == len(fam) or not tk[len(fam)].isalnum()):
+                return dict(r)
     return None
 
 
@@ -119,7 +127,15 @@ def installation_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang)
     fams = {r.family for r in pr.resolved if r.family}
     if len(fams) != 1:
         return None
-    page = _sheet_page(next(iter(fams)))
+    fam = next(iter(fams))
+    if sl.substrate:
+        # "Quale avvitatore per DT-6,3 su lamiera?" (loop round 13): the sheet is for concrete only; its setting
+        # instructions read like a yes for steel. Answer the substrate question instead (not listed + alternatives).
+        subs = {applicability._slot(r["substrate"]) for r in facts._q(
+            "SELECT substrate FROM product_application WHERE family_key=?", (fam,))} - {None}
+        if subs and sl.substrate not in subs:
+            return applicability.applicability_answer(question, sl, pr, lang, force=True)
+    page = _sheet_page(fam)
     blk = _block(page["text"]) if page else None
     if not blk:
         return None
@@ -131,7 +147,9 @@ def installation_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang)
         parts.append(W["pre_sub"][lang])
     if f.get("tools"):
         parts.append(W["fix_tool"][lang].format(t=W["or"][lang].join(f["tools"])))
-    if "fix_hammer" in f:
+    if "fix_hammer" in f and f["fix_hammer"] == f.get("pre_hammer"):
+        parts.append(W["no_rot"][lang])  # same hammer class as for pre-drilling: only the mode differs
+    elif "fix_hammer" in f:
         parts.append(W["fix_hammer"][lang].format(kg=f["fix_hammer"][0], j=f["fix_hammer"][1]))
     if f.get("rpm"):
         want = _SLOT_KEY.get(sl.substrate or "")

@@ -7,6 +7,7 @@ for an unlisted substrate it says "not listed" (a fact about the document), neve
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from typing import Any
@@ -60,7 +61,9 @@ _INTENT = re.compile(
     r"\buse\b|usable|suitable|possible|\binto\b|\bwork|convient|utilis|possible|adatt|usare|utilizz|va bene|"
     r"marche|fonctionne|funziona|klappt|passt|taugt|\bfit|\bok\?|"
     r"wie tief|how deep|setztiefe|setting depth|profondeur|profondit|qualität|quality|qualité|qualità|"
-    r"dicke|thickness|épaisseur|spessore|mindest|minimum|\bmin\b|bohr|drill|perç|forat|forar|preforo|punta",
+    r"dicke|thickness|épaisseur|spessore|mindest|minimum|\bmin\b|bohr|drill|perç|forat|forar|preforo|punta|"
+    # "TPR-L-6,3 auf Holz zulässig?" (loop round 13); the answer only reports what is listed, never "forbidden"
+    r"zulässig|zugelassen|erlaubt|\bdarf|allowed|permitted|approved|admissible|autoris|admis|ammess|consentit",
     re.I,
 )
 _EXTRA = {
@@ -151,8 +154,63 @@ def _below_min(question: str, sl: Slots, r: dict[str, Any]) -> tuple[float, floa
     return (small[0], t_min) if small else None
 
 
-def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
-    if sl.substrate not in SUB_NAME or pr.issues or not _INTENT.search(question) or _NOT_APPLIC.search(question):
+# substrates no SFS flat-roof sheet lists ("Kann ich TIA auch in Ziegel verwenden?" got the substrate clarify, loop
+# round 15): the answer is the sheet's own substrate list, said as "not documented", never "forbidden"
+_OTHER_SUB = re.compile(r"\b(?:ziegel\w*|mauerwerk|backstein|klinker|kalksandstein|brick\w*|masonry|brique\w*|"
+                        r"maçonnerie|mattone|mattoni|muratura|laterizio|gips\w*|plaster\w*|plâtre|gesso|"
+                        r"naturstein|natural stone|pierre naturelle|pietra naturale|glas|glass|verre|vetro)\b", re.I)
+
+
+_VALUE = re.compile(r"durchmesser|diameter|diamètre|diametro|setztiefe|setting depth|wie tief|how deep|profondeur|"
+                    r"profondit|bohrloch|pilot hole|bohrlochtiefe|einschraubtiefe|embedment", re.I)
+
+
+def only_substrate(pr: PremiseResult) -> str | None:
+    """The one substrate slot that every named product with an Application table lists, if exactly one."""
+    found: set[str] = set()
+    for fam in {r.family for r in pr.resolved if r.family and r.family_known}:
+        subs = {_slot(r["substrate"]) for r in facts._q("SELECT substrate FROM product_application WHERE family_key=?",
+                                                         (fam,))} - {None}
+        found |= subs  # type: ignore[arg-type]
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def _other_substrate(word: str, pr: PremiseResult, lang: Lang) -> Draft | None:
+    fams = {r.family for r in pr.resolved if r.family}
+    if len(fams) != 1:
+        return None
+    fam = next(iter(fams))
+    rows = [dict(r) for r in facts._q("SELECT * FROM product_application WHERE family_key=?", (fam,))]
+    rows = [r for r in rows if _slot(r["substrate"])]
+    if not rows:
+        return None
+    names: list[str] = []
+    for r in rows:
+        n = SUB_NAME[_slot(r["substrate"]) or "concrete"][lang]
+        if n not in names:
+            names.append(n)
+    p = rows[0]["family_code"]
+    txt = NO[lang].format(p=p, lst=", ".join(names), sub=word, verb="ist" if len(names) == 1 else "sind")
+    d = Draft(route="template", confidence="Hoch", refusal_category="not_documented")
+    ev = _row_evidence("E1", rows[0], "product_application", _ev_text(p, rows))
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} {_cite(ev)}.")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    return d
+
+
+def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang, force: bool = False) -> Draft | None:
+    """force: skip the intent checks (a caller already knows the asked substrate is not on the sheet)."""
+    if sl.substrate is None and not sl.board and _VALUE.search(question):
+        # "What drill bit diameter for TI-T25-6,3?" (loop round 17): a value of a one-substrate product
+        only = only_substrate(pr)
+        if only:
+            sl = dataclasses.replace(sl, substrate=only)
+    if sl.substrate is None and not sl.board and not pr.issues and _INTENT.search(question):
+        m = _OTHER_SUB.search(question)
+        if m and not foreign(question):
+            return _other_substrate(m.group(0), pr, lang)
+    if sl.substrate not in SUB_NAME or pr.issues or (not force and (not _INTENT.search(question) or _NOT_APPLIC.search(question))):
         return None
     if foreign(question):
         return None
@@ -225,6 +283,8 @@ _PUMICE = re.compile(r"bims|pumice|ponce|pomice", re.I)
 
 
 def _index_answer(question: str, sl: Slots, fam: str, lang: Lang) -> Draft | None:
+    if _VALUE.search(question):
+        return None  # the index has marks, no depths or diameters ("LBS-S Setztiefe in Porenbeton?", loop round 17)
     rows = [dict(r) for r in facts._q("SELECT * FROM cat_product_index WHERE family_key=?", (fam,))]
     if not rows:
         return None

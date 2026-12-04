@@ -8,6 +8,7 @@ normalise -> gates in parallel (G1 rules, G2 premise, G3 70B router, EN rewrite)
 from __future__ import annotations
 
 import concurrent.futures as cf
+import dataclasses
 import logging
 import re
 import time
@@ -40,6 +41,8 @@ _WARRANTY_DURATION = re.compile(
     re.I,
 )
 # "for my roof / unser Dach / mon toit / il mio tetto": the user wants a length for their own build-up
+_ASKS_MATNO = re.compile(r"art(?:ikel)?\.?[- ]?n(?:r|o|umm?er)|mat(?:erial)?\.?[- ]?n(?:r|o|umm?er)|item (?:no|number)|"
+                         r"numéro d'article|n° (?:d')?art|codice (?:articolo|materiale)|numero (?:di )?articolo", re.I)
 _FOR_MY_ROOF = re.compile(
     r"\b(?:for|on)\s+(?:my|our|the)\s+(?:roof|build[- ]?up|deck)"
     r"|\b(?:für|auf)\s+(?:mein|meine|meinen|unser|unsere|unseren|das|den)\s+(?:dach|aufbau|flachdach)"
@@ -262,12 +265,24 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # "FI-R-20 für Bitumenbahn geeignet?" names the product and a membrane: retrieval, not "which product?"
         draft = refusal.clarify(lang, "ask_both_codes" if not pr.resolved else "ask_product")
         deterministic = True
+    if draft is None and qt == "matno_lookup" and not sl.mat_nos and any(r.exists for r in pr.resolved) \
+            and _ASKS_MATNO.search(q) and FLAGS.use_template_path:
+        # "BS-6,1 x 300 Art.-Nr.?" (loop round 18): code -> number is the range table's row, not the writer's
+        draft = template.range_answer(pr, q, sl, lang)
+        deterministic = draft is not None
     if draft is None and qt == "range_lookup" and pr.resolved and FLAGS.use_template_path:
         draft = template.range_answer(pr, q, sl, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path and hardboard.is_predrill_question(q, sl):
         draft = _safe(hardboard.hardboard_answer, q, sl, lang)
         deterministic = draft is not None
+    if (draft is None and qt == "selection" and not sl.substrate and not sl.board and sl.build_up_mm is not None
+            and FLAGS.use_template_path):
+        # "Welche Länge DT-S-4,8 für 100 mm Aufbau mit RP50n?" (loop round 16): the named fastener's sheet lists one
+        # substrate only, so it is the substrate (the answer says "auf Beton" in every row)
+        only = applicability.only_substrate(pr)
+        if only:
+            sl = dataclasses.replace(sl, substrate=only)
     if draft is None and qt == "selection" and sl.substrate and FLAGS.use_template_path:
         # selection tables are read by SQL only; no LLM row picking (eval: 8B picked wrong rows -> FP)
         draft = _safe(selection.selection_answer, q, sl, pr, lang)
@@ -278,7 +293,8 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         draft = refusal.clarify(lang, "ask_substrate")
         draft.clarifying_question = (draft.clarifying_question or "") + " " + t("ask_buildup", lang)
         deterministic = True
-    if draft is None and qt == "selection" and not sl.substrate and not sl.board and sl.build_up_mm is not None:
+    if (draft is None and qt == "selection" and not sl.substrate and not sl.board and sl.build_up_mm is not None
+            and not pr.resolved):  # a named product decides the substrate itself (C16 SY-156 "TPR-6,3 pour 100 mm")
         # "Welche Schraube brauch ich für 160 mm Dämmung?": the build-up is known, the substrate decides the fastener.
         # Ask only; the writer path ended in "nothing found" + this question (user review, round 11)
         draft = refusal.clarify(lang, "ask_substrate")

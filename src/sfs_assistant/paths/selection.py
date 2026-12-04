@@ -61,10 +61,17 @@ T = {
 }
 
 
+_WORDLIKE = {"IF", "IT", "ID", "TI", "IG", "TS"}
+_KNOWN_FAM = {"TIA", "TI", "DT", "DTS", "BS", "IR", "RP", "FIR", "SBT", "SFT", "TPA", "IT", "TS", "IG", "IF", "ID", "IRD", "IR2", "IR3"}
+
+
 def _hints(question: str, pr: PremiseResult) -> set[str]:
     """Fastener/sleeve family prefixes named in the question (TIA, TI, DT, DTS, RP, FIR...)."""
     hints = {codes.key(r.family or r.key) for r in pr.resolved}
-    for tok in re.findall(r"\b[A-Za-z]{2,4}(?:-[A-Za-z])?\b", question):
+    # one trailing digit: "IR2" / "IR3" are family names too ("which sleeve ... with IR2?" got BS rows, loop round 15)
+    for tok in re.findall(r"\b[A-Za-z]{2,4}\d?(?:-[A-Za-z])?\b", question):
+        if tok.islower() and tok.upper() in _WORDLIKE:
+            continue  # "if", "it", "id", Italian "ti": words, not the IF/IT/ID/TI families
         hints.add(codes.key(tok))
     return {h for h in hints if h}
 
@@ -263,7 +270,9 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     hints = _hints(question, pr)
     # a sleeve word picks the sleeve tables when no system is named ("boccola per 180 mm su lamiera, quale?"); only
     # here, not as a global slot (it would also count as context for the vague-question check)
-    system = sl.system or ("isotak" if SLEEVE_WORD.search(question.lower()) else None)
+    # not when a product is named: "FI-R-20n Tülle mit welcher Schraube für Beton?" is an isoweld sleeve (loop round 14)
+    system = sl.system or ("isotak" if SLEEVE_WORD.search(question.lower())
+                           and not any(r.family_known for r in pr.resolved) else None)
     # prefer tables matching the MOST named products (fastener AND sleeve named -> only that table)
     score = {g: sum(1 for h in hints if _matches_hint(g, {h})) for g in groups}
     top = max(score.values(), default=0)
@@ -271,6 +280,12 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     if any(_matches_hint(g, hints) for g in groups) or _hint_is_family(hints):
         cand = [g for g in named if _system_ok(g, system)]
         if not cand:
+            # a bare family the tables of this substrate do not contain ("BS on concrete, 120 mm?", loop round 13):
+            # say which fasteners they do contain instead of a bare refusal
+            asked = sorted(h for h in hints & _KNOWN_FAM if re.search(rf"\b{h}\b", question, re.I)
+                           and not any(_matches_hint(g, {h}) for g in groups))
+            if asked:
+                return _not_in_tables(asked[0], groups, SUB_NAME[sl.substrate or "concrete"][lang], lang)
             return None  # a family was named but no parsed table covers it -> caller points to the documents
     else:
         cand = [g for g in groups if _system_ok(g, system)]
@@ -377,8 +392,7 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
 
 def _hint_is_family(hints: set[str]) -> bool:
     """True if a hint looks like a fastener/sleeve family prefix the user named (e.g. 'TIA')."""
-    known = {"TIA", "TI", "DT", "DTS", "BS", "IR", "RP", "FIR", "SBT", "SFT", "TPA", "IT", "TS", "IG", "IF", "ID", "IRD"}
-    return any(h in known for h in hints)
+    return any(h in _KNOWN_FAM for h in hints)
 
 
 SET = {
@@ -434,7 +448,7 @@ def _combo_header(g: tuple[Any, ...], lang: Lang) -> str:
     if g[3]:
         bits.append(g[3])
     head = " + ".join(b for b in bits if b)
-    var = ", ".join(_VARIANT.get(v.strip(), {}).get(lang, v.strip()) for v in (g[4] or "").split(",") if v.strip())
+    var = ", ".join(_VARIANT.get(v.strip(), {}).get(lang, v.strip()) for v in (g[4] or "").replace(";", ",").split(",") if v.strip())
     return f"{head} ({var})" if var else head
 
 
@@ -443,6 +457,11 @@ _VARIANT = {
     "vormontiert": {"de": "vormontiert", "en": "pre-assembled", "fr": "prémonté", "it": "premontato"},
     "magaziniert": {"de": "magaziniert", "en": "collated", "fr": "en bande", "it": "in nastro"},
     "lose": {"de": "lose", "en": "loose", "fr": "en vrac", "it": "sciolto"},
+    # loop round 17: German words inside French answers ("en vrac; Kohlenstoffstahl")
+    "Kohlenstoffstahl": {"de": "Kohlenstoffstahl", "en": "carbon steel", "fr": "acier au carbone", "it": "acciaio al carbonio"},
+    "Edelstahl": {"de": "Edelstahl", "en": "stainless steel", "fr": "acier inoxydable", "it": "acciaio inossidabile"},
+    "vormontiert auf Anfrage": {"de": "vormontiert auf Anfrage", "en": "pre-assembled on request",
+                                "fr": "prémonté sur demande", "it": "premontato su richiesta"},
 }
 
 

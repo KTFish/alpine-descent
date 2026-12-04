@@ -49,6 +49,11 @@ _RULES: list[tuple[RefusalCategory, re.Pattern[str]]] = [
             r"sollecitazione del vento)"
             r"|((wie ?viele|how many|combien|quanti)\b.{0,40}\b(befestiger|fasteners?|fixations?|fissaggi)\b.{0,20}"
             r"(pro|per|par)\s*(m²|m2|qm|quadratmeter|square))"
+            # fasteners per membrane roll / per roof area is the same layout design ("Wie viele Schrauben pro Rolle
+            # Dachbahn?" got a sleeve clarify, loop round 13); "pro Packung / per box" stays a PU question
+            r"|((wie ?viele|how many|combien|quanti)\b.{0,40}\b(schrauben|befestiger|screws|fasteners?|vis|viti|"
+            r"fixations?|fissaggi)\b.{0,20}\b(pro|per|par|je)\s+(rolle|roll|rouleau|rotolo|dach|roof|toit|tetto|"
+            r"dachfläche|fläche|area|surface|superficie))"
             # fastener layout at the roof edge / corner / edge zones is part of the wind-load design ("Wie viel
             # Abstand zur Dachkante?" was answered with the sleeve-tip distance to the deck)
             r"|dachkante|dachrand|attikarand|randzone|eckzone|eckbereich|randbereich|roof edge|edge zone|corner zone|"

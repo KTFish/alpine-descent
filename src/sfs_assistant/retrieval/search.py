@@ -171,8 +171,8 @@ def _section_pins(text: str, keys: list[str], limit: int = 2) -> list[int]:
     )
     out: list[int] = []
     for r in rows:
-        tk = codes.key((r["title"] or "").replace("Product Sheet", ""))
-        if not any(f and tk.startswith(f) and (len(tk) == len(f) or not tk[len(f)].isalnum()) for f in fams):
+        tks = [codes.key(x) for x in (r["title"] or "").replace("Product Sheet", "").split("/")]  # "<A> / <B>" sheets
+        if not any(f and tk.startswith(f) and (len(tk) == len(f) or not tk[len(f)].isalnum()) for f in fams for tk in tks):
             continue
         sec = (r["section"] or "").lower()
         if any(any(s in sec for s in secs) for secs in wanted):

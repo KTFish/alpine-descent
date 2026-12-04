@@ -45,6 +45,8 @@ def test_cl_mismatch_only_when_no_range_contains_build_up() -> None:
         ("Is it raining in Basel?", "off_topic"),  # English "it" is not the IT family
         ("Wie viel Abstand zur Dachkante?", "wind_load_design"),
         ("Combien de fixations en zone d'angle ?", "wind_load_design"),
+        ("Wie viele Schrauben pro Rolle Dachbahn brauche ich?", "wind_load_design"),
+        ("How many screws per box of BS-6,1?", None),  # packing unit, not layout design
         ("Hat SFS auch Dämmung im Angebot?", "third_party_product"),
         ("yoo wassup", "meta"),
         ("what is apertus", "meta"),  # user review: got "which product?"
@@ -274,3 +276,97 @@ def test_systems_definition_intent() -> None:
     assert _DEFINE.search("What is the difference between isofast and isotak?")
     assert _DEFINE.search("Was ist isotak?")
     assert not _DEFINE.search("isotak auf Beton für 200 mm?")
+
+
+def test_installation_defers_when_substrate_not_on_sheet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """"Which screwdriver for <concrete-only product> on steel deck?" must not answer with the setting instructions."""
+    from src.sfs_assistant.gates.premise import PremiseResult
+    from src.sfs_assistant.paths import applicability, installation
+
+    class R:
+        family = "XX1"
+
+    calls: list[bool] = []
+    monkeypatch.setattr(installation.facts, "_q", lambda sql, args=(): [{"substrate": "Structural concrete"}])
+    monkeypatch.setattr(applicability, "applicability_answer",
+                        lambda q, sl, pr, lang, force=False: calls.append(force) or "NO")
+    monkeypatch.setattr(installation, "_sheet_page", lambda fam: pytest.fail("setting instructions were used"))
+    pr = PremiseResult(resolved=[R()], issues=[], supersessions=[])  # type: ignore[list-item]
+    out = installation.installation_answer("Which screwdriver for XX-1 on steel deck?", Slots(substrate="steel"), pr, "en")
+    assert out == "NO" and calls == [True]
+
+
+def test_selection_hints_skip_english_words() -> None:
+    """"what if it is concrete" must not name the IF/IT families; a typed "TI" or "BS" still does."""
+    from src.sfs_assistant.gates.premise import PremiseResult
+    from src.sfs_assistant.paths.selection import _hints
+
+    pr = PremiseResult(resolved=[], issues=[], supersessions=[])
+    assert not {"IF", "IT", "ID"} & _hints("what if it is concrete with an id?", pr)
+    assert {"TI", "BS"} <= _hints("TI or BS on concrete?", pr)
+
+
+@pytest.mark.parametrize("q", ["RP50 x 120n ist das noch aktuell oder ersetzt?", "Is XX-1 still current?",
+                               "La XX-1 è ancora attuale?", "Est-ce que XX-1 a été remplacé ?"])
+def test_availability_current_phrases(q: str) -> None:
+    from src.sfs_assistant.paths.availability import asks_availability
+
+    assert asks_availability(q)
+
+
+def test_availability_not_triggered_by_substitution_question() -> None:
+    from src.sfs_assistant.paths.availability import asks_availability
+
+    assert not asks_availability("Kann ich RP50 durch RP75 ersetzen?")
+
+
+@pytest.mark.parametrize(
+    ("q", "ok"),
+    [
+        ("Was ist isoweld und braucht man dafür Strom?", True),
+        ("What is isotak?", True),
+        ("Qu'est-ce que le système isofast ?", True),
+        ("Was ist das isoweld Magnetset?", False),  # C16 FS-X10
+        ("isoweld table - what are Cdyn and Cexc for TPO?", False),  # C16 SY-153
+    ],
+)
+def test_systems_single_system_only_when_defined(q: str, ok: bool) -> None:
+    from src.sfs_assistant.paths.systems import _DEFINE, _WHAT_IS
+
+    assert bool(_DEFINE.search(q) and _WHAT_IS.search(q)) == ok
+
+
+def test_round15_intents() -> None:
+    """Unlisted substrates, fire questions without "DoP", digit family names as selection hints."""
+    from src.sfs_assistant.gates.premise import PremiseResult
+    from src.sfs_assistant.paths.applicability import _OTHER_SUB
+    from src.sfs_assistant.paths.dop import _FIRE_Q
+    from src.sfs_assistant.paths.selection import _hints
+
+    assert _OTHER_SUB.search("Kann ich XX auch in Ziegel verwenden?")
+    assert not _OTHER_SUB.search("XX in Holz oder Beton?")
+    assert _FIRE_Q.search("Ist XX-1 brandschutztechnisch geprüft?") and not _FIRE_Q.search("Which brand is XX?")
+    assert "IR2" in _hints("which sleeve on steel deck with IR2?", PremiseResult(resolved=[], issues=[], supersessions=[]))
+
+
+def test_round14_slots() -> None:
+    """Italian "pacchetto" is the build-up; inflected "welcher/welchen" asks for a selection."""
+    assert slots.extract("Quanto è lunga la vite per un pacchetto di 250 mm su legno?", Slots()).build_up_mm == 250
+    assert slots.qtype("XX-1 Tülle mit welcher Schraube für Beton?") == "selection"
+
+
+def test_round17_variant_words_translated() -> None:
+    from src.sfs_assistant.paths.selection import _VARIANT
+
+    words = "lose; Kohlenstoffstahl, vormontiert auf Anfrage".replace(";", ",").split(",")
+    assert [_VARIANT[w.strip()]["fr"] for w in words] == ["en vrac", "acier au carbone", "prémonté sur demande"]
+
+
+@pytest.mark.parametrize("q", ["Fermacell en panneau de toiture, isotak avec vis acier carbone, ça va ?",
+                               "Aquapanel con viti in acciaio, va bene?"])
+def test_screw_material_is_not_substrate(q: str) -> None:
+    assert slots.extract(q, Slots()).substrate != "steel"
+
+
+def test_steel_deck_still_steel() -> None:
+    assert slots.extract("vis pour bac acier 200 mm", Slots()).substrate == "steel"

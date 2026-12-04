@@ -15,6 +15,7 @@ import re
 from typing import Any
 
 from ..core import codes
+from ..core.slots import SLEEVE_WORD
 from ..core.types import Claim, EvidenceItem, Lang
 from ..retrieval import facts
 from ..retrieval.search import _CODE_TOKEN, DOC_INTENT
@@ -94,12 +95,39 @@ def _fastener_rule_page() -> tuple[dict[str, Any], str] | None:
     return None
 
 
+_PLATE = re.compile(r"teller|stress plate|plaquette|piastr|rondell", re.I)
+ASK_FASTENER = {
+    "sleeve": {"de": "Mit welchem Befestiger wird die Tülle gesetzt?", "en": "Which fastener is the sleeve used with?",
+               "fr": "Avec quelle fixation la douille est-elle posée ?", "it": "Con quale fissaggio viene posata la boccola?"},
+    "plate": {"de": "Mit welchem Befestiger wird der Teller gesetzt?", "en": "Which fastener is the plate used with?",
+              "fr": "Avec quelle fixation la plaquette est-elle posée ?", "it": "Con quale fissaggio viene posata la piastra?"},
+}
+
+
+def _follows_fastener(lang: Lang, kind: str) -> Draft | None:
+    found = _fastener_rule_page()
+    if not found:
+        return None
+    page, quote = found
+    src = facts.source_for(page["doc_id"], page["page_printed"], page["page_pdf"])
+    d = Draft(route="template", confidence="Mittel")
+    ev = EvidenceItem(id="E1", kind="page", source=src, text=page["text"])
+    d.evidence.append(ev)
+    s = TEXT["follows_fastener"][lang]
+    d.claims.append(Claim(text=s, evidence_ids=[ev.id], quote=quote))
+    d.sentences.append(f"{s} ({src.label}).")
+    d.clarifying_question = ASK_FASTENER[kind][lang]
+    return d
+
+
 def warranty_answer(question: str, lang: Lang) -> Draft | None:
     if not DOC_INTENT["warranty"].search(question) or _CONDITIONS.search(question):
         return None
     qkeys = {codes.key(t) for t in _CODE_TOKEN.findall(question) if len(codes.key(t)) >= 3}
     if not qkeys:
-        return None
+        # "Garantie auf isotak Tüllen wie viele Jahre?" (loop round 14): no product, but the sleeve/plate rule applies
+        plate = _PLATE.search(question)
+        return _follows_fastener(lang, "plate" if plate else "sleeve") if (plate or SLEEVE_WORD.search(question.lower())) else None
     docs = [d for d in _warranty_docs() if d["key"] in qkeys]
     if not docs:
         return None

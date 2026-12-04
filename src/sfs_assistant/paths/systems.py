@@ -37,6 +37,12 @@ KIND = {
                                               "fr": "douille + plaquette", "it": "boccola + piastra"},
 }
 HEAD = {"de": "{s}: {f}", "en": "{s}: {f}", "fr": "{s} : {f}", "it": "{s}: {f}"}
+# one system: only "what is <system>?" itself, not "what is the <system> magnet set / what are Cdyn for <system>"
+# (C16 FS-X10, SY-153 got the overview as a confident answer)
+_WHAT_IS = re.compile(r"(?:was (?:ist|sind|bedeutet)|what (?:is|are)|qu'est[- ]ce que|c'est quoi|cos'è|cosa (?:è|sono)|"
+                      r"erklär\w*|explain|expliqu\w*|spiega\w*)\s+(?:mir\s+|me\s+)?(?:das |der |die |the |an? |l'|le |la |"
+                      r"il |lo )?(?:système |sistema |system )?(?:sfs[- ])?(isofast|isotak|isoweld)®?(?:[- ]?(?:system|système|sistema))?\s*(?:[?.!,;]|$|"
+                      r"und\b|and\b|et\b|e\b|genau|exactly|exactement|esattamente)", re.I)
 
 
 def _page() -> dict[str, Any] | None:
@@ -53,6 +59,8 @@ def systems_answer(question: str, lang: Lang) -> Draft | None:
     low = question.lower()
     asked = [s for s in SYSTEMS if s in low]
     if not asked or not _DEFINE.search(question) or foreign(question):
+        return None
+    if len(asked) == 1 and not _WHAT_IS.search(question):
         return None
     page = _page()
     if not page:

@@ -65,6 +65,8 @@ def _kind(r: dict[str, Any]) -> str:
 def tools_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
     if _SPEED.search(question) or foreign(question):
         return None
+    if re.search("durchmesser|diameter|diamètre|diametro", question, re.I):
+        return None  # a value of the Application table, not a tool list ("drill bit diameter for <product>?", round 17)
     want = [k for k, rx in (("drive", _DRIVE), ("drill", _DRILL)) if rx.search(question)]
     if not want and not _TOOL.search(question):
         return None

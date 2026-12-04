@@ -21,6 +21,11 @@ from .template import _cite, _row_evidence
 DOP_Q = re.compile(r"\bdop\b|leistungserkl|declaration of performance|déclaration de(?:s)? performance|"
                    r"dichiarazione di prestazion", re.I)
 _FIRE = re.compile(r"fire|brand|feu|fuoco|incendi", re.I)
+# a fire-behaviour question about one product is answered by its DoP even when the DoP is not named
+# ("Ist DT-4,8 brandschutztechnisch geprüft?", loop round 15)
+_FIRE_Q = re.compile(r"brandschutz|brandverhalten|brandklasse|baustoffklasse|feuerwiderstand|fire (?:class|rating|safety|"
+                     r"resistance|behaviou?r|protection|performance)|réaction au feu|résistance au feu|"
+                     r"reazione al fuoco|resistenza al fuoco|antincendio", re.I)
 _LANGS = re.compile(r"sprach|language|langue|lingu", re.I)
 _CERT = re.compile(r"\beta\b|zertifikat|certific|notified|benannte|organisme|organismo|avcp|ead\b", re.I)
 
@@ -45,7 +50,7 @@ _SKIP = {"intended_use", "avcp", "assessment", "dop_ref"}
 
 
 def dop_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
-    if not DOP_Q.search(question) or len(pr.resolved) != 1 or _VALIDITY.search(question) or foreign(question):
+    if not (DOP_Q.search(question) or _FIRE_Q.search(question)) or len(pr.resolved) != 1 or _VALIDITY.search(question) or foreign(question):
         return None
     r0 = pr.resolved[0]
     keys = {r0.key, r0.family or r0.key}
