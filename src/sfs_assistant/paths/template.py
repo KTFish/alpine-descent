@@ -1,0 +1,194 @@
+"""(a) Deterministic template path: answers straight from validated SQL rows, with citations.
+
+No LLM writes facts here. Handlers return None when they cannot answer fully; the pipeline then falls
+through to the RAG path (which may still use the rows as evidence).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ..core import codes
+from ..core.types import Claim, EvidenceItem, Lang, Slots
+from ..gates.premise import PremiseResult
+from ..retrieval import facts
+from .base import Draft
+
+
+def _fmt_int(n: Any, lang: Lang) -> str:
+    try:
+        v = int(float(n))
+    except (TypeError, ValueError):
+        return str(n)
+    sep = "." if lang in ("de", "it") else (" " if lang == "fr" else ",")
+    return f"{v:,}".replace(",", sep)
+
+
+def _fmt_mm(v: Any) -> str:
+    try:
+        f = float(v)
+        return str(int(f)) if f.is_integer() else str(f).replace(".", ",")
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def _row_evidence(eid: str, row: dict[str, Any], table: str, text: str) -> EvidenceItem:
+    src = facts.source_for(row["doc_id"], row.get("page"), row.get("page_pdf"))
+    return EvidenceItem(id=eid, kind="row", source=src, text=text, table=table, row=row, score=1.0)
+
+
+L = {
+    "matno": {
+        "de": "Die Artikelnummer {no} ist {code}{desc}{pu}",
+        "en": "Article number {no} is {code}{desc}{pu}",
+        "fr": "Le numéro d'article {no} correspond à {code}{desc}{pu}",
+        "it": "Il codice articolo {no} corrisponde a {code}{desc}{pu}",
+    },
+    "pu": {"de": ", VPE {pu} St.", "en": ", PU {pu} pcs", "fr": ", UE {pu} pces", "it": ", confezione {pu} pz"},
+    "row": {
+        "de": "{code}: Länge {L} mm, Materialnummer {no}, VPE {pu} St.",
+        "en": "{code}: length {L} mm, material no. {no}, PU {pu} pcs",
+        "fr": "{code} : longueur {L} mm, n° matériel {no}, UE {pu} pces",
+        "it": "{code}: lunghezza {L} mm, n. materiale {no}, confezione {pu} pz",
+    },
+    "range": {
+        "de": "Die {fam} gibt es von {lmin} mm bis {lmax} mm.",
+        "en": "The {fam} is available from {lmin} mm to {lmax} mm.",
+        "fr": "La {fam} est disponible de {lmin} mm à {lmax} mm.",
+        "it": "La {fam} è disponibile da {lmin} mm a {lmax} mm.",
+    },
+    "nonexistent": {
+        "de": "Eine {asked} ist in den SFS-Unterlagen nicht aufgeführt – die {fam} gibt es von {lmin} mm bis {lmax} mm.",
+        "en": "A {asked} is not listed in the SFS documents – the {fam} is available from {lmin} mm to {lmax} mm.",
+        "fr": "Une {asked} n'est pas listée dans la documentation SFS – la {fam} existe de {lmin} mm à {lmax} mm.",
+        "it": "Una {asked} non è elencata nella documentazione SFS – la {fam} esiste da {lmin} mm a {lmax} mm.",
+    },
+    "longest": {
+        "de": "Längste Ausführung: {code}, Materialnummer {no}.",
+        "en": "Longest version: {code}, material no. {no}.",
+        "fr": "Version la plus longue : {code}, n° matériel {no}.",
+        "it": "Versione più lunga: {code}, n. materiale {no}.",
+    },
+    "not_found": {
+        "de": "Eine {asked} habe ich in den Unterlagen nicht gefunden.",
+        "en": "I could not find a {asked} in the documents.",
+        "fr": "Je n'ai pas trouvé de {asked} dans la documentation.",
+        "it": "Non ho trovato una {asked} nella documentazione.",
+    },
+}
+
+
+def _cite(ev: EvidenceItem) -> str:
+    return f"({ev.source.label})"
+
+
+def premise_answer(pr: PremiseResult, lang: Lang) -> Draft | None:
+    """Trap handling: the user asks for a product/length that does not exist."""
+    issue = next((i for i in pr.issues if i.kind == "nonexistent"), None) or next(
+        (i for i in pr.issues if i.kind == "not_found"), None
+    )
+    if issue is None or not issue.family_rows:
+        return None
+    rows = issue.family_rows
+    lo, hi = rows[0], rows[-1]
+    fam = hi["family_code"]
+    e1 = _row_evidence("E1", lo, "product_range", L["row"]["en"].format(code=lo["product_code"], L=_fmt_mm(lo["length_mm"]), no=lo["material_no"], pu=lo["pu"]))
+    e2 = _row_evidence("E2", hi, "product_range", L["row"]["en"].format(code=hi["product_code"], L=_fmt_mm(hi["length_mm"]), no=hi["material_no"], pu=hi["pu"]))
+    asked = codes.clean(issue.surface)
+    d = Draft(route="template", evidence=[e1, e2])
+    if issue.kind == "nonexistent":
+        s1 = L["nonexistent"][lang].format(asked=asked, fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
+        d.confidence = "Hoch"
+    else:
+        s1 = L["not_found"][lang].format(asked=asked) + " " + L["range"][lang].format(
+            fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"])
+        )
+        d.confidence = "Mittel"
+    s2 = L["longest"][lang].format(code=hi["product_code"], no=hi["material_no"])
+    d.sentences = [f"{s1} {s2} {_cite(e2)}"]
+    d.claims = [
+        Claim(text=s1, evidence_ids=["E1", "E2"], quote=e1.text + " | " + e2.text),
+        Claim(text=s2, evidence_ids=["E2"], quote=e2.text),
+    ]
+    return d
+
+
+def matno_answer(mat_nos: list[str], lang: Lang) -> Draft | None:
+    for no in mat_nos:
+        rows = facts.by_material_no(no)
+        if not rows:
+            continue
+        # prefer catalogue rows in DE for DE questions (expert answers cite the catalogue), else product sheet
+        rows.sort(key=lambda r: (0 if (r["_table"] == "cat_article") == (lang == "de") else 1))
+        r = rows[0]
+        code = r.get("product_code")
+        pu = r.get("pu")
+        desc = ""
+        if r.get("description"):
+            desc = f" – {r['description']}"
+        elif r.get("length_mm"):
+            desc = {"de": f" – Länge {_fmt_mm(r['length_mm'])} mm", "en": f" – length {_fmt_mm(r['length_mm'])} mm",
+                    "fr": f" – longueur {_fmt_mm(r['length_mm'])} mm", "it": f" – lunghezza {_fmt_mm(r['length_mm'])} mm"}[lang]
+        pu_s = L["pu"][lang].format(pu=_fmt_int(pu, lang)) if pu else ""
+        ev = _row_evidence("E1", r, r["_table"], f"{code} | no {no} | L {r.get('length_mm')} | PU {pu} | {r.get('description') or ''}")
+        s = L["matno"][lang].format(no=no, code=code, desc=desc, pu=pu_s)
+        d = Draft(route="template", evidence=[ev])
+        d.sentences = [f"{s} {_cite(ev)}."]
+        d.claims = [Claim(text=s, evidence_ids=["E1"], quote=ev.text)]
+        return d
+    return None
+
+
+def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> Draft | None:
+    """Material number / packaging unit / length range for named products."""
+    exist = [r for r in pr.resolved if r.exists]
+    fam_only = [r for r in pr.resolved if not r.exists and r.length is None and r.family_known]
+    d = Draft(route="template")
+    n = 0
+    for r in exist[:3]:
+        rows = facts.product_rows(r.key)
+        if not rows:
+            continue
+        row = rows[0]
+        n += 1
+        txt = L["row"][lang].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=_fmt_int(row["pu"], lang))
+        ev = _row_evidence(f"E{n}", row, "product_range", L["row"]["en"].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=row["pu"]))
+        d.evidence.append(ev)
+        d.sentences.append(f"{txt} {_cite(ev)}.")
+        d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    asks_range = any(w in question.lower() for w in ("bis zu welcher", "welche längen", "which lengths", "longest", "längste", "range", "longueurs", "lunghezze", "available lengths", "gibt es"))
+    for r in fam_only[:2]:
+        if not (asks_range or not exist):
+            continue
+        rows = facts.range_rows(r.family or r.key)
+        if not rows:
+            continue
+        lo, hi = rows[0], rows[-1]
+        n += 1
+        e_lo = _row_evidence(f"E{n}", lo, "product_range", L["row"]["en"].format(code=lo["product_code"], L=_fmt_mm(lo["length_mm"]), no=lo["material_no"], pu=lo["pu"]))
+        n += 1
+        e_hi = _row_evidence(f"E{n}", hi, "product_range", L["row"]["en"].format(code=hi["product_code"], L=_fmt_mm(hi["length_mm"]), no=hi["material_no"], pu=hi["pu"]))
+        s = L["range"][lang].format(fam=hi["family_code"], lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
+        pus = sorted({(row["pu"]) for row in rows if row.get("pu")})
+        pu_note = ""
+        if len(pus) > 1:
+            # packaging unit changes along the range: state each break point
+            parts = []
+            prev = None
+            for row in rows:
+                if row["pu"] != prev:
+                    parts.append((row["length_mm"], row["pu"]))
+                    prev = row["pu"]
+            pu_note = {"de": " VPE: ", "en": " PU: ", "fr": " UE : ", "it": " Confezione: "}[lang] + ", ".join(
+                f"{_fmt_int(pu, lang)} {'St.' if lang == 'de' else 'pcs' if lang == 'en' else 'pces' if lang == 'fr' else 'pz'} ({'ab' if lang == 'de' else 'from' if lang == 'en' else 'dès' if lang == 'fr' else 'da'} {_fmt_mm(lm)} mm)"
+                for lm, pu in parts
+            ) + "."
+        d.evidence += [e_lo, e_hi]
+        d.sentences.append(f"{s}{pu_note} {_cite(e_hi)}")
+        d.claims.append(Claim(text=s + pu_note, evidence_ids=[e_lo.id, e_hi.id], quote=" | ".join(
+            L["row"]["en"].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=row["pu"]) for row in rows)))
+        if asks_range:
+            s2 = L["longest"][lang].format(code=hi["product_code"], no=hi["material_no"])
+            d.sentences.append(s2)
+            d.claims.append(Claim(text=s2, evidence_ids=[e_hi.id], quote=e_hi.text))
+    return d if d.claims else None

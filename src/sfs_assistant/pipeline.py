@@ -1,0 +1,242 @@
+"""answer(question) -> Result. The whole online pipeline with a per-stage trace.
+
+normalise -> gates in parallel (G1 rules, G2 premise, G3 LLM scope gate, EN rewrite) -> route:
+  refuse (grounded) | template (SQL rows) | clarify | rag (retrieve -> 70B claims)
+-> verify -> render -> post-render number check -> confidence.
+"""
+
+from __future__ import annotations
+
+import concurrent.futures as cf
+import logging
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+from .config import FLAGS
+from .core import codes
+from .core import lang as langmod
+from .core import slots as slotmod
+from .core.types import Lang, Result, Slots, StageTrace
+from .gates import llm_gate, premise, rules
+from .i18n import conf_line, t
+from .paths import rag, refusal, template
+from .paths.base import Draft
+from .render import render
+from .retrieval import facts, search
+from .verify import checks
+
+log = logging.getLogger(__name__)
+_POOL = cf.ThreadPoolExecutor(max_workers=16)
+
+ProgressCb = Callable[[str, dict[str, Any]], None]
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+class _Tracer:
+    def __init__(self, cb: ProgressCb | None) -> None:
+        self.trace: list[StageTrace] = []
+        self.cb = cb
+
+    def add(self, stage: str, t0: float, **info: Any) -> None:
+        self.trace.append(StageTrace(stage, round((time.perf_counter() - t0) * 1000, 1), info))
+        if self.cb:
+            self.cb(stage, info)
+
+
+def _supersession_notes(sups: list[dict[str, Any]], lang: Lang) -> list[str]:
+    out = []
+    for s in sups[:2]:
+        old, new = s.get("old_code"), s.get("new_code")
+        src = facts.source_for(s["doc_id"], s.get("page")) if s.get("doc_id") else None
+        cite = f" ({src.label})" if src else ""
+        if old and new:
+            out.append({
+                "de": f"Hinweis: {old} wurde durch {new} ersetzt{cite}.",
+                "en": f"Note: {old} has been replaced by {new}{cite}.",
+                "fr": f"Remarque : {old} a été remplacé par {new}{cite}.",
+                "it": f"Nota: {old} è stato sostituito da {new}{cite}.",
+            }[lang])
+        elif old and s.get("change_type") == "prune":
+            out.append({
+                "de": f"Hinweis: {old} ist nicht mehr im Sortiment{cite}.",
+                "en": f"Note: {old} has been discontinued{cite}.",
+                "fr": f"Remarque : {old} n'est plus au programme{cite}.",
+                "it": f"Nota: {old} non è più a catalogo{cite}.",
+            }[lang])
+    return out
+
+
+def _slot_question(qt: str, sl: Slots, pr: premise.PremiseResult, lang: Lang) -> str | None:
+    if not pr.resolved and not sl.mat_nos and qt in ("compatibility", "values", "range_lookup", "matno_lookup"):
+        return t("ask_product", lang)
+    if qt == "selection" and sl.build_up_mm is None:
+        return t("ask_buildup", lang)
+    if qt in ("selection", "values", "installation") and not sl.substrate and not sl.board:
+        return t("ask_substrate", lang)
+    return None
+
+
+def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb | None = None) -> Result:
+    started = _now()
+    t_start = time.perf_counter()
+    tr = _Tracer(progress)
+    q = codes.clean(question)
+
+    # ---- normalise
+    t0 = time.perf_counter()
+    lang: Lang = lang_hint.lower() if lang_hint and lang_hint.lower() in ("de", "en", "fr", "it") else langmod.detect(q)  # type: ignore[assignment]
+    sl = slotmod.extract(q, Slots())
+    qt = slotmod.qtype(q)
+    tr.add("normalise", t0, lang=lang, qtype=qt, slots={k: v for k, v in sl.__dict__.items() if v})
+
+    # ---- gates in parallel
+    t0 = time.perf_counter()
+    f_rewrite = _POOL.submit(rag.rewrite_en, q) if FLAGS.use_en_rewrite else None
+    f_ab = _POOL.submit(llm_gate.ab_scope_gate, q) if FLAGS.use_llm_gate else None
+    f_jan = _POOL.submit(llm_gate.jan_gate, q) if FLAGS.use_llm_gate else None
+    rule = rules.check(q)
+    pr = premise.check(q)
+    sl.products = [r.key for r in pr.resolved if r.exists]
+    sl.families = [r.family for r in pr.resolved if r.family]
+    sl.mat_nos = codes.mat_nos(q)
+    ab = f_ab.result() if f_ab else None
+    jan = f_jan.result() if f_jan else None
+    tr.add(
+        "gates", t0,
+        rule=(rule.category if rule else None),
+        resolved=[(r.surface, r.exists) for r in pr.resolved],
+        premise=[(i.surface, i.kind) for i in pr.issues],
+        ab_p_in_scope=(round(ab.p_in_scope, 3) if ab else None),
+        jan=(jan.detail if jan else None),
+    )
+
+    draft: Draft | None = None
+    deterministic = False
+    known_product = bool(pr.resolved) or bool(sl.mat_nos and facts.by_material_no(sl.mat_nos[0]))
+
+    # ---- route
+    t0 = time.perf_counter()
+    if rule and not (rule.category == "off_topic" and known_product):
+        draft = refusal.refusal(rule.category, q, lang, pr)
+        deterministic = True
+    elif pr.issues and FLAGS.use_template_path:
+        draft = template.premise_answer(pr, lang)
+        deterministic = draft is not None
+    if draft is None and sl.mat_nos and FLAGS.use_template_path:
+        draft = template.matno_answer(sl.mat_nos, lang)
+        deterministic = draft is not None
+    if draft is None and qt == "compatibility" and len(pr.resolved) < 2 and not sl.substrate and not sl.board:
+        draft = refusal.clarify(lang, "ask_both_codes" if not pr.resolved else "ask_product")
+        deterministic = True
+    if draft is None and qt == "range_lookup" and pr.resolved and FLAGS.use_template_path:
+        draft = template.range_answer(pr, q, sl, lang)
+        deterministic = draft is not None
+    if draft is None and not known_product and ab is not None and ab.p_in_scope < 0.15 and (jan is None or not jan.in_scope):
+        draft = refusal.refusal("off_topic", q, lang, pr)
+        deterministic = True
+    tr.add("route", t0, route=(draft.route if draft else "rag"))
+
+    gen_info: dict[str, Any] = {}
+    if draft is None:
+        # ---- RAG path
+        t0 = time.perf_counter()
+        en_q = f_rewrite.result() if f_rewrite else None
+        evidence, sinfo = search.search(q, en_q, pr.resolved, k=8)
+        tr.add(
+            "retrieve", t0, en_query=en_q, lists=sinfo, top=[e.source.label for e in evidence[:5]],
+            # evidence kept in the trace for offline verifier calibration (runs stay in SFS_DERIVED_DIR)
+            evidence={e.id: {"label": e.source.label, "text": e.text[:3000]} for e in evidence},
+        )
+        if not evidence:
+            draft = refusal.not_documented(lang)
+        else:
+            t0 = time.perf_counter()
+            hints = []
+            if pr.supersessions:
+                hints.append("Product changes on record: " + "; ".join(
+                    f"{s.get('old_code')} -> {s.get('new_code') or s.get('change_type')} ({s.get('effective_date')})" for s in pr.supersessions[:3]))
+            try:
+                draft, gen_info = rag.generate(q, lang, sl, evidence, hints)
+            except Exception as exc:  # gateway failure: degrade to a safe answer, never crash
+                log.warning("generation failed: %s", exc)
+                gen_info = {"error": str(exc)[:200]}
+                draft = refusal.not_documented(lang)
+            # the writer's free-text clarifying question is replaced by a slot template (or dropped):
+            # small models write odd questions; slot templates are reviewed text in 4 languages
+            if draft.clarifying_question:
+                gen_info["llm_cq"] = draft.clarifying_question[:160]
+                draft.clarifying_question = _slot_question(qt, sl, pr, lang)
+            tr.add("generate", t0, **gen_info, n_claims=len(draft.claims))
+
+    # ---- verify
+    dropped_any = False
+    if draft.claims:
+        t0 = time.perf_counter()
+        rep = checks.verify(draft.claims, draft.evidence, q, deterministic_source=deterministic)
+        dropped_any = bool(rep.dropped)
+        tr.add("verify", t0, kept=len(rep.kept), dropped=[(c.text[:60], c.checks) for c in rep.dropped], min_p=round(rep.min_p, 3))
+        if draft.route == "rag":
+            core_dropped = any(c.core for c in rep.dropped)
+            draft.claims = rep.kept
+            if not rep.kept:
+                cq = draft.clarifying_question
+                draft = refusal.not_documented(lang)
+                draft.clarifying_question = cq  # slot template only (see above)
+            else:
+                if core_dropped or "incomplete" in draft.notes:
+                    draft.confidence = "Mittel"
+                elif rep.min_p >= checks.TAU_HIGH:
+                    draft.confidence = "Hoch"
+                else:
+                    draft.confidence = "Mittel"
+                if gen_info.get("answerable") == "partial" and draft.confidence == "Hoch":
+                    draft.confidence = "Mittel"
+        elif rep.dropped and draft.route == "template":
+            # a deterministic claim failed the whitelist: something is off with the row -> do not serve it
+            draft = refusal.not_documented(lang)
+    elif draft.route == "rag":
+        cq = draft.clarifying_question
+        draft = refusal.not_documented(lang)
+        draft.clarifying_question = cq
+
+    # selection questions without a build-up thickness: answer what is documented + ask for CL
+    if qt == "selection" and sl.build_up_mm is None and draft.route in ("rag", "template") and not draft.clarifying_question:
+        draft.clarifying_question = t("ask_buildup", lang)
+
+    # supersession notes (cited)
+    notes = _supersession_notes(pr.supersessions, lang) if draft.route != "refuse" else []
+    if notes:
+        draft.notes_rendered = notes
+
+    # ---- render + post-render check
+    t0 = time.perf_counter()
+    text = render(draft, lang, dropped_any=dropped_any)
+    allowed = q + "\n" + "\n".join(e.text for e in draft.evidence) + "\n" + "\n".join(draft.sentences) + "\n" + "\n".join(notes)
+    ok, extra = checks.post_render_ok(text.replace(conf_line(lang, draft.confidence), ""), allowed + "\n" + (draft.clarifying_question or "") + "\n" + t("ask_buildup", lang))
+    if not ok:
+        log.warning("post-render check failed, extra numbers %s", extra)
+        draft = refusal.not_documented(lang)
+        text = render(draft, lang)
+    tr.add("render", t0, post_render_ok=ok, extra=extra)
+
+    finished = _now()
+    return Result(
+        question=question,
+        lang=lang,
+        route=draft.route,
+        answer=text,
+        confidence=draft.confidence,
+        sources=draft.sources() if draft.claims or draft.route != "refuse" else [],
+        claims=draft.claims,
+        clarifying_question=draft.clarifying_question,
+        refusal_category=draft.refusal_category,
+        trace=tr.trace,
+        started_at=started,
+        finished_at=finished,
+        duration_s=round(time.perf_counter() - t_start, 3),
+    )

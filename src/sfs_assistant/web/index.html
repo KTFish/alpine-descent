@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SFS Flachdach-Assistent · Alpine Descent</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --ink:#e8eaf0; --mute:#9aa3b2; --line:#2a2f3a; --acc:#3d6bff; --ok:#2fb47c; --warn:#e0a33a; --bad:#e05a5a; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --panel:#fff; --ink:#151821; --mute:#5b6475; --line:#e2e5ea; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; }
+  header b { font-size:17px; } header span { color:var(--mute); font-size:13px; }
+  main { max-width:860px; margin:0 auto; padding:16px; }
+  #log { display:flex; flex-direction:column; gap:14px; padding-bottom:110px; }
+  .q { align-self:flex-end; background:var(--acc); color:#fff; padding:9px 13px; border-radius:14px 14px 2px 14px; max-width:80%; }
+  .a { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .steps { font-size:13px; color:var(--mute); display:flex; flex-direction:column; gap:2px; margin-bottom:6px; }
+  .steps div::before { content:"✓ "; color:var(--ok); }
+  .steps div.live::before { content:"… "; color:var(--warn); }
+  .ans { white-space:pre-wrap; }
+  .meta { margin-top:8px; font-size:12px; color:var(--mute); display:flex; flex-wrap:wrap; gap:8px; }
+  .pill { border:1px solid var(--line); border-radius:99px; padding:1px 8px; }
+  .Hoch { color:var(--ok); } .Mittel { color:var(--warn); } .Niedrig { color:var(--bad); }
+  .src a { color:var(--acc); text-decoration:none; } .src a:hover { text-decoration:underline; }
+  details { margin-top:6px; font-size:12px; color:var(--mute); } pre { white-space:pre-wrap; font-size:11px; }
+  form { position:fixed; bottom:0; left:0; right:0; background:var(--bg); border-top:1px solid var(--line); padding:12px; }
+  form div { max-width:860px; margin:0 auto; display:flex; gap:8px; }
+  input { flex:1; padding:11px 13px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:15px; }
+  button { padding:0 18px; border-radius:10px; border:0; background:var(--acc); color:#fff; font-weight:600; cursor:pointer; }
+  .ex { font-size:12px; color:var(--mute); margin:4px 0 12px; } .ex a { color:var(--acc); cursor:pointer; margin-right:10px; }
+</style>
+</head>
+<body>
+<header><b>SFS Flachdach-Assistent</b><span>Apertus v1.5 · nur aus SFS-Unterlagen · mit Quellen &amp; Konfidenz</span></header>
+<main>
+  <div class="ex">Beispiele:
+    <a data-q="Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?">Drehzahl BS-6,1 Holz</a>
+    <a data-q="Passt die Tülle auf unsere Schraube?">Passt die Tülle?</a>
+    <a data-q="What is the difference between isofast, isotak and isoweld?">isofast vs isotak</a>
+    <a data-q="Was kostet die BS-6,1×100 pro 100 Stück?">Preisfrage</a>
+  </div>
+  <div id="log"></div>
+</main>
+<form id="f"><div><input id="q" placeholder="Frage, Produktnummer oder Artikelnummer … (DE/EN/FR/IT)" autocomplete="off"><button>Fragen</button></div></form>
+<script>
+const log = document.getElementById('log'), f = document.getElementById('f'), qi = document.getElementById('q');
+document.querySelectorAll('.ex a').forEach(a => a.onclick = () => { qi.value = a.dataset.q; f.requestSubmit(); });
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+f.onsubmit = (ev) => {
+  ev.preventDefault();
+  const q = qi.value.trim(); if (!q) return; qi.value = '';
+  log.append(el('div', 'q', q));
+  const box = el('div', 'a'), steps = el('div', 'steps'), ans = el('div', 'ans'); box.append(steps, ans); log.append(box);
+  let live = el('div', 'live', 'Verbinde …'); steps.append(live);
+  const t0 = performance.now();
+  const es = new EventSource('/api/ask?q=' + encodeURIComponent(q));
+  es.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    if (d.type === 'progress') {
+      live.classList.remove('live'); live.textContent = d.label + ' (' + ((performance.now() - t0) / 1000).toFixed(1) + ' s)';
+      live = el('div', 'live', '…'); steps.append(live);
+    } else if (d.type === 'result') {
+      live.remove(); ans.textContent = d.answer;
+      const meta = el('div', 'meta');
+      meta.append(el('span', 'pill ' + d.confidence, 'Konfidenz: ' + d.confidence), el('span', 'pill', 'Weg: ' + d.route), el('span', 'pill', d.duration_s.toFixed(2) + ' s'));
+      box.append(meta);
+      if (d.sources.length) {
+        const src = el('div', 'meta src');
+        d.sources.forEach(s => { const a = el('a', null, s.label); a.target = '_blank';
+          if (s.path) a.href = '/doc?path=' + encodeURIComponent(s.path) + (s.page_pdf ? '#page=' + s.page_pdf : ''); src.append(a); });
+        box.append(src);
+      }
+      const det = el('details'); det.append(el('summary', null, 'Pipeline-Trace'), el('pre', null, JSON.stringify(d.trace, null, 1))); box.append(det);
+      es.close(); window.scrollTo(0, document.body.scrollHeight);
+    } else if (d.type === 'error') { live.remove(); ans.textContent = 'Fehler: ' + d.message; es.close(); }
+  };
+  es.onerror = () => { es.close(); };
+};
+</script>
+</body>
+</html>
