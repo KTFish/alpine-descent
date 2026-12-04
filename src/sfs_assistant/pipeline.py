@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import logging
+import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -29,6 +30,14 @@ from .verify import checks
 
 log = logging.getLogger(__name__)
 _POOL = cf.ThreadPoolExecutor(max_workers=16)
+# "for my roof / unser Dach / mon toit / il mio tetto": the user wants a length for their own build-up
+_FOR_MY_ROOF = re.compile(
+    r"\b(?:for|on)\s+(?:my|our|the)\s+(?:roof|build[- ]?up|deck)"
+    r"|\b(?:für|auf)\s+(?:mein|meine|meinen|unser|unsere|unseren|das|den)\s+(?:dach|aufbau|flachdach)"
+    r"|\bpour\s+(?:mon|notre|ma)\s+(?:toit|toiture|complexe)"
+    r"|\bper\s+(?:il\s+)?(?:mio|nostro)\s+(?:tetto|pacchetto)",
+    re.I,
+)
 
 ProgressCb = Callable[[str, dict[str, Any]], None]
 
@@ -271,9 +280,14 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         draft = refusal.not_documented(lang)
         draft.clarifying_question = cq
 
-    # selection questions without a build-up thickness: answer what is documented + ask for CL
-    if qt == "selection" and sl.build_up_mm is None and draft.route in ("rag", "template") and not draft.clarifying_question:
+    # selection questions without a build-up thickness: answer what is documented + ask for CL.
+    # Also "TPR rivet length for my roof?" (SY-014): a length asked for the user's own roof is a sizing question even
+    # when typed as a length lookup; the general rule (e.g. L = CL + t + 25 mm) is fine, but the length needs the CL.
+    sizing = qt == "selection" or (qt == "range_lookup" and bool(_FOR_MY_ROOF.search(q)))
+    if sizing and sl.build_up_mm is None and draft.route in ("rag", "template") and not draft.clarifying_question:
         draft.clarifying_question = t("ask_buildup", lang)
+        if qt != "selection" and draft.confidence == "Hoch":
+            draft.confidence = "Mittel"  # the documented rule is certain, the user's length is not yet
 
     # supersession notes (cited)
     notes = _supersession_notes(pr.supersessions, lang) if draft.route != "refuse" else []
