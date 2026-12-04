@@ -14,6 +14,13 @@ The submission must comply with the [HackApertus T&C](https://hackapertus.ch/ter
 ### Processing pipeline
 ```mermaid
 flowchart LR
+    subgraph Legend1["Legend"]
+        direction TB
+        L1["Current Approach"]
+        L2["Alternative (To Validate)"]
+        L3["Placeholder (Not Implemented)"]
+    end
+
     A["PDFs / Excel Sheets"] --> B["Ingest & Preprocess"] --> Gate
 
     subgraph Gate["Filter Gate"]
@@ -36,6 +43,10 @@ flowchart LR
 
     click G3 "https://huggingface.co/Cloudflare/clef" "Cloudflare clef on Hugging Face"
 
+    style Legend1 fill:#ffffff,stroke:#111827,color:#111827
+    style L1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+    style L2 fill:#e5e7eb,stroke:#111827,stroke-dasharray: 5 5,color:#111827
+    style L3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style A fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
     style B fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
     style D fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
@@ -118,6 +129,18 @@ flowchart LR
     style E2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style E3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
 ```
+
+| Metric Name | Why Proposed? | Component Evaluated |
+| --- | --- | --- |
+| **In/Out-of-Scope F1** | Measures how accurately the filter gate separates answerable SFS product questions from out-of-scope or unanswerable queries by balancing precision and recall. | Filter Gate |
+| **Abstention Rate** | Tracks how often the system correctly refuses to answer when a query is out-of-scope or not covered in the documents instead of guessing. | Filter Gate |
+| **Recall@K** | Measures whether the relevant source chunk appears anywhere within the top *K* retrieved results. | Retrieval |
+| **Doc + Page Hit** | Checks whether retrieval surfaces the exact ground-truth source document and page number for a given question. | Retrieval |
+| **Must-Have / Must-Not-Say** | Verifies that the generated answer includes all required golden facts while avoiding any forbidden or misleading claims. | Generation |
+| **Citation Faithfulness** | Measures whether every document and page cited in the generated answer actually supports the claims made. | Generation |
+| **Latency SLA (`< 2s` Target · `2–5s` Slow · `> 10s` Fail)** | Tracks end-to-end response time from query to final answer against the 2-second target, 5-second slow threshold, and 10-second failure limit. | End-to-End (E2E) |
+| **Answer Quality & Citations** | Evaluates overall end-to-end correctness, completeness, and groundedness of the final response with its sources. | End-to-End (E2E) |
+| **Multilingual (DE/EN/FR/IT)** | Verifies that answer quality and citation accuracy hold consistently across German, English, French, and Italian queries. | End-to-End (E2E) |
 
 - **Performance (E2E Latency)**: `< 2s` target (perfect), `2–5s` acceptable but slow, `> 10s` fail. Track per-stage latency (`gate` + `retrieval` + `generation`) to stay within budget.
 - **Quality & Dataset Size**: Current practice set is small (25 questions). Expand with synthetic QAs (including negative / out-of-scope and multilingual DE/EN/FR/IT cases) generated from the 819 SFS documents.
