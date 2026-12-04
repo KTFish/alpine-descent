@@ -25,6 +25,8 @@ Score: FP −3, correct answer or correct refusal +1, needless refusal or clarif
 
 | Date | Tag | Commit | Sets | Score | FP | Answer ok | Refusal ok | Clarify ok | Citation acc. | p50 / p95 s | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| 12-04 | c5-g3-dense | e326744 | 231, G3 v2 router, bge-m3 dense ON | −33.0 | 43 | | | | 0.85 / 0.69 | 1.32 / 3.60 | Dense retrieval adds loosely related pages; writer uses them → more FP. Cut unless re-weighted |
+| 12-04 | c5-g3 | e326744 | 231, G3 v2 router, dense off | −8.0 | 33 | 26 (+7 partial) | 81 | 6 | 0.84 / 0.71 | 1.07 / 4.05 | Fewer needless refusals (40 vs 50) but more FP: G3 lets more questions reach the answer paths. Both C5 runs ran concurrently |
 | 12-04 | c4-all | 946368d | train+extra+synth (231), judge v2, no dense | +8.0 | 27 | 26 (+7 partial) | 84 | 4 | 0.87 / 0.73 | 0.93 / 3.15 | First run on the full set: n-suffix fix, neighbouring lengths for traps, SQL selection + hardboard paths. FP analysis pending |
 | 12-04 | c0-no-tables | uncommitted | train+extra (20), no lang hint, judge on | −4.5 | **2** | 1/11 | 5/5 | 1/1 | 3/3 doc+page | 1.53 / 3.26 | No fact tables yet → codes unresolved → 11 needless refusals. FP 1: the 8B writer distorted a paraphrase ("magnets" → "magnetic heaters"); the lenient support check let it through (p=0.99). FP 2: incomplete answer at High confidence. → strict element-wise support prompt (v2) |
 
