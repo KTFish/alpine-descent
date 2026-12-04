@@ -60,6 +60,8 @@ def test_g1_rules(question: str, category: str | None) -> None:
         ("Brauch ich für 140er Dämmung auf Beton ne TIA?", 140),
         ("Quelle vis pour bac acier avec 120 mm d'isolant ?", 120),
         ("Aufbau 150, welche Länge?", 150),
+        ("welche TIA länge brauch ich bei 200mm gefälledämmung auf beton?", 200),  # compound word
+        ("160er Wärmedämmung auf Holz", 160),
     ],
 )
 def test_build_up(question: str, build_up: int) -> None:
@@ -160,3 +162,40 @@ def test_tia_sleeve_length(question: str, sleeve: int) -> None:
 
     m = _SLEEVE.search(question)
     assert m and int(next(g for g in m.groups() if g)) == sleeve
+
+
+@pytest.mark.parametrize(
+    ("question", "exists"),
+    [
+        ("RP50n in 150 mm?", True),  # key is RP50X150N, the n goes after the length
+        ("RP50x120n gibts auch in 150?", True),  # "auch in" asks another length of the named product
+        ("RP50x120n gibts auch in 130?", False),
+        ("Gibt es die BS-6,1 auch in 95 mm?", False),
+    ],
+)
+def test_premise_other_length(question: str, exists: bool) -> None:
+    pytest.importorskip("sqlite3")
+    from src.sfs_assistant.gates import premise
+
+    try:
+        pr = premise.check(question)
+    except Exception:  # no derived database on this machine
+        pytest.skip("needs the derived fact tables")
+    sized = [r for r in pr.resolved if r.length]
+    assert sized and sized[0].exists == exists
+
+
+@pytest.mark.parametrize(
+    ("question", "code"),
+    [
+        ("BS-5,5 for timber, which length for 100 mm?", "BS-5,5"),
+        ("DT-5.0 in Beton?", "DT-5.0"),
+        ("BS-S-5,5?", "BS-S-5,5"),
+        ("BS-6,1x80 in Holz", "BS-6,1"),
+    ],
+)
+def test_unknown_code_token(question: str, code: str) -> None:
+    from src.sfs_assistant.paths.unknown import _CODE
+
+    m = _CODE.search(question)
+    assert m and f"{m.group(1)}-{m.group(2)}" == code

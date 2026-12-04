@@ -22,7 +22,9 @@ from .core import slots as slotmod
 from .core.types import Lang, Result, Slots, StageTrace
 from .gates import llm_gate, premise, probes, rules
 from .i18n import conf_line, t
-from .paths import applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, warranty
+from .paths import (
+    applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, unknown, warranty,
+)
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -63,13 +65,24 @@ class _Tracer:
             self.cb(stage, info)
 
 
-def _supersession_notes(sups: list[dict[str, Any]], lang: Lang) -> list[str]:
+def _wrote_new(old: str, new: str, surfaces: set[str]) -> bool:
+    """Surfaces are the codes as typed (keyed). RP50 -> RP50n: "RP50x120n" counts as the new code, "RP50x120" not."""
+    if new in surfaces:
+        return True
+    if new == old + "N":
+        return any(sf.startswith(old) and (sf.endswith("N") or sf[len(old):len(old) + 1] == "N") for sf in surfaces)
+    return False
+
+
+def _supersession_notes(sups: list[dict[str, Any]], lang: Lang, asked: set[str] | None = None) -> list[str]:
     out = []
     seen = set()
     for s in sups:
         old, new = s.get("old_code"), s.get("new_code")
         if old and new and codes.key(old) == codes.key(new):
             continue  # same code (material/spec change): a bare "X replaced by X" note would be meaningless
+        if old and new and asked and _wrote_new(codes.key(old), codes.key(new), asked):
+            continue  # the user already wrote the new code ("RP50x120n …" got "RP50 was replaced by RP50n")
         if (old, new) in seen or len(out) >= 2:
             continue
         seen.add((old, new))
@@ -191,6 +204,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # G3 router: very confident commercial / calculation / third-party (refusal templates attach SQL facts)
         draft = refusal.refusal(g3_cat, q, lang, pr)  # type: ignore[arg-type]
         deterministic = True
+    if draft is None and FLAGS.use_template_path:
+        # "BS-5,5 for timber?": a size the family does not have and no document mentions -> the documented sizes
+        draft = _safe(unknown.unknown_answer, q, pr, lang)
+        deterministic = draft is not None
     if draft is None and pr.issues and FLAGS.use_template_path:
         draft = template.premise_answer(pr, lang)
         deterministic = draft is not None
@@ -347,7 +364,8 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     # supersession notes (cited)
     # (the availability answer already states the supersession; a second note would repeat it)
     show_notes = draft.route != "refuse" and "availability" not in draft.notes
-    notes = _supersession_notes(pr.supersessions, lang) if show_notes else []
+    asked = {codes.key(r.surface) for r in pr.resolved}
+    notes = _supersession_notes(pr.supersessions, lang, asked) if show_notes else []
     if notes:
         draft.notes_rendered = notes
 

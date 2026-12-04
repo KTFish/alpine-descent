@@ -44,15 +44,31 @@ _LEN_AFTER = r"{fam}" + r"\s*(?:en|in|à|a|mit|with|de|di|da|von|of|,|:)?\s*(\d{
 )
 
 
+# "RP50x120n gibts auch in 130?", "BS-6,1 also in 95 mm?", "existe aussi en 300 ?": another length of the product
+# (loop round 8: the 120 row was answered, the asked 130 ignored)
+_ALSO_LEN = r"{fam}" + r"\D{{0,25}}?\b(?:auch|also|aussi|anche)\s+(?:in|en|a|als|as|da|de|di|mit|with)?\s*(\d{{2,3}})(?![\d,.]\d)\s*(?:mm)?"
+
+
 def _with_loose_length(question: str, ci: codes.CodeIndex, r: codes.Resolved) -> codes.Resolved:
-    if r.length is not None or not r.family:
+    if not r.family:
         return r
-    m = re.search(_LEN_AFTER.format(fam=re.escape(r.surface)), question, re.I)
+    m = re.search(_ALSO_LEN.format(fam=re.escape(r.surface)), question, re.I)
+    if m and r.length is not None and int(m.group(1)) != r.length:
+        # drop the written size: "RP50x120n" -> "RP50n" (the n suffix is kept for the display)
+        sized = re.match(r"(.*?)\s*[×xX*]\s*\d{2,3}\s*(n?)$", r.surface, re.I)
+        base = (sized.group(1) + sized.group(2)) if sized else r.surface
+        r = replace(r, surface=base, key=r.family, length=None)
+    if r.length is not None:
+        return r
+    m = m or re.search(_LEN_AFTER.format(fam=re.escape(r.surface)), question, re.I)
     if not m:
         return r
     ln = int(m.group(1))
     k = f"{r.family}X{ln}"
-    hit = next((v for v in (k, codes.strip_n(k), k + "N") if v in ci.codes), None)
+    # the n suffix of new sleeves goes after the length: family RP50N + 150 -> RP50X150N (not RP50NX150; that made
+    # "RP50n in 150?" a "not listed" answer although the sheet lists RP50×150n)
+    kn = f"{codes.strip_n(r.family)}X{ln}N"
+    hit = next((v for v in (k, codes.strip_n(k), k + "N", kn) if v in ci.codes), None)
     # the surface carries the asked length, so answers say "R50-LN×240 is not listed", not "R50-LN is not listed"
     return replace(r, surface=f"{r.surface}×{ln}", key=hit or k, length=ln, exists=hit is not None)
 

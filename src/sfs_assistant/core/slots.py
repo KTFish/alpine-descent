@@ -32,13 +32,13 @@ MEMBRANES = ("pvc", "tpo", "fpo", "epdm", "bitumen", "bituminös", "bitume", "bi
 BOARDS = ("aquapanel", "densdeck", "fermacell", "powerpanel", "solarrock")
 
 _BUILDUP = re.compile(
-    r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:d'|di\s+|de\s+)?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|dämmung|insulation|isolant|isolamento|eps|xps|pir|pur|mineralwolle|steinwolle|glaswolle|laine|lana|"
+    r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:d'|di\s+|de\s+)?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|[a-zäöüß]*dämmung|insulation|isolant|isolamento|eps|xps|pir|pur|mineralwolle|steinwolle|glaswolle|laine|lana|"
     r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore)"
     r"\D{0,15}(\d{2,3})\s*mm"
     # bare number right after the term, no unit: "Aufbau 150", "CL 125" (not part of a code or a longer number)
     r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore)\s*(?:von|of|de|di|=|:)?\s*(\d{2,3})(?![\d×x]|[,.]\d)"
     # site German: "140er Dämmung", "200er Aufbau"
-    r"|\b(\d{2,3})er\s*(?:dämmung|aufbau|dachaufbau|isolierung|platte)",
+    r"|\b(\d{2,3})er\s*(?:[a-zäöüß]*dämmung|aufbau|dachaufbau|isolierung|platte)",
     re.IGNORECASE,
 )
 

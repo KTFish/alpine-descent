@@ -115,7 +115,8 @@ def _system_ok(g: tuple[Any, ...], system: str | None) -> bool:
 
 _SHEET = re.compile(
     r"(?<![\d,.])([01][.,]\d{1,2})\s*(?:mm)?\s*(?:er\s*)?(?:dick\w*\s*)?(?:stahl|steel\s*)?(?:blech|trapez|sheet|deck|tôle|lamiera|bac)"
-    r"|(?:blech|trapez\w*|sheet|deck|tôle|lamiera|bac acier)\D{0,15}?([01][.,]\d{1,2})\s*mm",
+    # unit optional after the sheet word: a 0,xx number there is the sheet thickness ("lamiera grecata 0,75 con 140 mm")
+    r"|(?:blech|trapez\w*|sheet|deck|tôle|lamiera|bac acier)\D{0,15}?([01][.,]\d{1,2})(?!\d)(?:\s*mm)?",
     re.I,
 )
 SHEET = {

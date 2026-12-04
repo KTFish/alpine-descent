@@ -195,12 +195,21 @@ def translate_claims(claims: list[Claim], lang: Lang, evidence: list[EvidenceIte
             "autoperforante.")},
         {"role": "user", "content": json.dumps(src, ensure_ascii=False)},
     ]
-    try:
-        r = llm.chat(msg, model=SETTINGS.model_writer, max_tokens=500, temperature=0.0, timeout=SETTINGS.timeout_verify)
-        m = re.search(r"\[.*\]", r.text, re.S)
-        out = json.loads(m.group(0)) if m else []
-    except Exception as exc:  # keep the verified English claim rather than failing the answer
-        log.warning("claim translation failed: %s", exc)
+    # two attempts: under gateway load the first call can time out, and then a German question got an English answer
+    # (loop round 8 "isoweld Platte für PVC Bahn, welche?")
+    out: list[Any] = []
+    r = None
+    for attempt in range(2):
+        try:
+            r = llm.chat(msg, model=SETTINGS.model_writer, max_tokens=500, temperature=0.0, timeout=SETTINGS.timeout_verify)
+            m = re.search(r"\[.*\]", r.text, re.S)
+            out = json.loads(m.group(0)) if m else []
+        except Exception as exc:  # keep the verified English claim rather than failing the answer
+            log.warning("claim translation failed (attempt %d): %s", attempt + 1, exc)
+            continue
+        if isinstance(out, list) and len(out) == len(src):
+            break
+    if r is None:
         return 0, 0.0
     cand = [(c, t.strip()) for c, s, t in zip(todo, src, out if isinstance(out, list) else [])
             if isinstance(t, str) and t.strip() and _tokens(t) == _tokens(s)]

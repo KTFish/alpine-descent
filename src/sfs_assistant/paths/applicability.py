@@ -57,6 +57,7 @@ DET = {
 _INTENT = re.compile(
     r"verwend|einsetz|nehmen|benutz|geeignet|möglich|\bok\b|okay|\bgeht\b|hält|halten|setzen in|\bin (?:holz|beton|porenbeton)|"
     r"\buse\b|usable|suitable|possible|\binto\b|\bwork|convient|utilis|possible|adatt|usare|utilizz|va bene|"
+    r"marche|fonctionne|funziona|klappt|passt|taugt|\bfit|\bok\?|"
     r"wie tief|how deep|setztiefe|setting depth|profondeur|profondit|qualität|quality|qualité|qualità|"
     r"dicke|thickness|épaisseur|spessore|mindest|minimum|\bmin\b|bohr|drill|perç|forat|forar|preforo|punta",
     re.I,
