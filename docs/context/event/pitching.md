@@ -1,6 +1,6 @@
 # Pitching — how to
 
-*Verbatim snapshot of the event page, copied 4 Dec 2026 (as of `d44ec57`). Not maintained; the source link below is authoritative.*
+*Copy of event information as of 4 Dec 2026 (repo at `d44ec57`). Not maintained; see the Source line.*
 
 Source: https://hackapertus.notion.site/Pitching-how-to-91bb4fec112a82939be301f96ea4465e
 

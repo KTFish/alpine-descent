@@ -1,6 +1,6 @@
 # Main Jury & Awards
 
-*Verbatim snapshot of the event page, copied 4 Dec 2026 (as of `d44ec57`). Not maintained; the source link below is authoritative.*
+*Copy of event information as of 4 Dec 2026 (repo at `d44ec57`). Not maintained; see the Source line.*
 
 Source: https://hackapertus.notion.site/Main-Jury-Awards-45ab4fec112a838a9d9d81e52799027f (full text as pasted by the team; the public page only rendered criteria 5–6)
 

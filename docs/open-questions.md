@@ -22,4 +22,4 @@ We use the defaults in brackets until he answers.
 - [ ] Reranker: no GPU service measured yet, so `use_reranker` stays off.
 - [ ] `use_dense` defaults to True in `config.py` although dense was cut (C5). Flip the default, or always run with `SFS_FLAG_USE_DENSE=0`.
 - [ ] Does the distribution of the synthetic eval set match Nick's questions? Compare after the Discord answers.
-- [ ] Jan's gate: PR #3 is merged into this branch (`src/gate.py`), but it still reads `KEERA_GATEWAT_TOKEN` instead of the `LLM_*` variables, and `.cache/eval_gate_cache.json` is still tracked. His V2 two-stage gate is on `main`, not merged here, and not yet measured on the 231 questions.
+- [ ] Jan's gate (`src/gate.py`) is in this branch, but PR #3 is still open. The gate still reads `KEERA_GATEWAT_TOKEN` instead of the `LLM_*` variables, and `.cache/eval_gate_cache.json` is still tracked. His V2 two-stage gate is on `main`, not merged here, and not yet measured on the 231 questions.

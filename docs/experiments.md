@@ -32,9 +32,9 @@ Score: FP −3, correct answer or correct refusal +1, needless refusal or clarif
 | 12-04 | c5-g3 | e326744 | 231, G3 v2 router, dense off | −8.0 | 33 | 26 (+7 partial) | 81 | 6 | 0.84 / 0.71 | 1.07 / 4.05 | Fewer needless refusals (40 vs 50) but more FP: G3 lets more questions reach the answer paths. Both C5 runs ran concurrently |
 | 12-04 | c4-all | 946368d | train+extra+synth (231), judge v2, no dense | +8.0 | 27 | 26 (+7 partial) | 84 | 4 | 0.87 / 0.73 | 0.93 / 3.15 | First run on the full set: n-suffix fix, neighbouring lengths for traps, SQL selection + hardboard paths. FP analysis pending |
 | 12-04 | c3-synth | 6014f18 | synth (211) | −54.0 | 40 | 16 (+8 partial) | 71 | 0 | 0.83 / 0.67 | 1.16 / 4.67 | First run on the synthetic set |
-| 12-04 | c3-selection | 4578749 | train+extra (20) | −5.0 | 4 | 4 | 5 | 1 | 1.00 / 1.00 | 1.51 / 3.37 | Selection-table answers; 4 FP |
-| 12-04 | c2-fixes | 4578749 | train+extra (20) | +4.0 | 2 | 6 (+1 partial) | 5 | 1 | 0.89 / 0.78 | 2.47 / 6.92 | Needless refusals 11 → 5 |
-| 12-04 | c1-tables | 4578749 | train+extra (20) | −4.5 | 2 | 1 | 5 | 1 | 1.00 / 0.67 | 2.51 / 9.33 | Same outcomes as C0 |
+| 12-04 | c3-selection | 4578749 + uncommitted | train+extra (20) | −5.0 | 4 | 4 | 5 | 1 | 1.00 / 1.00 | 1.51 / 3.37 | 4 FP; template route used on 3 of 20 |
+| 12-04 | c2-fixes | 4578749 + uncommitted | train+extra (20) | +4.0 | 2 | 6 (+1 partial) | 5 | 1 | 0.89 / 0.78 | 2.47 / 6.92 | First run with template routes (2 of 20); needless refusals 11 → 5 |
+| 12-04 | c1-tables | 4578749 + uncommitted | train+extra (20) | −4.5 | 2 | 1 | 5 | 1 | 1.00 / 0.67 | 2.51 / 9.33 | Same outcomes as C0 |
 | 12-04 | c0-no-tables | 423c63d + uncommitted | train+extra (20), no lang hint, judge on | −4.5 | **2** | 1/11 | 5/5 | 1/1 | 3/3 doc+page | 1.53 / 3.26 | No fact tables yet → codes unresolved → 11 needless refusals. FP 1: the 8B writer distorted a paraphrase ("magnets" → "magnetic heaters"); the lenient support check let it through (p=0.99). FP 2: incomplete answer at High confidence. → strict element-wise support prompt (v2) |
 
 ## Gate prompt probe (4 Dec, 20 practice questions, 8B A/B logprob)
