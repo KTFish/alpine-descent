@@ -1,72 +1,124 @@
 {
   "FS-003": {
+    "gate_version": "v2",
     "question": "Bis zu welcher Länge gibt es die BS-6,1 und welche Materialnummer hat die 300 mm?",
     "decision": "handle",
     "reason_category": "in_domain",
-    "latency_ms": 1104.34,
-    "fallback_triggered": false
+    "latency_ms": 547.18,
+    "fallback_triggered": false,
+    "mapped_paths": [
+      "Product Sheets/02 Fasteners"
+    ],
+    "resolved_files_count": 1,
+    "failed_questions": []
   },
   "FS-004": {
+    "gate_version": "v2",
     "question": "What is the difference between isofast, isotak and isoweld?",
     "decision": "handle",
     "reason_category": "in_domain",
-    "latency_ms": 340.86,
-    "fallback_triggered": false
+    "latency_ms": 363.07,
+    "fallback_triggered": false,
+    "mapped_paths": [
+      "Product Sheets/02 Fasteners"
+    ],
+    "resolved_files_count": 21,
+    "failed_questions": []
   },
   "FS-006": {
+    "gate_version": "v2",
     "question": "Muss ich bei einer 12,5 mm Knauf Aquapanel Deckplatte mit dem isotak Tüllensystem vorbohren?",
     "decision": "handle",
     "reason_category": "in_domain",
-    "latency_ms": 407.46,
-    "fallback_triggered": false
+    "latency_ms": 392.05,
+    "fallback_triggered": false,
+    "mapped_paths": [
+      "Product Sheets/03 Sleeves",
+      "Hardboard recommendations",
+      "isoweld Pull-through Values",
+      "Partial safety factors Ym"
+    ],
+    "resolved_files_count": 6,
+    "failed_questions": []
   },
   "FS-009": {
+    "gate_version": "v2",
     "question": "Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?",
-    "decision": "handle",
-    "reason_category": "in_domain",
-    "latency_ms": 323.77,
-    "fallback_triggered": false
+    "decision": "reject",
+    "reason_category": "commercial",
+    "latency_ms": 154.96,
+    "fallback_triggered": false,
+    "mapped_paths": [],
+    "resolved_files_count": 0,
+    "failed_questions": []
   },
   "FS-017": {
+    "gate_version": "v2",
     "question": "Was kostet die BS-6,1×100 pro 100 Stück?",
     "decision": "reject",
     "reason_category": "commercial",
-    "latency_ms": 326.18,
-    "fallback_triggered": false
+    "latency_ms": 156.37,
+    "fallback_triggered": false,
+    "mapped_paths": [],
+    "resolved_files_count": 0,
+    "failed_questions": []
   },
   "FS-024": {
+    "gate_version": "v2",
     "question": "Where can I download the current price list for flat roof fasteners?",
     "decision": "reject",
     "reason_category": "commercial",
-    "latency_ms": 286.85,
-    "fallback_triggered": false
+    "latency_ms": 191.22,
+    "fallback_triggered": false,
+    "mapped_paths": [],
+    "resolved_files_count": 0,
+    "failed_questions": []
   },
   "FS-027": {
+    "gate_version": "v2",
     "question": "Welche Windsoglast habe ich auf einem 24 m hohen Gebäude in Zone 2?",
     "decision": "reject",
-    "reason_category": "out_of_portfolio",
-    "latency_ms": 432.23,
-    "fallback_triggered": false
+    "reason_category": "wind_calc",
+    "latency_ms": 161.12,
+    "fallback_triggered": false,
+    "mapped_paths": [],
+    "resolved_files_count": 0,
+    "failed_questions": []
   },
   "FS-030": {
+    "gate_version": "v2",
     "question": "Does SFS supply the insulation boards as well?",
     "decision": "reject",
     "reason_category": "out_of_portfolio",
-    "latency_ms": 334.78,
-    "fallback_triggered": false
+    "latency_ms": 167.9,
+    "fallback_triggered": false,
+    "mapped_paths": [],
+    "resolved_files_count": 0,
+    "failed_questions": []
   },
   "FS-032": {
+    "gate_version": "v2",
     "question": "Qual è il valore di estrazione della BS-6,1 su calcestruzzo?",
     "decision": "handle",
     "reason_category": "in_domain",
-    "latency_ms": 278.97,
-    "fallback_triggered": false
+    "latency_ms": 376.37,
+    "fallback_triggered": false,
+    "mapped_paths": [
+      "Product Sheets/02 Fasteners",
+      "Product Sheets/01 System & Product Overview"
+    ],
+    "resolved_files_count": 2,
+    "failed_questions": []
   },
   "FS-036": {
+    "gate_version": "v2",
     "question": "Passt die Tülle auf unsere Schraube?",
-    "decision": "handle",
-    "reason_category": "in_domain",
-    "latency_ms": 381.25,
-    "fallback_triggered": false
+    "decision": "clarify",
+    "reason_category": "underspecified",
+    "latency_ms": 172.13,
+    "fallback_triggered": false,
+    "mapped_paths": [],
+    "resolved_files_count": 0,
+    "failed_questions": []
   }
 }

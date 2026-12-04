@@ -1,4 +1,4 @@
-"""Two-stage pre-retrieval filter gate using the Keera gateway (apertus-v1-5-8b)."""
+"""Two-stage pre-retrieval filter gate using an OpenAI-compatible LLM gateway (default: apertus-v1-5-8b)."""
 
 from __future__ import annotations
 
@@ -33,11 +33,12 @@ from src.doc_mapper import (
 
 logger = logging.getLogger(__name__)
 
-KEERA_BASE_URL = "https://gateway.keera.ch/api/v1"
+DEFAULT_BASE_URL = "https://gateway.keera.ch/api/v1"
 DEFAULT_MODEL = "apertus-v1-5-8b"
 DEFAULT_TIMEOUT_SECONDS = 5.0
-TOKEN_ENV_VAR = "KEERA_GATEWAT_TOKEN"
-FALLBACK_TOKEN_ENV_VAR = "KEERA_GATEWAY_TOKEN"
+LLM_NAME_ENV_VAR = "LLM_NAME"
+LLM_BASE_URL_ENV_VAR = "LLM_BASE_URL"
+LLM_API_KEY_ENV_VAR = "LLM_API_KEY"
 
 Decision = Literal["handle", "reject", "clarify"]
 ReasonCategory = Literal[
@@ -200,33 +201,55 @@ STAGE2_TOOL: ChatCompletionFunctionToolParam = {
 }
 
 
-def get_keera_token() -> str:
-    """Load and validate the Keera gateway token from environment or .env."""
+def _load_env_str(var_name: str) -> str:
+    """Load and strip an environment variable after reading .env."""
     load_dotenv()
-    token = (os.getenv(TOKEN_ENV_VAR) or os.getenv(FALLBACK_TOKEN_ENV_VAR) or "").strip()
-    if not token:
+    return (os.getenv(var_name) or "").strip()
+
+
+def get_llm_api_key() -> str:
+    """Load and validate LLM_API_KEY from environment or .env."""
+    api_key = _load_env_str(LLM_API_KEY_ENV_VAR)
+    if not api_key:
         raise ConfigurationError(
-            f"Missing required environment variable {TOKEN_ENV_VAR} (or {FALLBACK_TOKEN_ENV_VAR}). "
+            f"Missing required environment variable {LLM_API_KEY_ENV_VAR}. "
             "Set it in the environment or in .env."
         )
-    return token
+    return api_key
+
+
+def get_llm_base_url() -> str:
+    """Load LLM_BASE_URL from environment or .env, falling back to DEFAULT_BASE_URL."""
+    return _load_env_str(LLM_BASE_URL_ENV_VAR) or DEFAULT_BASE_URL
+
+
+def get_llm_model() -> str:
+    """Load LLM_NAME from environment or .env, falling back to DEFAULT_MODEL."""
+    return _load_env_str(LLM_NAME_ENV_VAR) or DEFAULT_MODEL
 
 
 def create_client(
     api_key: str | None = None,
-    base_url: str = KEERA_BASE_URL,
+    base_url: str | None = None,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
     max_retries: int = 0,
 ) -> OpenAI:
-    """Create an OpenAI-compatible client configured for the Keera gateway."""
-    resolved_key = api_key.strip() if api_key is not None else get_keera_token()
+    """Create an OpenAI-compatible client configured from LLM_* env vars or arguments."""
+    resolved_key = api_key.strip() if api_key is not None else get_llm_api_key()
     if not resolved_key:
         raise ConfigurationError(
-            f"Missing required environment variable {TOKEN_ENV_VAR}. Set it in the environment or in .env."
+            f"Missing required environment variable {LLM_API_KEY_ENV_VAR}. "
+            "Set it in the environment or in .env."
+        )
+    resolved_base_url = base_url.strip() if base_url is not None else get_llm_base_url()
+    if not resolved_base_url:
+        raise ConfigurationError(
+            f"Missing required environment variable {LLM_BASE_URL_ENV_VAR}. "
+            "Set it in the environment or in .env."
         )
     return OpenAI(
         api_key=resolved_key,
-        base_url=base_url,
+        base_url=resolved_base_url,
         timeout=timeout,
         max_retries=max_retries,
     )
@@ -340,20 +363,21 @@ def classify_query(
     query: str,
     *,
     client: OpenAI | None = None,
-    model: str = DEFAULT_MODEL,
+    model: str | None = None,
     timeout: float = DEFAULT_TIMEOUT_SECONDS,
     query_id: str | None = None,
     check_disk: bool = True,
 ) -> FilterResult:
     """Run two-stage gate (Stage 1 early exit + Stage 2 document routing on handle)."""
     active_client = client if client is not None else create_client(timeout=timeout)
+    active_model = model.strip() if model is not None else get_llm_model()
     log_id = query_id or _hash_query(query)
     start = time.perf_counter()
 
     try:
         raw_stage1 = _call_forced_tool(
             active_client,
-            model=model,
+            model=active_model,
             timeout=timeout,
             system_prompt=STAGE1_SYSTEM_PROMPT,
             query=query,
@@ -404,7 +428,7 @@ def classify_query(
     try:
         raw_stage2 = _call_forced_tool(
             active_client,
-            model=model,
+            model=active_model,
             timeout=timeout,
             system_prompt=STAGE2_SYSTEM_PROMPT,
             query=query,

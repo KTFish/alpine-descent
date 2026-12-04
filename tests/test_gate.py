@@ -20,13 +20,18 @@ from src.doc_mapper import (
     map_tags_to_resources,
 )
 from src.gate import (
+    DEFAULT_BASE_URL,
     DEFAULT_MODEL,
-    FALLBACK_TOKEN_ENV_VAR,
-    TOKEN_ENV_VAR,
+    LLM_API_KEY_ENV_VAR,
+    LLM_BASE_URL_ENV_VAR,
+    LLM_NAME_ENV_VAR,
     ConfigurationError,
     FilterResult,
     classify_query,
-    get_keera_token,
+    create_client,
+    get_llm_api_key,
+    get_llm_base_url,
+    get_llm_model,
 )
 
 
@@ -329,13 +334,40 @@ def test_resources_get_path_is_cwd_independent() -> None:
     assert Path(output) == expected
 
 
-def test_missing_keera_token_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_llm_api_key_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("src.gate.load_dotenv", lambda: None)
-    monkeypatch.delenv(TOKEN_ENV_VAR, raising=False)
-    monkeypatch.delenv(FALLBACK_TOKEN_ENV_VAR, raising=False)
+    monkeypatch.delenv(LLM_API_KEY_ENV_VAR, raising=False)
 
-    with pytest.raises(ConfigurationError, match=TOKEN_ENV_VAR):
-        get_keera_token()
+    with pytest.raises(ConfigurationError, match=LLM_API_KEY_ENV_VAR):
+        get_llm_api_key()
 
-    with pytest.raises(ConfigurationError, match=TOKEN_ENV_VAR):
+    with pytest.raises(ConfigurationError, match=LLM_API_KEY_ENV_VAR):
         classify_query("Any query")
+
+
+def test_llm_env_vars_configure_client_and_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("src.gate.load_dotenv", lambda: None)
+    monkeypatch.delenv(LLM_NAME_ENV_VAR, raising=False)
+    monkeypatch.delenv(LLM_BASE_URL_ENV_VAR, raising=False)
+    assert get_llm_model() == DEFAULT_MODEL
+    assert get_llm_base_url() == DEFAULT_BASE_URL
+
+    monkeypatch.setenv(LLM_NAME_ENV_VAR, "custom-model")
+    monkeypatch.setenv(LLM_BASE_URL_ENV_VAR, "https://example.invalid/v1")
+    monkeypatch.setenv(LLM_API_KEY_ENV_VAR, "test-key")
+
+    assert get_llm_model() == "custom-model"
+    assert get_llm_base_url() == "https://example.invalid/v1"
+    assert get_llm_api_key() == "test-key"
+
+    client = create_client()
+    assert str(client.base_url).rstrip("/") == "https://example.invalid/v1"
+    assert client.api_key == "test-key"
+
+    stage1_resp = _mock_response(
+        '{"decision": "reject", "reason_category": "off_topic"}',
+        tool_name="classify_gate_stage1",
+    )
+    mock_client = _make_mock_client(stage1_resp)
+    classify_query("What is the weather?", client=mock_client)
+    assert mock_client.chat.completions.create.call_args.kwargs["model"] == "custom-model"
