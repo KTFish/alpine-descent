@@ -11,6 +11,7 @@ The submission must comply with the [HackApertus T&C](https://hackapertus.ch/ter
 
 ## The Flow
 
+### Processing pipeline
 ```mermaid
 flowchart LR
     A["PDFs / Excel Sheets"] --> B["Ingest & Preprocess"] --> Gate
@@ -49,6 +50,78 @@ flowchart LR
 ```
 
 *Filter Gate: **Keera Gateway** (current approach) vs. **Kev + Apertus Base** or **[Cloudflare clef](https://huggingface.co/Cloudflare/clef)** (alternative ideas to validate). Retrieval modules are placeholders.*
+
+### Evaluation & Performance
+
+```mermaid
+flowchart LR
+    subgraph Legend["Legend"]
+        direction TB
+        LEG1["Implemented"]
+        LEG2["Not Yet Implemented"]
+    end
+
+    subgraph Data["Evaluation Datasets"]
+        direction TB
+        D1["Practice Set<br/>(25 Golden QAs)"]
+        D2["Synthetic Set<br/>(From 819 Docs)"]
+    end
+
+    subgraph GateEval["Filter Gate Eval"]
+        direction LR
+        GF1["In/Out-of-Scope F1"]
+        GF2["Abstention Rate"]
+    end
+
+    subgraph RetEval["Retrieval Eval"]
+        direction LR
+        RE1["Recall@K"]
+        RE2["Doc + Page Hit"]
+    end
+
+    subgraph GenEval["Generation Eval"]
+        direction LR
+        GE1["Must-Have / Must-Not-Say"]
+        GE2["Citation Faithfulness"]
+    end
+
+    subgraph E2E["E2E Eval"]
+        direction TB
+        E1["Latency SLA<br/>< 2s Target · 2–5s Slow · > 10s Fail"]
+        E2["Answer Quality & Citations"]
+        E3["Multilingual (DE/EN/FR/IT)"]
+    end
+
+    Data --> GateEval --> E2E
+    Data --> RetEval --> E2E
+    Data --> GenEval --> E2E
+
+    style Legend fill:#ffffff,stroke:#111827,color:#111827
+    style Data fill:#f9fafb,stroke:#374151,color:#111827
+    style GateEval fill:#f9fafb,stroke:#374151,color:#111827
+    style RetEval fill:#f9fafb,stroke:#374151,color:#111827
+    style GenEval fill:#f9fafb,stroke:#374151,color:#111827
+    style E2E fill:#f9fafb,stroke:#374151,color:#111827
+
+    style LEG1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+    style D1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+    style GF1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+    style GF2 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+
+    style LEG2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style D2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style RE1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style RE2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style GE1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style GE2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style E1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style E2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style E3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+```
+
+- **Performance (E2E Latency)**: `< 2s` target (perfect), `2–5s` acceptable but slow, `> 10s` fail. Track per-stage latency (`gate` + `retrieval` + `generation`) to stay within budget.
+- **Quality & Dataset Size**: Current practice set is small (25 questions). Expand with synthetic QAs (including negative / out-of-scope and multilingual DE/EN/FR/IT cases) generated from the 819 SFS documents.
+- **Other Checks**: Deterministic citation checks (exact source doc + page), abstention accuracy ("not in documents"), LLM-as-a-Judge for must-have / must-not-say facts, and query/embedding caching for `< 2s` responses.
 
 ## 🎯 The Challenge
 
