@@ -86,7 +86,7 @@ Flags live in `config.py` (`Flags`) and can be overridden with `SFS_FLAG_<NAME>=
 | **Choice** | Per claim: quote fuzzy match ≥ 0.75 against the cited page, a number/code whitelist (every number and product code must be on the cited page), then a strict support check by the 70B (one one-letter call per claim, all in parallel; dropped below 0.35, "Hoch" needs ≥ 0.85). Unsupported claims are dropped, never the whole answer. SQL-template claims get only the whitelist check. A check after rendering turns the answer into "not documented" if any number is not in the evidence. |
 | **Code** | `verify/checks.py`; post-render check and confidence rules in `pipeline.py` |
 | **Why** | The lenient support prompt let "magnets" be described as "heaters" (p = 0.99). The strict prompt gives 0.0 on that case. |
-| **Open** | A support call that errors returns 0.5, so the claim is **kept** (fails open). The "70B downgrade" step never runs with the default models. Ablation (which checks are needed) not run. Thresholds not yet calibrated on the stored evidence. |
+| **Open** | A support call that errors drops the claim (fails closed, since C7). The "70B downgrade" step never runs with the default models. Ablation (which checks are needed) not run. Thresholds not yet calibrated on the stored evidence. |
 | **Status** | provisional |
 
 ## 7. Evaluation

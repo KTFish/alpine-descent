@@ -3,7 +3,7 @@
 (1) quote check: the quote fuzzy-matches the cited evidence text
 (2) number/code whitelist: every number and product code in the claim occurs in the cited evidence
 (3) support check on SETTINGS.model_judge (default the 70B): A/B "does the evidence support the claim?" -> p(support),
-    one call per claim in parallel. A failed call returns 0.5 (fails open: the claim is kept).
+    one call per claim in parallel. A failed call fails closed: the claim is dropped.
 (4) 70B downgrade check: runs only when the judge is not the 70B, so with the defaults it is a no-op
 A claim failing (1)+(2) or with p(support) < tau_drop is dropped. Unsupported claims never reach the user.
 """
@@ -11,6 +11,7 @@ A claim failing (1)+(2) or with p(support) < tau_drop is dropped. Unsupported cl
 from __future__ import annotations
 
 import concurrent.futures as cf
+import logging
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ from ..config import FLAGS, SETTINGS
 from ..core import codes
 from ..core.types import Claim, EvidenceItem
 
+SUPPORT_FAILED = -1.0  # sentinel from support_p when the call fails; below every threshold
+_log = logging.getLogger(__name__)
 TAU_DROP = 0.35  # calibrated later on the synthetic set
 TAU_HIGH = 0.85
 
@@ -109,8 +112,10 @@ def support_p(claim: Claim, ev_text: str, *, model: str | None = None) -> float:
             timeout=SETTINGS.timeout_verify,
         )
         return r.p("A")
-    except Exception:
-        return 0.5
+    except Exception as exc:
+        # fail closed: an unchecked claim never reaches the user (it is dropped; the documented rest stays)
+        _log.warning("support check failed, claim dropped: %s", exc)
+        return SUPPORT_FAILED
 
 
 @dataclass
@@ -152,6 +157,8 @@ def verify(claims: list[Claim], evidence: list[EvidenceItem], question: str, *, 
             ps = list(ex.map(lambda ce: support_p(ce[0], ce[1], model=judge), todo))
         for (c, _ev), p in zip(todo, ps, strict=True):
             c.checks["p_support"] = round(p, 3)
+            if p == SUPPORT_FAILED:
+                c.checks["support_error"] = True
             if p < TAU_DROP:
                 c.verified = False
                 dropped.append(c)
