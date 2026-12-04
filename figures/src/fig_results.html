@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Kalam:wght@400;700&display=block">
+<style>html,body{margin:0;background:#fff}svg{display:block}</style>
+<script src="rough.js"></script><script src="figlib.js"></script></head>
+<body><svg id="s" width="1600" height="640" viewBox="0 0 1600 640"></svg>
+<script>
+// eval runs on the same 231 questions (docs/eval-history.md); ablation runs left out
+const D = [['C4',8,27],['C6',17,28],['C7',19.5,27],['C8',16,28],['C10',26.5,32],['C11',20,32],['C12',34,26],['C13',54,24],
+  ['C14',58.5,22],['C15',55.5,23],['C16',63,22],['C17',64.5,23],['C18',75,20],['C19',72,21],['C20',71.5,20],['C21',74.5,21],
+  ['C22',78.5,20],['C23',74.5,21],['C24',70.5,22],['C25',74.5,21],['C26',73,21],['C27',75,21],['C28',75.5,21],['C29',78,20],
+  ['C30',82,20],['C31',86,19],['C32',92.5,18],['C33',89,19],['C34',82,20],['C35',89,19],['C36',104.5,15]];
+const SERIES = '#257de0', GRID = '#dee2e6', MUTE = '#666666';
+function panel(x0, y0, w, h, idx, ymin, ymax, ticks, name, sub, notes) {
+  head(x0, y0 - 52, name, { anchor: 'start', color: INK });
+  text(x0, y0 - 22, sub, { anchor: 'start', size: 19, color: MUTE });
+  const X = i => x0 + 50 + i * (w - 70) / (D.length - 1);
+  const Y = v => y0 + h - (v - ymin) / (ymax - ymin) * h;
+  ticks.forEach(t => {
+    add(RC.line(x0 + 40, Y(t), x0 + w, Y(t), { stroke: GRID, strokeWidth: 1, roughness: 0.3 }));
+    text(x0 + 30, Y(t) + 7, String(t), { anchor: 'end', size: 19, color: MUTE });
+  });
+  add(RC.line(x0 + 40, y0 + h, x0 + w, y0 + h, { stroke: INK, strokeWidth: 1.6, roughness: 0.4 }));
+  ['C4', 'C13', 'C22', 'C30', 'C36'].forEach(c => { const i = D.findIndex(d => d[0] === c); text(X(i), y0 + h + 30, c, { size: 19, color: MUTE }); });
+  add(RC.linearPath(D.map((d, i) => [X(i), Y(d[idx])]), { stroke: SERIES, strokeWidth: 2.4, roughness: 0.5, seed: 4 }));
+  D.forEach((d, i) => add(RC.circle(X(i), Y(d[idx]), 9, { stroke: '#fff', strokeWidth: 1.5, fill: SERIES, fillStyle: 'solid', roughness: 0.2 })));
+  notes.forEach(([c, label, dy, anchor, dx]) => {
+    const i = D.findIndex(d => d[0] === c), v = D[i][idx];
+    text(X(i) + (dx || 0), Y(v) + dy, label, { size: 19, anchor: anchor || 'middle', lh: 22 });
+  });
+}
+document.fonts.load("24px 'Architects Daughter'").then(() => document.fonts.load("700 30px 'Kalam'")).then(() => {
+  init('s');
+  title(40, 58, 'Eval score and false positives, run by run (231 questions)');
+  panel(40, 190, 720, 340, 1, -18, 110, [0, 25, 50, 75, 100], 'Score (higher is better)',
+    'correct +1, false positive -3, needless refusal or question -0.5',
+    [['C4', ['+8: first full run'], 50, 'start', 14], ['C13', ['answers from', 'fact tables'], -40, 'end'],
+     ['C30', ['Kev', 'router'], -45], ['C36', ['+104.5'], -22, 'end']]);
+  panel(840, 190, 720, 340, 2, 10, 35, [10, 15, 20, 25, 30, 35], 'False positives (lower is better)',
+    'confident answers the documents do not support',
+    [['C10', ['more answers,', 'more errors'], -30], ['C36', ['15'], 40, 'end']]);
+  done();
+});
+</script></body></html>

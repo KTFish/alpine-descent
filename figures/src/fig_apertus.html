@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Kalam:wght@400;700&display=block">
+<style>html,body{margin:0;background:#fff}svg{display:block}</style>
+<script src="rough.js"></script><script src="figlib.js"></script></head>
+<body><svg id="s" width="1600" height="640" viewBox="0 0 1600 640"></svg>
+<script>
+document.fonts.load("24px 'Architects Daughter'").then(() => document.fonts.load("700 30px 'Kalam'")).then(() => {
+init('s');
+title(40, 62, 'Three jobs for Apertus, each where it is strongest');
+
+// Kev
+box(40, 110, 470, 330, { fill: '#ffd8a8', fillStyle: 'hachure', seed: 21 });
+text(275, 160, 'A P E R T U S', { size: 26, font: "Georgia, serif", color: INK });
+head(275, 205, 'Kev: Apertus-8B + LoRA');
+text(275, 250, ['Routes the question in one call:', 'technical, commercial, calculation,', 'other maker or off-topic;', 'question type; vague or not'], { size: 22 });
+text(275, 400, 'about 0.2 s per question', { size: 24, color: BLUE });
+
+// 8B writer
+box(565, 110, 470, 330, { fill: '#fff3bf', seed: 22 });
+text(800, 160, 'A P E R T U S', { size: 26, font: "Georgia, serif", color: INK });
+head(800, 205, 'Apertus-8B writes');
+text(800, 250, ['short claims, each with a', 'verbatim quote and page;', 'an English search rewrite;', 'the translation'], { size: 22 });
+text(800, 400, 'about 160 tokens per second', { size: 24, color: BLUE });
+
+// 70B judge
+box(1090, 110, 470, 330, { fill: '#a5d8ff', fillStyle: 'hachure', seed: 23 });
+text(1325, 160, 'A P E R T U S', { size: 26, font: "Georgia, serif", color: INK });
+head(1325, 205, 'Apertus-70B judges');
+text(1325, 250, ['one token per check, read', 'from the probabilities:', '"Does the page support', 'this claim?"'], { size: 22 });
+text(1325, 400, 'one token: about 0.2 s', { size: 24, color: BLUE });
+
+arrow(510, 275, 565, 275);
+arrow(1035, 275, 1090, 275);
+
+text(800, 500, ['Writing 400 tokens with the 70B took about 39 s, so the 70B never writes.'], { size: 23, color: RED });
+
+box(330, 545, 940, 70, { fill: '#f1f3f5', seed: 24 });
+text(800, 590, 'The model that writes a claim never checks it.', { font: "'Kalam', cursive", size: 28, color: BLUE });
+done();
+});
+</script></body></html>
