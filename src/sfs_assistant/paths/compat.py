@@ -1,0 +1,77 @@
+"""Compatibility path: two named products -> the product sheets' "products to combine with" rows (SQL only).
+
+Answers only positively, from a documented row ("FI-R-20 Tülle mit TIA kombinierbar?" -> the TIA-T25-6,3 sheet lists
+"FI-R-20n + FI-P-16,0"). No row means nothing is claimed: the caller falls through to retrieval, never to "not
+compatible" (a missing row is not proof; see gates/premise.py for the same rule on product existence).
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ..core import codes
+from ..core.types import Claim, Lang
+from ..gates.premise import PremiseResult
+from ..retrieval import facts
+from .base import Draft
+from .template import _cite, _row_evidence
+
+ROW = {
+    "de": "{a} ist im Produktdatenblatt als Kombinationsprodukt für {b} aufgeführt: {partner}",
+    "en": "The {b} product sheet lists {a} as a product to combine with: {partner}",
+    "fr": "La fiche produit {b} mentionne {a} parmi les produits à combiner : {partner}",
+    "it": "La scheda prodotto {b} elenca {a} tra i prodotti da combinare: {partner}",
+}
+
+
+# another brand, or "instead of": the question is not about the documented pair (SY-149 "Hilti Dübel statt DT-4,8
+# mit RP50n" would have been answered "DT-4,8 + RP50n combinable")
+_NOT_PAIR = re.compile(r"statt|anstelle|instead|au lieu|invece|al posto|hilti|würth|wuerth|rawl|ejot|fischer|"
+                       r"spit|etanco|faynot|berner|wind|spacing|abstand|calcul|berechn", re.I)
+
+
+def _variants(r: codes.Resolved) -> set[str]:
+    out = {r.key}
+    if r.family:
+        out.add(r.family)
+    return out | {codes.strip_n(v) for v in out}
+
+
+def compat_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
+    if _NOT_PAIR.search(question) or pr.issues:
+        return None
+    res = [r for r in pr.resolved if r.family_known]
+    if len(res) < 2:
+        return None
+    rows: list[dict[str, Any]] = []
+    for a in res:
+        for b in res:
+            if a is b:
+                continue
+            fa = _variants(a)
+            fb = {codes.strip_n(v) for v in _variants(b)}
+            for r in facts._q(f"SELECT * FROM combine_with WHERE family_key IN ({','.join('?' * len(fa))})", tuple(fa)):
+                pk = codes.strip_n(r["partner_key"] or "")
+                # the partner cell may be a combination ("FI-R-20n + FI-P-16,0"): match any of its parts
+                parts = {codes.strip_n(p) for p in (r["partner_key"] or "").split("+")} | {pk}
+                if any(p == v or p.startswith(v + "X") for p in parts for v in fb):
+                    rows.append({**dict(r), "_asked": b.surface})
+    if not rows:
+        return None
+    d = Draft(route="template", confidence="Hoch")
+    by_sheet: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        lst = by_sheet.setdefault(r["family_code"], [])
+        if r["partner_code"] not in {x["partner_code"] for x in lst} and len(lst) < 3:
+            lst.append(r)
+    for n, (fam, lst) in enumerate(by_sheet.items(), 1):
+        r0 = lst[0]
+        partners = "; ".join(x["partner_code"] for x in lst)
+        txt = ROW[lang].format(a=r0["_asked"], b=fam, partner=partners)
+        ev = _row_evidence(f"E{n}", r0, "combine_with", f"{fam} products to combine with: " + "; ".join(
+            f"{x['partner_code']} ({x['partner_type']}). {x['description'] or ''}" for x in lst))
+        d.evidence.append(ev)
+        d.sentences.append(f"{txt} {_cite(ev)}.")
+        d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    return d

@@ -18,7 +18,27 @@ def _labels(c: Claim, evidence: list[EvidenceItem]) -> str:
     for i in c.evidence_ids:
         if i in m and m[i].source.label not in labels:
             labels.append(m[i].source.label)
-    return "; ".join(labels)
+    return "; ".join(_prune(c, labels))
+
+
+def _prune(c: Claim, labels: list[str]) -> list[str]:
+    """If the claim cites the product sheet of a product it names, drop the product sheets of other products.
+
+    "Le TS-6,0 convient pour le bois" cited the TS-6,0 sheet plus the FI-R-20, RP75n, RP50n and TPA50n sheets (their
+    "products to combine with" tables mention TS-6,0). Those are true but noise; catalogues and FR Infos stay.
+    """
+    from .core import codes
+    from .verify.checks import code_keys
+
+    named = code_keys(c.text)
+    if not named:
+        return labels
+    sheet = [lab for lab in labels if lab.startswith("Product Sheet")]
+    own = [lab for lab in sheet if any(n.startswith(codes.split(codes.key(lab.split(",")[0][14:]))[0] or "~") or
+                                       codes.key(lab.split(",")[0][14:]) in n for n in named)]
+    if not own:
+        return labels
+    return [lab for lab in labels if not lab.startswith("Product Sheet") or lab in own]
 
 
 def rag_sentences(claims: list[Claim], evidence: list[EvidenceItem]) -> list[str]:

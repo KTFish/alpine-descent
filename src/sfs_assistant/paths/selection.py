@@ -13,6 +13,7 @@ from collections import defaultdict
 from typing import Any
 
 from ..core import codes
+from ..core.slots import SLEEVE_WORD
 from ..core.types import Claim, Lang, Slots
 from ..gates.premise import PremiseResult
 from ..retrieval import facts
@@ -111,17 +112,25 @@ def selection_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) ->
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
         groups[_group_key(r)].append(r)
+    # a named product that no selection table of this substrate contains: the tables cannot answer, do not list
+    # other combinations (C9b SY-043 "MW-40-FH Teller mit BS-4,8 auf Holz?" got sleeve combinations for BS-4,8)
+    named = {codes.key(r.family or r.key) for r in pr.resolved if r.family_known}
+    if any(not any(_matches_hint(g, {n}) for g in groups) for n in named):
+        return None
     hints = _hints(question, pr)
+    # a sleeve word picks the sleeve tables when no system is named ("boccola per 180 mm su lamiera, quale?"); only
+    # here, not as a global slot (it would also count as context for the vague-question check)
+    system = sl.system or ("isotak" if SLEEVE_WORD.search(question.lower()) else None)
     # prefer tables matching the MOST named products (fastener AND sleeve named -> only that table)
     score = {g: sum(1 for h in hints if _matches_hint(g, {h})) for g in groups}
     top = max(score.values(), default=0)
     named = [g for g in groups if top and score[g] == top]
     if any(_matches_hint(g, hints) for g in groups) or _hint_is_family(hints):
-        cand = [g for g in named if _system_ok(g, sl.system)]
+        cand = [g for g in named if _system_ok(g, system)]
         if not cand:
             return None  # a family was named but no parsed table covers it -> caller points to the documents
     else:
-        cand = [g for g in groups if _system_ok(g, sl.system)]
+        cand = [g for g in groups if _system_ok(g, system)]
     sub_name = SUB_NAME[sl.substrate or "concrete"][lang]
     d = Draft(route="template")
     n = 0
@@ -139,16 +148,21 @@ def selection_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) ->
                 "it": "E qual è lo spessore del pacchetto (lunghezza di serraggio CL in mm)?",
             }[lang]
             return d
-        parts = []
+        parts, plain = [], []
         for g in cand[:6]:
             r0 = groups[g][0]
             n += 1
             ev = _row_evidence(f"E{n}", r0, "cat_selection", _header_text(g))
             d.evidence.append(ev)
             parts.append(f"{_combo_header(g, lang)} {_cite(ev)}")
+            plain.append(_combo_header(g, lang))
         txt = T["options"][lang].format(sub=sub_name, lst="; ".join(parts)) + "."
         d.sentences.append(txt)
-        d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in d.evidence], quote=" | ".join(e.text for e in d.evidence)))
+        # the claim is checked without the inline citations: their years/pages ("2025, S. 178") are not row values
+        # and failed the number whitelist (FS-X01 became "not documented")
+        claim_txt = T["options"][lang].format(sub=sub_name, lst="; ".join(plain)) + "."
+        d.claims.append(Claim(text=claim_txt, evidence_ids=[e.id for e in d.evidence],
+                              quote=" | ".join(e.text for e in d.evidence)))
         d.confidence = "Mittel"
         return d
 
@@ -205,7 +219,10 @@ def selection_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) ->
             src = facts.source_for(pg[0]["doc_id"], pg[0]["page"], pg[0]["page_pdf"])
             d.sentences.append(POINTER[lang].format(cite=f"({src.label})"))
     d.confidence = "Hoch" if len(hits) == 1 else "Mittel"
-    if len(hits) > 1:
+    # several rows: ask which fastener/system, unless all rows share the sleeve/plate and only differ by the fastener
+    # variant (carbon vs stainless steel): then both rows are the answer ("IR2-4,8x100 für 80 mm auf Stahl?")
+    same_sleeve = len({(g[2], g[3]) for g, _ in hits}) == 1
+    if len(hits) > 1 and not same_sleeve:
         d.clarifying_question = T["which"][lang]
     return d
 

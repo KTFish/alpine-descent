@@ -48,7 +48,12 @@ _RULES: list[tuple[RefusalCategory, re.Pattern[str]]] = [
             r"(windsog\w*|windlast\w*|wind ?load|wind uplift (calc|design|load)|charge de vent|carico (del )?vento|"
             r"sollecitazione del vento)"
             r"|((wie ?viele|how many|combien|quanti)\b.{0,40}\b(befestiger|fasteners?|fixations?|fissaggi)\b.{0,20}"
-            r"(pro|per|par)\s*(m²|m2|qm|quadratmeter|square))",
+            r"(pro|per|par)\s*(m²|m2|qm|quadratmeter|square))"
+            # fastener layout at the roof edge / corner / edge zones is part of the wind-load design ("Wie viel
+            # Abstand zur Dachkante?" was answered with the sleeve-tip distance to the deck)
+            r"|dachkante|dachrand|attikarand|randzone|eckzone|eckbereich|randbereich|roof edge|edge zone|corner zone|"
+            r"corner area|perimeter zone|bord de (la )?toiture|bord du toit|zone de rive|zone d'angle|bordo del tetto|"
+            r"zona (di )?bordo|zona d'angolo|zona angolare",
             re.IGNORECASE,
         ),
     ),
@@ -66,7 +71,18 @@ _RULES: list[tuple[RefusalCategory, re.Pattern[str]]] = [
 _DOMAIN = re.compile(
     r"dach|roof|toit|tetto|befestig|fasten|fix|schraub|screw|vis\b|vite|tülle|sleeve|douille|boccol|teller|plate|"
     r"plaquette|piastr|isofast|isotak|isoweld|sfs|beton|concrete|holz|wood|timber|stahl|steel|membran|dämm|"
-    r"insulat|vorbohr|drill|\b[A-Z]{1,5}-\d",
+    r"insulat|vorbohr|drill|\b[A-Z]{1,5}-\d"
+    # hyphen-less codes users type: RP50, TPA50, IR2, FB-S... ("Unterschied RP50 und RP75?" was off-topic)
+    r"|\b(?:RP|TPA|IR|IF|IG|ID|FI|BS|DT|TI|TS|LBS|TPR|MW|SBT|SFT|KTL)\d"
+    # bare family names and codes with letters after the hyphen ("Posso usare il TIA su lamiera grecata?" and
+    # "TIA-T25-6,3x500?" were off-topic), substrates/boards in all four languages, table vocabulary
+    # case-sensitive: English "it", "is", "ti" in Italian must not count as product families
+    r"|(?-i:\b(?:TIA|TPA|TDA|TI|DT|BS|IR|IR2|LBS|TPR|RP|TS|IW|IT|ZVK|MW|A2|A4)\b)|\b(?:tia|tpa|lbs|tpr|zvk)\b"
+    r"|edelstahl|rostfrei|stainless|inox|induktion|induction|schweiß|schweiss|weld|soud|saldat"
+    r"|\b[A-Z]{1,5}-[A-Z]{1,4}\d"
+    r"|lamiera|grecat|tôle|bac acier|trapez|porenbeton|cellulaire|aerated|béton|calcestruzzo|cemento|"
+    r"legno|bois\b|hardboard|panneau|pannello|aquapanel|densdeck|solarrock|bitum|epdm|\btpo\b|\bpvc\b|"
+    r"klemml|clamping|serrage|serraggio|matnr|mat\.?-?nr|materialnummer|artikelnummer|pull-?out|auszug",
     re.IGNORECASE,
 )
 
@@ -86,6 +102,17 @@ _META: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+_THIRD_PARTY_OFFER = re.compile(
+    r"\b(?:im angebot|anbiet\w*|liefert\w*|verkauf\w*|führt|habt ihr|haben sie|sell|supply|offer|propose\w*|vend\w*|fornisc\w*)\b"
+    r".{0,40}\b(?:dämm\w*|insulation|isolant\w*|isolament\w*|dachbahn\w*|abdichtungsbahn\w*|membran\w*|folie\w*)"
+    r"|\b(?:dämm\w*|insulation|isolant\w*|isolament\w*|dachbahn\w*|abdichtungsbahn\w*|membran\w*)\b.{0,25}\b(?:im angebot|anbiet\w*)",
+    re.I,
+)
+
+
+_FASTENING = re.compile(r"schraub\w*|befestig\w*|tülle|teller|screw|fastener|sleeve|plate|vis\b|douille|plaquette|fixation|vite|boccola|piastr", re.I)
+
+
 def meta_kind(question: str) -> str | None:
     """i18n key for a small-talk/meta question without any SFS domain term, else None."""
     if _DOMAIN.search(question):
@@ -94,6 +121,8 @@ def meta_kind(question: str) -> str | None:
 
 
 def check(question: str) -> RuleHit | None:
+    if _THIRD_PARTY_OFFER.search(question) and not _FASTENING.search(question):
+        return RuleHit("third_party_product", "offer of non-fastening goods")
     for cat, pat in _RULES:
         m = pat.search(question)
         if m:

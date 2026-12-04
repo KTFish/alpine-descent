@@ -32,12 +32,26 @@ MEMBRANES = ("pvc", "tpo", "fpo", "epdm", "bitumen", "bituminös", "bitume", "bi
 BOARDS = ("aquapanel", "densdeck", "fermacell", "powerpanel", "solarrock")
 
 _BUILDUP = re.compile(
-    r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|dämmung|insulation|isolant|isolamento|"
+    r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:d'|di\s+|de\s+)?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|dämmung|insulation|isolant|isolamento|"
     r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore)"
     r"\D{0,15}(\d{2,3})\s*mm"
     # bare number right after the term, no unit: "Aufbau 150", "CL 125" (not part of a code or a longer number)
-    r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore)\s*(?:von|of|de|di|=|:)?\s*(\d{2,3})(?![\d×x]|[,.]\d)",
+    r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore)\s*(?:von|of|de|di|=|:)?\s*(\d{2,3})(?![\d×x]|[,.]\d)"
+    # site German: "140er Dämmung", "200er Aufbau"
+    r"|\b(\d{2,3})er\s*(?:dämmung|aufbau|dachaufbau|isolierung|platte)",
     re.IGNORECASE,
+)
+
+# definitional questions are general, even when they name CL ("Was heißt CL in der Tabelle?" got a CL clarify)
+_DEFINE = re.compile(
+    r"was (?:heißt|heisst|bedeutet)|was ist (?:mit )?.{0,25}gemeint|what (?:does|is meant by) .{0,30}(?:mean|stand for)|"
+    r"\bmeaning of\b|que (?:signifie|veut dire)|cosa (?:significa|vuol dire)|che cosa si intende",
+    re.I,
+)
+# tools and bits are installation questions, not selection ("Welche Bits brauche ich für die BS-4,8?")
+_TOOL = re.compile(
+    r"\bbits?\b|\bembouts?\b|\binsert[oi]\b|setzger|werkzeug|schrauber|\btools?\b|\boutils?\b|attrezz|avvitatore|visseuse",
+    re.I,
 )
 
 _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
@@ -60,11 +74,23 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
 ]
 
 
+_MATERIAL = re.compile(
+    r"edelstahl\w*|kohlenstoffstahl\w*|\w*stahlschraube\w*|stainless(?:[- ]steel)?|carbon[- ]steel|"
+    r"acier (?:au carbone|inoxydable|inox)|inox\w*|acciaio (?:al carbonio|inox\w*|inossidabile)",
+    re.I,
+)
+SLEEVE_WORD = re.compile(r"tülle|\bsleeve|douille|boccol|hülse")
+_PREDRILL = re.compile(r"vorbohr|pre-?drill|pré-?perç|percer|preforar|pre-?forar", re.I)
+
+
 def extract(text: str, slots: Slots) -> Slots:
     low = text.lower()
     # aerated concrete first: "porenbeton" contains "beton"
+    # fastener materials are not substrates: "Edelstahlschraube", "stainless steel", "acier inox" said nothing about
+    # a steel deck (it made the substrate "steel" for an Aquapanel question)
+    sub_text = _MATERIAL.sub(" ", low)
     for name in ("aerated", *[n for n in SUBSTRATES if n != "aerated"]):
-        if any(w in low for w in SUBSTRATES[name]):
+        if any(w in sub_text for w in SUBSTRATES[name]):
             slots.substrate = slots.substrate or name
     for k, v in SYSTEMS.items():
         if k in low:
@@ -77,11 +103,18 @@ def extract(text: str, slots: Slots) -> Slots:
             slots.board = slots.board or b
     m = _BUILDUP.search(text)
     if m:
-        slots.build_up_mm = int(m.group(1) or m.group(2) or m.group(3))
+        slots.build_up_mm = int(next(g for g in m.groups() if g))
     return slots
 
 
 def qtype(text: str) -> QType:
+    # pre-drilling is an installation question even when phrased "brauche ich ... vorbohren?" (no CL needed)
+    if _PREDRILL.search(text):
+        return "installation"
+    if _DEFINE.search(text):
+        return "general"
+    if _TOOL.search(text) and not _BUILDUP.search(text):
+        return "installation"
     # a build-up thickness makes it a selection question ("Tüllenlänge für 250 mm Aufbau"), even if "länge" occurs
     if _BUILDUP.search(text) and not _QTYPE_PATTERNS[0][1].search(text):
         return "selection"

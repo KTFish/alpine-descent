@@ -28,7 +28,9 @@ _log = logging.getLogger(__name__)
 TAU_DROP = 0.35  # calibrated later on the synthetic set
 TAU_HIGH = 0.85
 
-_NUM = re.compile(r"(?<![\w])(\d+(?:[.,]\d+)*)(?![\w])")
+# a unit glued to the number counts as a boundary: "300mm" in "welche tülle bei 300mm aufbau" was not a number,
+# so the correct CL-300 answer failed the whitelist and became "not documented"
+_NUM = re.compile(r"(?<![\w])(\d+(?:[.,]\d+)*)(?:(?![\w])|(?=(?:mm|cm|kg|kn|m2|m²|m)\b))")
 
 
 def _norm(s: str) -> str:
@@ -86,11 +88,129 @@ def whitelist_ok(claim: Claim, ev_text: str, question: str) -> tuple[bool, list[
     missing = [n for n in numbers(loose) if n not in ev_nums]
     ev_codes = {codes.key(c) for c in codes.candidates(ev_text)} | code_keys(question)
     ev_norm = codes.key(ev_text)
+    # a family name is covered by any of its lengths in the evidence: "the RP75n is documented from 20 to 330 mm"
+    # cites rows RP75×20n … RP75×330n; the literal "RP75n" is not in them (the correct premise answer was dropped)
+    ev_fams = {codes.strip_n(codes.split(e)[0] or e) for e in ev_codes}
     miss_codes = [
         c for c in code_keys(claim.text)
         if c not in ev_codes and c not in ev_norm and (codes.split(c)[0] or c) in fams
+        and not (codes.split(c)[1] is None and codes.strip_n(codes.split(c)[0] or c) in ev_fams)
     ]
     return (not missing and not miss_codes), missing + miss_codes
+
+
+def confused_codes(claim: Claim, question: str) -> list[str]:
+    """Product codes in the claim that are near-misses of a code the user asked about, but not the same product.
+
+    C8 SY-040: asked "TIA-T25-6,3 with IRD-82x40", the claim said IRD-82x40 is compatible with TI-T25-6,3. The
+    whitelist passes (TI-T25-6,3 is in the evidence), but it is a different product. A near-miss = similar key
+    (TI/TIA, IR/IRD, DT/DT-S) that is neither the asked code nor a length variant of it. Only drops, never adds.
+    """
+    asked = code_keys(question)
+    if not asked:
+        return []
+    fams = _known_families()
+    in_claim = code_keys(claim.text)
+    stainless_q = bool(_STAINLESS.search(question))
+    out = []
+    for c in in_claim:
+        if c in asked or (codes.split(c)[0] or c) not in fams:
+            continue
+        for a in asked:
+            if c.startswith(a) or a.startswith(c) or codes.split(c)[0] == codes.split(a)[0]:
+                break  # same product or a length variant of it
+        else:
+            for a in asked:
+                if len(a) < 4 or fuzz.ratio(c, a) < 85:
+                    continue
+                if any(x.startswith(a) or a.startswith(x) for x in in_claim):
+                    continue  # the claim names the asked product too ("DT-4,8 ... also as DT-S-4,8")
+                if stainless_q and "S" in c.replace(a, ""):
+                    continue  # stainless variant asked for ("gibt es die DT-4,8 in Edelstahl?")
+                out.append(c)
+                break
+    return out
+
+
+_STAINLESS = re.compile(r"edelstahl|rostfrei|stainless|inox|acciaio inossidabile|\bA[24]\b", re.I)
+
+
+_BARE = re.compile(r"\b[A-Z][A-Z0-9]{1,5}\b")
+
+
+def asked_keys(question: str) -> set[str]:
+    """Product keys the question asks about: full codes ("TIA-T25-6,3") and bare family names users type ("TIA",
+    "IR2", "TPR") when a known family starts with them."""
+    fams = _known_families()
+    keys = {k for k in code_keys(question) if (codes.split(k)[0] or k) in fams}
+    for tok in _BARE.findall(question):
+        k = codes.key(tok)
+        if len(k) >= 2 and re.search(r"[A-Z]", k) and any(f.startswith(k) for f in fams):
+            keys.add(k)
+    return keys
+
+
+def subject_mismatch(claim: Claim, question: str, evidence: list[EvidenceItem]) -> list[str]:
+    """Known product codes in the claim when none of them is the asked product and none of the claim's sources is
+    about the asked product (C8-loop: "How deep must I drill for TIA in concrete?" answered with the TS-6,0 setting
+    depth from the TS-6,0 sheet). A claim citing the asked product's own document is kept ("TPR-6,3 Setzgerät?" ->
+    "set with IP50-B", from the TPR-6,3 sheet)."""
+    asked = asked_keys(question)
+    if not asked:
+        return []
+    fams = _known_families()
+    named = [c for c in code_keys(claim.text) if (codes.split(c)[0] or c) in fams]
+    labels = {e.id: codes.key(e.source.label) for e in evidence}
+    if not named:
+        # no code in the claim ("the minimum setting depth is 25 mm"): its subject is whatever it cites. If every
+        # source is another product's sheet, the value belongs to that product, not the asked one.
+        src = [e.source.label for e in evidence if e.id in claim.evidence_ids]
+        if src and all(s.startswith("Product Sheet") for s in src) and not any(
+            a in labels.get(i, "") for i in claim.evidence_ids for a in asked
+        ):
+            return [s.split(",")[0] for s in src]
+        return []
+    if any(c.startswith(a) or a.startswith(c) for c in named for a in asked):
+        return []
+    if any(a in labels.get(i, "") for i in claim.evidence_ids for a in asked):
+        return []
+    return named
+
+
+def board_mismatch(claim: Claim, question: str, evidence: list[EvidenceItem]) -> list[str]:
+    """Boards the claim's sources are about when the question names a different board (C9 SY-196: "Fermacell
+    Powerpanel 15 mm … vorbohren?" was answered from the Knauf Aquapanel pre-drilling sheet)."""
+    from ..core.slots import BOARDS
+
+    ql = question.lower()
+    asked = {b for b in BOARDS if b in ql}
+    if not asked:
+        return []
+    cited = [e.source.label.lower() for e in evidence if e.id in claim.evidence_ids]
+    about = {b for lab in cited for b in BOARDS if b in lab} | {b for b in BOARDS if b in claim.text.lower()}
+    return sorted(about) if about and not (about & asked) else []
+
+
+_CL_RANGE = re.compile(
+    r"(?:\bCL\b|clamping (?:length|range)|klemml\w*|longueur de serrage|lunghezza di serraggio)\D{0,12}?"
+    r"(\d{2,3})\s*(?:mm\s*)?(?:[–-]|to|bis|à|a)\s*(\d{2,3})"
+    r"|/(\d{2,3})-(\d{2,3})\b",  # combination codes end in their CL range: .../145-180
+    re.I,
+)
+
+
+def cl_mismatch(claim: Claim, build_up_mm: int | None) -> bool:
+    """True if the claim offers clamping ranges and none of them contains the asked build-up (C8 SY-035: asked
+    250 mm, offered combinations for CL 145-180 and 150-230)."""
+    if build_up_mm is None:
+        return False
+    ranges = []
+    for m in _CL_RANGE.finditer(claim.text):
+        lo, hi = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        lo, hi = int(lo), int(hi)
+        if lo < hi:
+            ranges.append((lo, hi))
+    return bool(ranges) and not any(lo <= build_up_mm <= hi for lo, hi in ranges)
 
 
 # v2 (default): element-wise check. v1 missed a distorted paraphrase ("magnets" -> "magnetic heaters", p=0.99).
@@ -125,6 +245,35 @@ def support_p(claim: Claim, ev_text: str, *, model: str | None = None) -> float:
         return SUPPORT_FAILED
 
 
+_RELEVANCE_SYS = (
+    "You check whether a statement answers a construction worker's question about SFS flat-roof fastening products. "
+    "A = the statement gives information the question asks for: the asked property, value, product, tool, condition "
+    "or yes/no fact, also if it answers only part of the question or answers it indirectly (e.g. 'only for concrete' "
+    "to 'can I use it in timber?'). "
+    "B = the statement is about something else: a different property (e.g. material when asked about UV resistance, "
+    "article number when asked about pieces per box), a different distance, product or situation, or only general "
+    "background. Answer with one letter: A or B."
+)
+TAU_RELEVANCE = 0.25  # drop only clearly off-question claims; the support check already guards the facts
+RELEVANCE_CHECK = True
+
+
+def relevance_p(claim: Claim, question: str, *, model: str | None = None) -> float:
+    """P(the claim answers the question). Fails open (1.0): this filter only removes true-but-off-question facts
+    ("Abstand zur Dachkante?" answered with the sleeve-tip distance to the deck; "UV-beständig?" with "made of PP")."""
+    try:
+        r = llm.ab_gate(
+            _RELEVANCE_SYS,
+            f"Question: {question}\n\nStatement: {claim.text}\n\nA or B?",
+            model=model or SETTINGS.model_judge,
+            timeout=SETTINGS.timeout_verify,
+        )
+        return r.p("A")
+    except Exception as exc:
+        _log.warning("relevance check failed, claim kept: %s", exc)
+        return 1.0
+
+
 @dataclass
 class VerifyReport:
     kept: list[Claim]
@@ -137,6 +286,10 @@ def verify(claims: list[Claim], evidence: list[EvidenceItem], question: str, *, 
     kept: list[Claim] = []
     dropped: list[Claim] = []
     todo: list[tuple[Claim, str]] = []
+    from ..core import slots as _slots
+    from ..core.types import Slots
+
+    build_up = _slots.extract(question, Slots()).build_up_mm
     for c in claims:
         ev = evidence_text(c.evidence_ids, evidence)
         if not c.evidence_ids or not ev:
@@ -151,6 +304,14 @@ def verify(claims: list[Claim], evidence: list[EvidenceItem], question: str, *, 
             c.verified = False
             dropped.append(c)
             continue
+        if not deterministic_source:
+            conf = confused_codes(c, question)
+            other = [] if conf else (subject_mismatch(c, question, evidence) or board_mismatch(c, question, evidence))
+            if conf or other or cl_mismatch(c, build_up):
+                c.checks.update({"confused_codes": conf, "other_product": other, "cl_mismatch": not (conf or other)})
+                c.verified = False
+                dropped.append(c)
+                continue
         if deterministic_source:
             c.checks["p_support"] = 1.0
             c.verified = True
@@ -160,13 +321,20 @@ def verify(claims: list[Claim], evidence: list[EvidenceItem], question: str, *, 
     if todo and FLAGS.verify_8b_support:
         # judge = the model that did NOT write the claims (cross-model check); 1-token logprob, parallel swarm
         judge = SETTINGS.model_judge
-        with cf.ThreadPoolExecutor(max_workers=min(12, len(todo))) as ex:
-            ps = list(ex.map(lambda ce: support_p(ce[0], ce[1], model=judge), todo))
-        for (c, _ev), p in zip(todo, ps, strict=True):
+
+        with cf.ThreadPoolExecutor(max_workers=min(16, 2 * len(todo))) as ex:
+            fs = [ex.submit(support_p, c, ev, model=judge) for c, ev in todo]
+            fr = [ex.submit(relevance_p, c, question, model=judge) if RELEVANCE_CHECK else None for c, _ in todo]
+            ps = [f.result() for f in fs]
+            rs = [f.result() if f else 1.0 for f in fr]
+        for (c, _ev), p, rel in zip(todo, ps, rs, strict=True):
             c.checks["p_support"] = round(p, 3)
+            c.checks["p_relevant"] = round(rel, 3)
             if p == SUPPORT_FAILED:
                 c.checks["support_error"] = True
-            if p < TAU_DROP:
+            if rel < TAU_RELEVANCE:
+                c.checks["off_question"] = True
+            if p < TAU_DROP or rel < TAU_RELEVANCE:
                 c.verified = False
                 dropped.append(c)
             else:

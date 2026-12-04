@@ -54,6 +54,8 @@ def is_predrill_question(text: str, sl: Slots) -> bool:
 
 def _thickness(text: str) -> str | None:
     m = re.search(r"(\d{1,2}(?:[.,]\d)?)\s*mm", text)
+    # "DensDeck 6,4 with isotak": a decimal without unit, not part of a product code (BS-4,8 / 4,8x60)
+    m = m or re.search(r"(?<![-\w,.])(\d{1,2}[.,]\d)(?![\d×xX])", text)
     return m.group(1).replace(".", ",") if m else None
 
 
