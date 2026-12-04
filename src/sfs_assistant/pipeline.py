@@ -26,7 +26,7 @@ from .i18n import conf_line, t
 from .paths import (
     applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, tools, unknown, warranty,
 )
-from .paths import installation, pullthrough, systems
+from .paths import describe, installation, lineage, pullthrough, systems
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -41,6 +41,9 @@ _WARRANTY_DURATION = re.compile(
     re.I,
 )
 # "for my roof / unser Dach / mon toit / il mio tetto": the user wants a length for their own build-up
+_PAIRING = re.compile(r"\bmit\b|\bwith\b|\bavec\b|\bcon\b|kombin|combin|zusammen|together|ensemble|insieme|passt zu|"
+                      r"\bfits?\b|va avec|va con|tülle|sleeve|douille|boccola|befestiger|fastener|schraube|screw|vis\b|vite",
+                      re.I)
 _ASKS_MATNO = re.compile(r"art(?:ikel)?\.?[- ]?n(?:r|o|umm?er)|mat(?:erial)?\.?[- ]?n(?:r|o|umm?er)|item (?:no|number)|"
                          r"numéro d'article|n° (?:d')?art|codice (?:articolo|materiale)|numero (?:di )?articolo", re.I)
 _FOR_MY_ROOF = re.compile(
@@ -119,7 +122,8 @@ def _safe(fn: Callable[..., Draft | None], *args: Any) -> Draft | None:
 
 
 def _slot_question(qt: str, sl: Slots, pr: premise.PremiseResult, lang: Lang) -> str | None:
-    if not pr.resolved and not sl.mat_nos and qt in ("compatibility", "values", "range_lookup", "matno_lookup"):
+    if not pr.resolved and not sl.mat_nos and qt in ("compatibility", "values", "range_lookup", "matno_lookup") \
+            and not (qt == "compatibility" and sl.system):  # "isotak on a green roof?" names its system (round 39)
         return t("ask_product", lang)
     if qt == "selection" and sl.build_up_mm is None:
         return t("ask_buildup", lang)
@@ -240,6 +244,14 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         draft = _safe(installation.installation_answer, q, sl, pr, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path:
+        # "RP45 vs RP50n?": the documented supersession chain between the two codes (loop round 35)
+        draft = _safe(lineage.lineage_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Unterschied BS-4,8 / BS-S-4,8?", "Is DT-4,8 stainless?": the sheets' description lines (loop round 28)
+        draft = _safe(describe.describe_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
         # "welche Bits für TIA?": the tools on the product's own sheet (loop round 10)
         draft = _safe(tools.tools_answer, q, pr, lang)
         deterministic = draft is not None
@@ -250,6 +262,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and qt == "compatibility" and FLAGS.use_template_path:
         # two named products -> the product sheets' "products to combine with" rows (positive answers only)
         draft = _safe(compat.compat_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Welche Teller passen zur IR2-4,8?": the sheet's / overview's partners of that kind (loop round 26)
+        draft = _safe(compat.partners_answer, q, sl, pr, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path and (
         qt in ("compatibility", "general", "installation", "matno_lookup")
@@ -265,6 +281,9 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if (
         draft is None and qt == "compatibility" and len(pr.resolved) < 2
         and not sl.substrate and not sl.board and not (pr.resolved and sl.membrane)
+        # "Can I use isotak on a green roof?" names a system and a situation, not a pair: retrieval answers
+        # or says "not documented" (loop round 39 asked for two product codes)
+        and not (sl.system and not pr.resolved and not _PAIRING.search(q))
     ):
         # "FI-R-20 für Bitumenbahn geeignet?" names the product and a membrane: retrieval, not "which product?"
         draft = refusal.clarify(lang, "ask_both_codes" if not pr.resolved else "ask_product")
@@ -325,6 +344,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     elif draft is not None and draft.evidence and draft.evidence[0].table == "docs":
         path = "warranty"
     tr.add("route", t0, route=(draft.route if draft else "rag"), path=path)
+    en_q: str | None = None
 
     gen_info: dict[str, Any] = {}
     if draft is None:
@@ -383,6 +403,11 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
                     draft.confidence = "Mittel"
                 if gen_info.get("answerable") == "partial" and draft.confidence == "Hoch":
                     draft.confidence = "Mittel"
+                t_c = time.perf_counter()
+                conds = rag.add_conditions(draft.claims, draft.evidence, en_q)
+                if conds:
+                    draft.claims += conds
+                    tr.add("conditions", t_c, n=len(conds), text=[c.text[:80] for c in conds])
                 t1 = time.perf_counter()
                 n_tr, _ = rag.translate_claims(draft.claims, lang, draft.evidence)
                 if n_tr:
@@ -402,7 +427,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     # (not after "not documented: <product> is not for <substrate>" - a length for an unsuitable product is moot)
     if (
         sizing and sl.build_up_mm is None and draft.route in ("rag", "template") and not draft.clarifying_question
-        and draft.refusal_category != "not_documented"
+        and draft.refusal_category != "not_documented" and "describe" not in draft.notes
     ):
         draft.clarifying_question = t("ask_buildup", lang)
         if qt != "selection" and draft.confidence == "Hoch":
@@ -410,7 +435,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
 
     # supersession notes (cited)
     # (the availability answer already states the supersession; a second note would repeat it)
-    show_notes = draft.route != "refuse" and "availability" not in draft.notes
+    show_notes = draft.route != "refuse" and not {"availability", "lineage"} & set(draft.notes)
     asked = {codes.key(r.surface) for r in pr.resolved}
     notes = _supersession_notes(pr.supersessions, lang, asked) if show_notes else []
     if notes:

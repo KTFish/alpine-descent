@@ -1,6 +1,6 @@
 # Eval history: from the first skeleton to C26
 
-**As of 4 Dec 2026, evening.** This page shows how the assistant improved over one day of building, run by run.
+**As of 4 Dec 2026, 23:00.** This page shows how the assistant improved over one day of building, run by run.
 The figures come from the per-item run files in `../data/derived/runs/` (kept local, because they contain SFS
 content), recomputed with one script, so every row uses the same outcome counting.
 The *why* behind each design choice is in [decisions.md](decisions.md). Infrastructure measurements and the gate and Kev
@@ -73,7 +73,9 @@ scores aren't comparable with the full runs.
 | C23 | `4da2783` + wip | 231 | +74.5 | 21 | 49 | 82 | 16 | 22 | 15 | 0.65 / 4.02 | Rounds 25–30. The −4 is one FP from writer variance (a condition sentence dropped). |
 | C24 | `4da2783` + wip | 231 | +70.5 | 22 | 49 | 81 | 16 | 22 | 15 | 0.54 / 2.37 | Adds the conditions step. **Bug found:** the new describe path took over a range/material-number lookup (FS-003). |
 | C25 | `4da2783` + wip | 231 | +74.5 | 21 | 50 | 81 | 16 | 23 | 14 | 0.43 / 2.32 | FS-003 fixed. The one remaining FP vs C22 (SY-177) is factually right; the scorer flags a true range start missing from the gold text. |
-| C26 | `4da2783` + wip | 231 | pending | | | | | | | | Length words ("Länge 120"), ETA via DoP, supersession lineage path, same-material sibling lengths, material-line wrap. |
+| C26 | `4da2783` + wip | 231 | +73.0 | 21 | 49 | 80 | 16 | 22 | 15 | 0.42 / 1.72 | "Länge 120", ETA via DoP, lineage path, same-material sibling lengths, material-line wrap. **p95 under 2 s for the first time.** Regression: the ETA→DoP path took a "is X in the ETA?" membership question (SY-019) → restricted to "which ETA?" questions. SY-039 refuse→clarify is probe drift (2 of 6 reruns refuse). |
+| C27 | `4da2783` + wip | 231 | +75.0 | 21 | 51 | 80 | 16 | 22 | 15 | 0.44 / 1.83 | SY-019 back to correct. New regression: the isoweld tools path answered an ambiguous "setting tool for isoweld?" (SY-002) that should ask back → now asks back unless a welding word is used ("isoweld" itself contains "weld", which hid the check). FS-X10 FP→correct is writer variance. |
+| C28 | `4da2783` + wip | 231 | +75.5 | 21 | 50 | 81 | 17 | 23 | 14 | 0.47 / 2.22 | **Committed.** SY-002 now asks back (+1 vs C22). The only regression vs C22 is SY-177: a factually correct "length not documented" answer (range checked by hand against the product sheet) that the scorer flags for the true range start missing from the gold text. All other FPs identical to C22. |
 
 ## Milestones: what moved the curve
 

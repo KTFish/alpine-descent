@@ -47,10 +47,24 @@ CHARS = {"de": "Erklärte Leistungen: {v}", "en": "Declared performance: {v}", "
 _VALIDITY = re.compile(r"gültig|\bgilt\b|valid|accept|anerkannt|recogn|reconn|riconosc|\busa\b|\bus\b|america|canada|"
                        r"\buk\b|outside|außerhalb|ausserhalb|hors d|fuori|country|\bland\b|\bpays\b|paese", re.I)
 _SKIP = {"intended_use", "avcp", "assessment", "dop_ref"}
+_ETA_Q = re.compile(r"\beta\b|europäische technische bewertung|european technical assessment|"
+                    r"évaluation technique européenne|valutazione tecnica europea", re.I)
+_WHICH_ETA = re.compile(r"welche|which|what|quelle|quel\b|quale|gibt es|is there|y a-t-il|existe|c'è|esiste|"
+                        r"nummer|number|numéro|numero|\bnr\b|\bno\b", re.I)
+_IN_ETA = re.compile(r"\bdrin\b|enthalten|abgedeckt|aufgeführt|gelistet|included|covered|listed|part of|"
+                     r"compris|inclus|couvert|incluso|compreso|coperto|\bin (?:der|the|l'|la) eta\b", re.I)
 
 
 def dop_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
-    if not (DOP_Q.search(question) or _FIRE_Q.search(question)) or len(pr.resolved) != 1 or _VALIDITY.search(question) or foreign(question):
+    # "Welche ETA gilt für BS-4,8?": the product's DoP names its ETA (loop round 33 refused; the RAG answer to
+    # "Is there an ETA for RP50n?" added a wrong standard). "gilt für" there asks which ETA, not where it is valid.
+    # only "which ETA?" — "Ist ACS-N-6,1 in der ETA drin?" asks whether the ETA covers the product, which the DoP
+    # head line does not answer (C26 SY-019 lost its RAG answer to a DoP dump)
+    eta_q = bool(_ETA_Q.search(question) and _WHICH_ETA.search(question) and not _IN_ETA.search(question)) \
+        and not DOP_Q.search(question)
+    vq = re.sub(r"\b(?:gilt|gelten|applies|valid)\s+(?:für|for)\b", " ", question, flags=re.I) if eta_q else question
+    if not (DOP_Q.search(question) or _FIRE_Q.search(question) or eta_q) or len(pr.resolved) != 1 \
+            or _VALIDITY.search(vq) or foreign(question):
         return None
     r0 = pr.resolved[0]
     keys = {r0.key, r0.family or r0.key}
@@ -81,6 +95,7 @@ def dop_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
     if _LANGS.search(question) and r.get("languages"):
         sents.append(LANGS[lang].format(v=r["languages"].replace(",", ", ")))
         specific = True
+    specific = specific or eta_q  # the head sentence names the ETA: no characteristics list
     if not specific:
         chars = "; ".join(f"{k}: {v}" for k, v in f.items() if k not in _SKIP)
         if chars:

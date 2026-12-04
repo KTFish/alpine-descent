@@ -150,6 +150,16 @@ T: dict[str, dict[Lang, str]] = {
         "it": "Errore tecnico – nessuna risposta possibile. Riprovare.",
     },
     # clarifying questions
+    "ask_isoweld_tool": {
+        "de": "Meinen Sie das isoweld®-Induktionsschweißgerät oder ein Setzgerät für die Befestiger? Und mit welcher "
+        "Stromversorgung (Netz oder Akku)?",
+        "en": "Do you mean the isoweld® induction welding device or a setting tool for the fasteners? And which power "
+        "supply (mains or battery)?",
+        "fr": "Parlez-vous de l'appareil de soudage par induction isoweld® ou d'un outil de pose pour les fixations ? "
+        "Et avec quelle alimentation (secteur ou batterie) ?",
+        "it": "Intende la saldatrice a induzione isoweld® o un attrezzo di posa per i fissaggi? E con quale "
+        "alimentazione (rete o batteria)?",
+    },
     "ask_both_codes": {
         "de": "Welche Tülle und welcher Befestiger genau? Bitte beide Produktbezeichnungen oder Artikelnummern "
         "(z. B. von der Verpackung) angeben, dann prüfe ich die Kombination.",

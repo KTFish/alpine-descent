@@ -396,6 +396,14 @@ def sheet_family(doc) -> tuple[str, str | None]:
     return fam, brand
 
 
+def _title_codes(doc) -> list[str]:
+    """All product codes of a page-1 title 'Product Sheet A / B | V3.01' (in order; the last one is sheet_family's)."""
+    m = re.search(r"Product Sheet\s+(.*?)\s*\|\s*V\d", doc[0].get_text())
+    if not m:
+        return []
+    return [t for part in m.group(1).split("/") for t in part.split() if re.search(r"\d", t)]
+
+
 def code_hits(page, bbox) -> int:
     txt = page.get_text(clip=pymupdf.Rect(bbox))
     return len(re.findall(r"(?<![\w])[A-Za-z][\w,.\-/¼\"]*?[×x]\d{2,4}(?!\d)", txt))
@@ -758,6 +766,13 @@ def parse_product_sheets(log: Log) -> dict[str, list]:
                     )
             if heads:
                 carry = heads[-1][1]
+        # "Product Sheet IR2-4,8 / IR2-M-4,8": application and combination tables apply to every code in the title,
+        # not only the last one (IR2-4,8's substrate minimums were missing, loop round 27)
+        for tbl in ("product_application", "combine_with"):
+            mine = [r for r in res[tbl] if r["doc_id"] == doc_id and r["family_code"] == fam]
+            for other in _title_codes(doc)[:-1]:
+                if other != fam:
+                    res[tbl] += [{**r, "family_code": other, "family_key": codes.key(other)} for r in mine]
         if n_range == 0:
             log.add("product_range", doc_id, None, "error", "no_range_table", f"{path.name}: no product range parsed")
         if (
@@ -1039,6 +1054,40 @@ def _selection_rows(
             }
         )
     return out
+
+
+def merge_mislabelled_pairs(sels: list[dict], log: Log | None = None) -> list[dict]:
+    """A loose sleeve + fastener table whose two column groups are headed "Befestiger Kohlenstoffstahl / Befestiger
+    Edelstahl" holds the SLEEVE in the first group and the FASTENER in the second (loop round 32: "Befestiger
+    FI-R-20×270n" was served). Detected by content: the carbon-steel row's code is of the block's sleeve family and
+    the stainless row of the same block and CL is of its fastener family. Merged into one row with both codes."""
+    def fam_of(code: str | None) -> str:
+        return codes.key(re.split(r"[×x]\d", code or "")[0])
+
+    by_key: dict[tuple, dict[str, dict]] = {}
+    for r in sels:
+        v = (r.get("variant") or "").lower()
+        mat = "carbon" if "kohlenstoff" in v else "stainless" if "edelstahl" in v else None
+        if mat and r.get("sleeve_family") and not r.get("sleeve_code"):
+            k = (r["doc_id"], r["page"], r["fastener_family"], r["sleeve_family"], r["cl_max_mm"])
+            by_key.setdefault(k, {})[mat] = r
+    drop: set[int] = set()
+    merged = []
+    for k, pair in by_key.items():
+        c, st = pair.get("carbon"), pair.get("stainless")
+        if not (c and st):
+            continue
+        sleeve_ok = fam_of(c["fastener_code"]).startswith(codes.strip_n(codes.key(k[3]))[:4])
+        if sleeve_ok and fam_of(st["fastener_code"]) == codes.key(k[2]):
+            new = {**st, "sleeve_code": c["fastener_code"], "sleeve_pu": c.get("fastener_pu"),
+                   "sleeve_art": c.get("fastener_art"),
+                   "variant": re.sub(r";\s*(?:edelstahl|kohlenstoffstahl)", "", st.get("variant") or "", flags=re.I)}
+            merged.append(new)
+            drop |= {id(c), id(st)}
+    if merged and log is not None:
+        log.add("cat_selection", merged[0]["doc_id"], merged[0]["page"], "warn", "merged_mislabelled_pairs",
+                f"{len(merged)} sleeve+fastener rows merged from mislabelled material columns")
+    return [r for r in sels if id(r) not in drop] + merged
 
 
 def parse_catalogue(path: Path, catalogue: str, log: Log, *, selection: bool) -> tuple[list[dict], list[dict]]:
@@ -1430,7 +1479,7 @@ def build() -> tuple[dict[str, list[dict]], Log]:
         "IT selection pages use a thickness × sleeve-length matrix; not parsed",
     )
     data["cat_article"] = arts
-    data["cat_selection"] = sels
+    data["cat_selection"] = merge_mislabelled_pairs(sels, log)
     data["hardboard_predrill"] = step("hardboard", lambda: load_hardboard(log)) or []
     data["isoweld_pullthrough"] = step("isoweld", lambda: parse_isoweld(log)) or []
     data["dop"] = step("dop", lambda: parse_dops(log)) or []

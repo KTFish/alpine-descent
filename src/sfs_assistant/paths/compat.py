@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from ..core import codes
-from ..core.types import Claim, Lang
+from ..core.types import Claim, Lang, Slots
 from ..gates.premise import PremiseResult
 from ..retrieval import facts
 from .base import Draft
@@ -132,5 +132,60 @@ def _matrix_answer(res: list[codes.Resolved], lang: Lang) -> Draft | None:
     d = Draft(route="template", confidence="Hoch", refusal_category="not_documented")
     d.evidence.append(ev)
     d.sentences.append(f"{txt} ({src.label}).")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    return d
+
+
+# "Welche Teller passen zur IR2-4,8?" (one product, no build-up) got the sizing clarify (loop round 26): the product
+# sheet's "products to combine with" rows, else the System and Product Overview marks, of the asked kind
+_PLATE_W = re.compile(r"teller|scheibe|stress plate|\bplates?\b|washer|plaquette|rondelle|piastr|rondell", re.I)
+_SLEEVE_W = re.compile(r"tülle|sleeve|douille|boccol|hülse", re.I)
+_WHICH_GOES = re.compile(r"(?:welche|which|what|quel|quale)\w*\b.{0,40}(?:pass|fit|go(?:es)? with|combin|kombin|"
+                         r"\bzu[rm]?\b|\bwith\b|avec|\bcon\b|abbin|va\b|vont|vanno|gehör)", re.I)
+PARTNERS = {
+    "de": "{p} ist kombinierbar mit: {lst}",
+    "en": "{p} can be combined with: {lst}",
+    "fr": "{p} se combine avec : {lst}",
+    "it": "{p} si combina con: {lst}",
+}
+_SUB_MX = {"steel": "steel", "timber": "timber", "concrete": "concrete", "aerated": "aerated"}
+
+
+def partners_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
+    if sl.build_up_mm is not None or pr.issues or _NOT_PAIR.search(question) or not _WHICH_GOES.search(question):
+        return None
+    want = "stress plate" if _PLATE_W.search(question) else "sleeve" if _SLEEVE_W.search(question) else None
+    res = [r for r in pr.resolved if r.family_known]
+    if want is None or len(res) != 1:
+        return None
+    a = res[0]
+    va = _variants(a)
+    rows = [dict(r) for r in facts._q(f"SELECT * FROM combine_with WHERE family_key IN ({','.join('?' * len(va))})",
+                                      tuple(va)) if (r["partner_type"] or "") == want]
+    if rows:
+        lst = list(dict.fromkeys(r["partner_code"] for r in rows))
+        ev = _row_evidence("E1", rows[0], "combine_with", f"{rows[0]['family_code']} products to combine with: "
+                           + "; ".join(f"{r['partner_code']} ({r['partner_type']})" for r in rows))
+        label = _cite(ev)
+    else:
+        sv = {codes.strip_n(v) for v in va}
+        kind = "Stress plate" if want == "stress plate" else "/ Sleeve"
+        mx = [dict(r) for r in facts._q("SELECT * FROM system_matrix WHERE recommended")
+              if codes.strip_n(r["fastener_key"] or "") in sv and (r["kind"] or "").endswith(kind)]
+        if sl.substrate in _SUB_MX:
+            mx = [r for r in mx if _SUB_MX[sl.substrate] in (r["substrate"] or "").lower()]
+        if not mx:
+            return None
+        lst = list(dict.fromkeys(r["component_code"] for r in mx))
+        src = facts.source_for(mx[0]["doc_id"], mx[0]["page"], mx[0]["page_pdf"])
+        from ..core.types import EvidenceItem
+
+        ev = EvidenceItem(id="E1", kind="row", source=src, table="system_matrix", score=1.0, row=mx[0],
+                          text=f"{a.surface} marked: " + " | ".join(f"{r['substrate']}: {r['component_code']}" for r in mx))
+        label = f"({src.label})"
+    txt = PARTNERS[lang].format(p=a.surface, lst=", ".join(lst[:8]) + (", …" if len(lst) > 8 else ""))
+    d = Draft(route="template", confidence="Hoch")
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} {label}.")
     d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
     return d

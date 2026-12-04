@@ -6,6 +6,7 @@ through to the RAG path (which may still use the rows as evidence).
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..core import codes
@@ -151,7 +152,36 @@ def premise_answer(pr: PremiseResult, lang: Lang) -> Draft | None:
         Claim(text=s1, evidence_ids=["E1", "E2"], quote=e1.text + " | " + e2.text),
         Claim(text=s2, evidence_ids=s2_ev, quote=d.evidence[-1].text),
     ]
+    # the asked length under the belted/loose sibling of the SAME material (-M- only; a carbon-steel sibling for a
+    # stainless request misleads, C25 SY-202 "BS-S-6,1×120" got BS-6,1×120)
+    if asked_len is not None:
+        def stem(code: str) -> str:
+            return codes.key(re.split(r"\s*[×x]\s*\d", code)[0])
+
+        def base(code: str) -> str:
+            return stem(re.sub(r"-M-", "-", code))
+
+        sib = [dict(r) for r in facts._q("SELECT * FROM product_range WHERE length_mm=? AND valid=1 ORDER BY product_code",
+                                         (asked_len,))
+               if base(r["product_code"]) == base(asked) and stem(r["product_code"]) != stem(asked)]
+        if sib:
+            e4 = _row_evidence(f"E{len(d.evidence) + 1}", sib[0], "product_range", "\n".join(
+                L["row"]["en"].format(code=r["product_code"], L=_fmt_mm(r["length_mm"]), no=r["material_no"], pu=r["pu"])
+                for r in sib))
+            d.evidence.append(e4)
+            s3 = SIBLING[lang].format(L=_fmt_mm(asked_len), items=", ".join(
+                f"{r['product_code']} ({NO_WORD[lang]} {r['material_no']})" for r in sib))
+            d.sentences.append(f"{s3.rstrip('.')} {_cite(e4)}.")
+            d.claims.append(Claim(text=s3, evidence_ids=[e4.id], quote=e4.text))
     return d
+
+
+SIBLING = {
+    "de": "In {L} mm dokumentiert ist: {items}.",
+    "en": "Documented in {L} mm: {items}.",
+    "fr": "Documenté en {L} mm : {items}.",
+    "it": "Documentato in {L} mm: {items}.",
+}
 
 
 NEIGH = {

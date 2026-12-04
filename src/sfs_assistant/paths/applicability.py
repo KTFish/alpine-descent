@@ -59,6 +59,8 @@ DET = {
 _INTENT = re.compile(
     r"verwend|einsetz|nehmen|benutz|geeignet|möglich|\bok\b|okay|\bgeht\b|hält|halten|setzen in|\bin (?:holz|beton|porenbeton)|"
     r"\buse\b|usable|suitable|possible|\binto\b|\bwork|convient|utilis|possible|adatt|usare|utilizz|va bene|"
+    # "Kann ich BSA-N-4,8 auf Beton setzen?" (loop round 38 went to RAG and refused)
+    r"kann (?:ich|man)|darf (?:ich|man)|can (?:i|you|we|it)\b|puis-je|peut-on|on peut|posso|si può|"
     r"marche|fonctionne|funziona|klappt|passt|taugt|\bfit|\bok\?|"
     r"wie tief|how deep|setztiefe|setting depth|profond|qualität|quality|qualité|qualità|"
     r"dicke|thickness|épaisseur|spessore|mindest|minimum|\bmin\b|bohr|drill|perç|forat|forar|preforo|punta|"
@@ -74,8 +76,17 @@ _EXTRA = {
 }
 
 
+_ASKS_DRILL = re.compile(r"bohr|drill|perç|percer|for[oa]\b|forat|forar|preforo", re.I)
+_DASH = {"de": "im Datenblatt kein Wert angegeben (–)", "en": "no value given in the sheet (–)",
+         "fr": "aucune valeur indiquée dans la fiche (–)", "it": "nessun valore indicato nella scheda (–)"}
 _HOLE_DEPTH = re.compile(r"bohrloch|lochtiefe|hole depth|depth of (?:the )?(?:pilot )?hole|profondeur du trou|"
                          r"profondità del foro|wie tief|profond\w* (?:il |le |du |del )?(?:foro|trou)", re.I)
+# a starred pre-drill diameter has a footnote on the sheet (local conditions may need another diameter): it is
+# kept, so the value is not read as absolute (loop round 36)
+_STAR = {"de": "örtliche Bedingungen können einen anderen Bohrdurchmesser erfordern",
+         "en": "local conditions might require an alternative pre-drill diameter",
+         "fr": "les conditions locales peuvent exiger un autre diamètre de pré-perçage",
+         "it": "le condizioni locali possono richiedere un diametro di preforo diverso"}
 _DEEPER = re.compile(r"deeper than (?:the )?(?:actual )?setting depth", re.I)
 _DEEPER_T = {"de": "tiefer als die Setztiefe", "en": "deeper than the setting depth",
              "fr": "plus profond que la profondeur d'ancrage", "it": "più profondo della profondità di posa"}
@@ -103,9 +114,17 @@ def _det(r: dict[str, Any], lang: Lang, question: str = "") -> str:
     for k, names in _EXTRA.items():
         if k == "Depth of pilot hole" and not _HOLE_DEPTH.search(question):
             continue  # only when asked (C9d SY-018: the unasked pilot-hole depth counted as an invented value)
-        v = (extra.get(k) or "").strip().rstrip("*").strip()
+        raw = (extra.get(k) or "").strip()
+        v = raw.rstrip("*").strip()
+        if k == "Pre-drill diameter" and v in ("–", "-") and _ASKS_DRILL.search(question):
+            # "TS-6,0 Bohrdurchmesser in Porenbeton?": the sheet's dash, said as such (loop round 25 left it out)
+            parts.append(f"{names[lang]}: {_DASH[lang]}")
+            continue
         if v and v not in ("–", "-"):
-            parts.append(f"{names[lang]} {_DEEPER.sub(_DEEPER_T[lang], v)}")
+            star = k == "Pre-drill diameter" and raw.endswith("*")
+            parts.append(f"{names[lang]} {_DEEPER.sub(_DEEPER_T[lang], v)}{'*' if star else ''}")
+            if star:
+                parts.append(f"*{_STAR[lang]}")
     out = "; ".join(parts)
     return out if lang == "en" else re.sub(r"(\d)\.(\d)", r"\1,\2", out)
 
@@ -284,7 +303,11 @@ def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang
         m = _OTHER_SUB.search(question)
         if m and not foreign(question):
             return _other_substrate(m.group(0), pr, lang)
-    if sl.substrate not in SUB_NAME or pr.issues or (not force and (not _INTENT.search(question) or _NOT_APPLIC.search(question))):
+    from .selection import _SHEET
+
+    # a bare "SF-4,8 auf 0,6 mm Blech?" asks the same as "… ok?" (loop round 28 refused it)
+    intent = _INTENT.search(question) or (sl.substrate == "steel" and _SHEET.search(question))
+    if sl.substrate not in SUB_NAME or pr.issues or (not force and (not intent or _NOT_APPLIC.search(question))):
         return None
     if foreign(question):
         return None

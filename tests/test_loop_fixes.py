@@ -431,3 +431,151 @@ def test_short_definition_question_language(q: str, lg: str) -> None:
     from src.sfs_assistant.core import lang
 
     assert lang.detect(q) == lg
+
+
+@pytest.mark.parametrize(("q", "qt"), [("XX-1 Bohrdurchmesser in Porenbeton?", "installation"),
+                                       ("Brauche ich für isoweld eine spezielle Schweißmaschine?", "installation")])
+def test_drill_and_machine_questions_are_installation(q: str, qt: str) -> None:
+    assert slots.qtype(q) == qt
+
+
+@pytest.mark.parametrize(("q", "b"), [("isofast auf Holz 22 mm Schalung, welche Schraube bei 160 mm?", 160),
+                                      ("Welche Tülle für XX-1 bei 120 mm auf Holz?", 120),
+                                      ("XX-1 auf 22 mm Schalung ok?", None)])
+def test_buildup_bei(q: str, b: int | None) -> None:
+    assert slots.extract(q, Slots()).build_up_mm == b
+
+
+def test_title_codes_lists_every_code() -> None:
+    from src.sfs_assistant.ingest.tables import _title_codes
+
+    class _P:
+        def __init__(self, t: str) -> None:
+            self.t = t
+
+        def get_text(self) -> str:
+            return self.t
+
+    assert _title_codes([_P("SFS | Product Sheet AB-1,0 / AB-M-1,0 | V3.01 1/4")]) == ["AB-1,0", "AB-M-1,0"]
+    assert _title_codes([_P("SFS | Product Sheet Brand XY-2,0 / XY-M-2,0 | V3.01")]) == ["XY-2,0", "XY-M-2,0"]
+    assert _title_codes([_P("no title")]) == []
+
+
+def test_describe_reads_description_and_material_line() -> None:
+    from src.sfs_assistant.paths.describe import _DESC, _MATLINE, _sentences
+
+    t = ("Header Description Self-drilling foo steel fastener with X1 drive. To be combined with bars. "
+         "More text. Material Material: foo steel, hardened Corrosion protection: none")
+    assert _sentences(_DESC.search(t).group(1)) == ("Self-drilling foo steel fastener with X1 drive. "
+                                                    "To be combined with bars.")
+    assert _MATLINE.search(t).group(1).strip() == "foo steel, hardened"
+
+
+def test_add_conditions_keeps_the_cited_pages_condition() -> None:
+    from src.sfs_assistant.core.types import Claim, EvidenceItem, Source
+    from src.sfs_assistant.paths.rag import add_conditions
+
+    page = ("Our widget sleeves were tested on torched membranes without damage. Final statement: Provided that "
+            "the torched membranes are installed correctly, there are no restrictions to the widget sleeves warranty. "
+            "Provided that the weather is nice, lunch is outside.")
+    ev = EvidenceItem(id="P1", kind="page", source=Source(doc_id="d", label="Memo X, p. 1"), text=page)
+    c = Claim(text="Widget sleeves can be used on torched membranes.", evidence_ids=["P1"],
+              quote="Our widget sleeves were tested on torched membranes without damage.")
+    out = add_conditions([c], [ev], "Are widget sleeves damaged by torched membranes?")
+    assert [x.text for x in out] == ["Provided that the torched membranes are installed correctly, there are no "
+                                     "restrictions to the widget sleeves warranty."]
+    assert add_conditions([], [ev], None) == []
+
+
+def test_merge_mislabelled_sleeve_fastener_pairs() -> None:
+    from src.sfs_assistant.ingest.tables import merge_mislabelled_pairs
+
+    base = {"doc_id": "d", "page": 9, "fastener_family": "AB-1,0", "sleeve_family": "SL-9n", "cl_max_mm": 75,
+            "sleeve_code": None, "sleeve_pu": None, "sleeve_art": None}
+    c = {**base, "variant": "lose; Kohlenstoffstahl", "fastener_code": "SL-9×40n", "fastener_pu": 2, "fastener_art": "11"}
+    s = {**base, "variant": "lose; Edelstahl", "fastener_code": "AB-1,0×76", "fastener_pu": 5, "fastener_art": "22"}
+    out = merge_mislabelled_pairs([c, s])
+    assert len(out) == 1 and out[0]["sleeve_code"] == "SL-9×40n" and out[0]["fastener_code"] == "AB-1,0×76"
+    assert out[0]["sleeve_art"] == "11" and out[0]["variant"] == "lose"
+    # a real carbon/stainless pair (both codes of the fastener family) stays as it is
+    s2 = {**c, "fastener_code": "AB-1,0×60"}
+    assert len(merge_mislabelled_pairs([s2, s])) == 2
+
+
+def test_describe_skips_number_lookups() -> None:
+    from src.sfs_assistant.paths import describe
+
+    q = "Bis zu welcher Länge gibt es die XX-1 und welche Materialnummer hat die 300 mm?"
+    assert not describe._MAT.search(q) and describe._LOOKUP.search(q)
+    assert describe._MAT.search("Welches Material hat XX-1?") and not describe._LOOKUP.search("Welches Material hat XX-1?")
+
+
+@pytest.mark.parametrize(("q", "n"), [("XX-1 Länge 120 Materialnummer?", "120"), ("XX-1, length 85?", "85"),
+                                      ("XX-1 Länge 4,8?", None)])
+def test_length_word_after_code(q: str, n: str | None) -> None:
+    import re
+
+    from src.sfs_assistant.gates.premise import _LEN_WORD
+
+    m = re.search(_LEN_WORD.format(fam=re.escape("XX-1")), q, re.I)
+    assert (m.group(1) if m else None) == n
+
+
+def test_eta_question_goes_to_dop_but_validity_does_not() -> None:
+    import re
+
+    from src.sfs_assistant.paths import dop
+
+    for q, ok in [("Welche ETA gilt für die XX-1?", True), ("Gilt die ETA für XX-1 auch in den USA?", False),
+                  ("Is there an ETA for XX-1?", True)]:
+        vq = re.sub(r"\b(?:gilt|gelten|applies|valid)\s+(?:für|for)\b", " ", q, flags=re.I)
+        assert bool(dop._ETA_Q.search(q)) and (not dop._VALIDITY.search(vq)) == ok
+    # membership questions stay with retrieval (C26 SY-019)
+    q = "Ist der XX-1 in der ETA drin?"
+    assert dop._ETA_Q.search(q) and dop._IN_ETA.search(q)
+    assert dop._WHICH_ETA.search("Welche ETA gilt für die XX-1?") and not dop._IN_ETA.search("Welche ETA gilt für die XX-1?")
+
+
+def test_lineage_chain_walks_supersession_edges() -> None:
+    from src.sfs_assistant.paths.lineage import _chain
+
+    edges = {"AA1": [{"old_key": "AA1", "new_key": "AA1"}, {"old_key": "AA1", "new_key": "AA2"}],
+             "AA2": [{"old_key": "AA2", "new_key": "AA2N"}]}
+    path = _chain("AA1", "AA2N", edges)
+    assert [e["new_key"] for e in path] == ["AA2", "AA2N"]
+    assert _chain("AA2N", "AA1", edges) is None
+
+
+@pytest.mark.parametrize("q", ["Brauche ich für isoweld eine Induktionsmaschine?", "Quelle soudeuse pour isoweld ?",
+                               "Which welding machine for isoweld?", "Welches Schweißgerät?"])
+def test_machine_words_include_welding_devices(q: str) -> None:
+    from src.sfs_assistant.paths.tools import MACHINE
+
+    assert MACHINE.search(q)
+
+
+@pytest.mark.parametrize(("q", "lang"), [("A cosa serve la XX-1?", "it"), ("À quoi sert la XX-1 ?", "fr"),
+                                         ("XX-1 wofür nimmt man die?", "de")])
+def test_purpose_questions_language(q: str, lang: str) -> None:
+    from src.sfs_assistant.core.lang import detect
+
+    assert detect(q) == lang
+
+
+@pytest.mark.parametrize("q", ["XX-1 wofür nimmt man die?", "What is XX-1 used for?", "A cosa serve la XX-1?",
+                               "Was ist die XX-1?"])
+def test_purpose_regex(q: str) -> None:
+    from src.sfs_assistant.paths.describe import _PURPOSE
+
+    assert _PURPOSE.search(q)
+
+
+def test_isoweld_tool_question_needs_a_welding_word() -> None:
+    import re
+
+    from src.sfs_assistant.paths.tools import _WELD
+
+    strip = lambda q: re.sub(r"isoweld", " ", q, flags=re.I)  # noqa: E731
+    assert not _WELD.search(strip("Welches Setzgerät für isoweld?"))
+    assert _WELD.search(strip("Brauche ich für isoweld eine Induktionsmaschine?"))
+    assert _WELD.search(strip("Which welding machine for isoweld?"))

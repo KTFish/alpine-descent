@@ -232,3 +232,49 @@ def translate_claims(claims: list[Claim], lang: Lang, evidence: list[EvidenceIte
     for c, t in cand:
         c.text = t
     return len(cand), r.ms
+
+
+# ---------------- conditions the writer dropped ----------------
+# FS-X04 flipped between correct and false positive across runs (C20/C21/C23): the writer sometimes kept and sometimes
+# dropped the memo's condition ("Provided that the membranes are installed correctly, …", "In any case … the
+# installation manuals of … must be followed"). The condition sentence of a cited page is added as its own quoted
+# claim, so it no longer depends on the writer.
+_COND = re.compile(r"\b(?:provided that|as long as|only if|on condition that|in any case|must be (?:followed|observed|"
+                   r"considered)|ha(?:s|ve) to be|adhered to|to be considered|if installed correctly|unless)\b", re.I)
+_LABEL = re.compile(r"^(?:final statement|summary|conclusion|note|to be considered)\s*:\s*", re.I)
+_SENT = re.compile(r"(?<=[.!?])\s+(?=[A-Z•])")
+_WORD5 = re.compile(r"[a-zA-Z]{5,}")
+_STOP5 = {"which", "there", "these", "their", "about", "would", "should", "could", "other", "where", "while", "every",
+          "under", "after", "before", "following", "general", "always"}
+
+
+def add_conditions(claims: list[Claim], evidence: list[EvidenceItem], en_q: str | None, k: int = 2) -> list[Claim]:
+    """Up to k condition sentences from the pages the kept claims cite, most related to the claims first."""
+    if not claims:
+        return []
+    by_id = {e.id: e for e in evidence}
+    # 5-letter stems: "membrane(s)", "bitumen/bituminous", "install(ed/ation)" count as the same word
+    topic = {w.lower()[:5] for c in claims for w in _WORD5.findall(c.quote or "")} | {
+        w.lower()[:5] for w in _WORD5.findall(en_q or "")}
+    topic -= {w[:5] for w in _STOP5}
+    have = " ".join((c.quote or "") + " " + c.text for c in claims).lower()
+    cands: list[tuple[int, str, str]] = []
+    for eid in dict.fromkeys(i for c in claims for i in c.evidence_ids):
+        ev = by_id.get(eid)
+        if not ev or ev.kind != "page":
+            continue
+        for s in _SENT.split(" ".join((ev.text or "").split())):
+            s = _LABEL.sub("", s.strip(" •"))
+            if not (40 <= len(s) <= 320) or not _COND.search(s) or s.lower()[:60] in have:
+                continue
+            overlap = len({w.lower()[:5] for w in _WORD5.findall(s)} & topic)
+            if overlap >= 2 and s.lower()[:60] not in {c[2].lower()[:60] for c in cands}:  # letter repeats memo
+                cands.append((overlap, eid, s))
+    cands.sort(key=lambda x: -x[0])
+    out = []
+    # a second condition only if it shares at least 3 stems with the claims (no padding with loose sentences)
+    cands = [c for i, c in enumerate(cands) if i == 0 or c[0] >= 3]
+    for _, eid, s in cands[:k]:
+        out.append(Claim(text=s, evidence_ids=[eid], quote=s, core=False, verified=True,
+                         checks={"quote": 1.0, "condition": True}))
+    return out

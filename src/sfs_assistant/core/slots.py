@@ -21,7 +21,8 @@ QType = Literal[
 ]
 
 SUBSTRATES: dict[str, tuple[str, ...]] = {
-    "steel": ("stahl", "trapez", "steel", "acier", "tôle", "tole", "acciaio", "lamiera", "metal deck", "stahlblech"),
+    "steel": ("stahl", "trapez", "steel", "acier", "tôle", "tole", "acciaio", "lamiera", "metal deck", "stahlblech", "blech",
+              "sheet thickness", "épaisseur de tôle", "épaisseur de la tôle"),  # bare "Blech" (loop round 28)
     "concrete": ("beton", "concrete", "béton", "calcestruzzo", "cemento"),
     "aerated": ("porenbeton", "gasbeton", "aerated", "cellulaire", "cellulare", "ytong"),
     "timber": ("holz", "wood", "timber", "bois", "legno", "osb", "sperrholz", "plywood", "schalung", "brett"),
@@ -41,8 +42,11 @@ _BUILDUP = re.compile(
     r"|\b(\d{2,3})er\s*(?:[a-zäöüß]*dämmung|aufbau|dachaufbau|isolierung|platte)"
     # "Welche Länge IR2-4,8 für 200 mm auf Holz?": a thickness followed by the substrate is the build-up (loop round
     # 23: the writer answered "200 mm"); the substrate word must follow, "für 15 mm Schalung" stays a deck thickness
-    r"|\b(?:für|for|pour|per)\s+(\d{2,3})\s*mm\s+(?:auf|on|sur|su)\s+(?:dem\s+|der\s+|the\s+|le\s+|la\s+|du\s+)?"
-    r"(?:holz|beton|stahl|trapez|porenbeton|timber|wood|concrete|steel|bois|béton|tôle|bac|legno|calcestruzzo|lamiera)",
+    r"|\b(?:für|for|pour|per|bei|at|à|a|con)\s+(\d{2,3})\s*mm\s+(?:auf|on|sur|su)\s+(?:dem\s+|der\s+|the\s+|le\s+|la\s+|du\s+)?"
+    r"(?:holz|beton|stahl|trapez|porenbeton|timber|wood|concrete|steel|bois|béton|tôle|bac|legno|calcestruzzo|lamiera)"
+    # "isofast auf Holz 22 mm Schalung, welche Schraube bei 160 mm?": a bare "bei N mm" closing the question
+    # (loop round 26); a deck/board thickness names its noun ("22 mm Schalung") and does not end the question
+    r"|\b(?:bei|at|à|con|with|avec)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$",
     re.IGNORECASE,
 )
 
@@ -57,7 +61,9 @@ _DEFINE = re.compile(
 )
 # tools and bits are installation questions, not selection ("Welche Bits brauche ich für die BS-4,8?")
 _TOOL = re.compile(
-    r"\bbits?\b|\bembouts?\b|\binsert[oi]\b|setzger|werkzeug|schrauber|\btools?\b|\boutils?\b|attrezz|avvitatore|visseuse",
+    r"\bbits?\b|\bembouts?\b|\binsert[oi]\b|setzger|werkzeug|schrauber|\btools?\b|\boutils?\b|attrezz|avvitatore|visseuse|"
+    # "Brauche ich für isoweld eine spezielle Schweißmaschine?" got the sizing clarify (loop round 25)
+    r"maschine|machines?\b|macchin|schweißger|schweissger|welding (?:unit|device|tool)|soudeuse|saldatrice",
     re.I,
 )
 
@@ -94,7 +100,9 @@ _MATERIAL = re.compile(
     re.I,
 )
 SLEEVE_WORD = re.compile(r"tülle|\bsleeve|douille|boccol|hülse")
-_PREDRILL = re.compile(r"vorbohr|pre-?drill|pré-?perç|percer|preforar|pre-?forar", re.I)
+# "TS-6,0 Bohrdurchmesser in Porenbeton?" was general and got the applicability line (loop round 25)
+_PREDRILL = re.compile(r"vorbohr|pre-?drill|pré-?perç|percer|preforar|pre-?forar|bohrdurchmesser|bohrloch|"
+                       r"drill(?:ing)? (?:hole|diameter|bit size)|diamètre de perçage|diametro (?:del |di )?for", re.I)
 
 
 def extract(text: str, slots: Slots) -> Slots:

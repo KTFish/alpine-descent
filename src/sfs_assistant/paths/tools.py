@@ -15,20 +15,32 @@ from ..gates.premise import PremiseResult
 from ..retrieval import facts
 from .base import Draft
 from .guards import foreign
+from . import refusal
 from .template import _cite, _row_evidence
 
 _DRIVE = re.compile(r"(?<!drill )\bbits?\b|antrieb|drive bit|embout|inserto|\btorx\b", re.I)
 _DRILL = re.compile(r"bohrer|drill bit|forets?\b|mèche|punt[ae] (?:da|per) (?:trapano|forare)|punta\b|sds|zvk", re.I)
 _TOOL = re.compile(r"werkzeug|\btools?\b|outil|attrezz|zubehör|accessor|setzwerkzeug|verlänger|extension|rallong|prolung",
                    re.I)
+# setting machines ("Welches Setzgerät für BS-4,8?" got the drill/rpm requirements, loop round 31)
+MACHINE = re.compile(r"setzger|setzautomat|installation tool|setting tool|outil de pose|attrezz\w* di posa|"
+                     r"automatic|automati[cq]|avvitatore automatico|"
+                     # isoweld welding devices ("Brauche ich für isoweld eine Induktionsmaschine?", loop round 37)
+                     r"schwei(?:ß|ss)ger|schwei(?:ß|ss)masch|indukt\w*(?:masch|ger)|weld\w* (?:machine|device|tool|unit)|"
+                     r"induction (?:machine|device|tool|welder)|soudeuse|appareil (?:à|a) induction|saldatrice|"
+                     r"macchina a induzione", re.I)
+_WELD = re.compile(r"schwei(?:ß|ss)|weld|indukt|induct|induz|soud|sald", re.I)
 _SPEED = re.compile(r"drehzahl|rpm|u/min|tr/min|giri", re.I)
 
 KIND = {
+    "machine": {"de": "Setzgeräte", "en": "installation tools", "fr": "outils de pose", "it": "attrezzi di posa"},
     "drive": {"de": "Antriebs-Bits", "en": "drive bits", "fr": "embouts", "it": "inserti"},
     "drill": {"de": "Bohrer", "en": "drill bits", "fr": "forets", "it": "punte"},
     "bar": {"de": "Antriebsstangen / Verlängerungen / Adapter", "en": "drive bars / extensions / adapters",
             "fr": "barres d'entraînement / rallonges / adaptateurs", "it": "aste / prolunghe / adattatori"},
 }
+WELDER = {"de": "Induktionsschweißgeräte", "en": "induction welding tools", "fr": "appareils de soudage par induction",
+          "it": "saldatrici a induzione"}
 T = {
     "de": "Laut Produktdatenblatt {p} passende {k}: {lst}",
     "en": "Per the {p} product sheet, matching {k}: {lst}",
@@ -59,6 +71,10 @@ def _kind(r: dict[str, Any]) -> str:
         return "drill"
     if "drive bit" in head and "drive bar" not in head.split("drive bit")[0]:
         return "drive"
+    if re.match(r"(?:hex \d+ )?socket\b", head):
+        return "drive"  # "HEX 8 socket with 3/8 square drive": the driving part for a hex-head fastener (loop round 28)
+    if "installation tool" in head or "welding tool" in head:
+        return "machine"  # IF240 / IT260 are setting tools, not bars or adapters
     return "bar"
 
 
@@ -67,11 +83,19 @@ def tools_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
         return None
     if re.search("durchmesser|diameter|diamètre|diametro", question, re.I):
         return None  # a value of the Application table, not a tool list ("drill bit diameter for <product>?", round 17)
-    want = [k for k, rx in (("drive", _DRIVE), ("drill", _DRILL)) if rx.search(question)]
+    want = [k for k, rx in (("machine", MACHINE), ("drive", _DRIVE), ("drill", _DRILL)) if rx.search(question)]
     if not want and not _TOOL.search(question):
         return None
-    want = want or ["drive", "drill", "bar"]
+    want = want or ["machine", "drive", "drill", "bar"]
     fams = {r.family for r in pr.resolved if r.family}
+    if not fams and "machine" in want and re.search(r"isoweld", question, re.I):
+        if not _WELD.search(re.sub(r"isoweld", " ", question, flags=re.I)):  # the system name itself says "weld"
+            # "Welches Setzgerät für isoweld?": welding device or fastener setting tool? Ask (C27 SY-002 guessed)
+            return refusal.clarify(lang, "ask_isoweld_tool")
+        # a system named, no product: the plates whose sheets list the system's own devices
+        fams = {r["family_key"] for r in facts._q(
+            "SELECT family_key FROM combine_with WHERE partner_type='tool' AND partner_code LIKE 'ISOWELD%' "
+            "ORDER BY family_key LIMIT 1")}
     if len(fams) != 1:
         return None
     fam = next(iter(fams))
@@ -101,13 +125,31 @@ def tools_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
                 return d
     for k in want:
         sel = [r for r in rows if _kind(r) == k]
+        if k == "machine":
+            # an installation tool's description names the fasteners it sets: not for the
+            # loose variant that shares the sheet
+            sel = [r for r in sel if p in (r.get("description") or "") or not _CODE_IN_DESC.search(r.get("description") or "")]
         if not sel:
             continue
         ev = _row_evidence(f"E{len(d.evidence) + 1}", sel[0], "combine_with",
                            f"{p} products to combine with (tools): " + " | ".join(f"{r['partner_code']}: {r['description']}" for r in sel))
         d.evidence.append(ev)
         lst = ", ".join(r["partner_code"] for r in sel)
-        txt = T[lang].format(p=p, k=KIND[k][lang], lst=lst)
+        label = KIND[k][lang]
+        if k == "machine" and all("welding tool" in (r.get("description") or "").lower() for r in sel):
+            label = WELDER[lang]
+        txt = T[lang].format(p=p, k=label, lst=lst)
+        if k == "machine":
+            # the machine's own scope (which fasteners / pre-assembled sleeves it sets): quoted, so nobody
+            # buys it for the loose fastener
+            def scope(desc: str) -> str:
+                sents = [x.strip() for x in desc.split(". ") if x.strip()]
+                out = sents[:1]
+                if sents and not _CODE_IN_DESC.search(sents[0]) and len(sents) > 1:
+                    out.append(sents[1])  # IF240: the fastener codes are in the second sentence
+                return ". ".join(out).rstrip(".")
+
+            txt += " — " + "; ".join(f"{r['partner_code']}: \"{scope(r.get('description') or '')}\"" for r in sel)
         d.sentences.append(f"{txt} {_cite(ev)}.")
         d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
     return d if d.claims else None

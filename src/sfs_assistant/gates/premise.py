@@ -52,6 +52,10 @@ _LEN_AFTER = r"{fam}" + r"\s*(?:en|in|à|a|mit|with|de|di|da|von|of|,|:)?\s*(\d{
 _ALSO_LEN = r"{fam}" + r"\D{{0,25}}?\b(?:auch|also|aussi|anche)\s+(?:in|en|a|als|as|da|de|di|mit|with)?\s*(\d{{2,3}})(?![\d,.]\d)\s*(?:mm)?"
 
 
+# "FI-R-20n Länge 120 Materialnummer?" (unit optional after a length word; loop round 33 listed the whole range)
+_LEN_WORD = r"{fam}" + r"\s*,?\s*(?:in\s+(?:der\s+)?)?(?:länge|length|longueur|lunghezza|L\s*=)\s*(?:von|of|de|di|=|:)?\s*(\d{{2,3}})(?![\d,.]\d)"
+
+
 def _with_loose_length(question: str, ci: codes.CodeIndex, r: codes.Resolved) -> codes.Resolved:
     if not r.family:
         return r
@@ -63,7 +67,8 @@ def _with_loose_length(question: str, ci: codes.CodeIndex, r: codes.Resolved) ->
         r = replace(r, surface=base, key=r.family, length=None)
     if r.length is not None:
         return r
-    m = m or re.search(_LEN_AFTER.format(fam=re.escape(r.surface)), question, re.I)
+    m = m or re.search(_LEN_AFTER.format(fam=re.escape(r.surface)), question, re.I) or re.search(
+        _LEN_WORD.format(fam=re.escape(r.surface)), question, re.I)
     if not m:
         return r
     ln = int(m.group(1))

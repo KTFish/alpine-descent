@@ -37,6 +37,7 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
         "il", "lo", "gli", "è", "qual", "quale", "per", "con", "della", "del", "di", "su", "una", "un", "che",
         "valore", "estrazione", "calcestruzzo", "legno", "vite", "boccola", "prezzo", "posso", "sono",
         "cosa", "significa", "vuol", "dove", "perché",  # "Cosa significa CL?" scored 0 -> German
+        "serve", "servono", "usa", "alla", "sulla", "questa", "questo",  # "A cosa serve la …?" tied with FR "la"
     ),
 }
 _DE_COMPOUND = re.compile(r"(?:decke|blech|schalung|dämmung|daemmung|platte|tülle|schraube|aufbau|beton|holz|"

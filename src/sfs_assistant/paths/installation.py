@@ -122,8 +122,10 @@ def _sheet_page(fam: str) -> dict[str, Any] | None:
 
 
 def installation_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
-    if not _ASK.search(question) or foreign(question):
-        return None
+    from .tools import MACHINE
+
+    if not _ASK.search(question) or foreign(question) or MACHINE.search(question):
+        return None  # a setting-machine question is the tools path's (loop round 31)
     fams = {r.family for r in pr.resolved if r.family}
     if len(fams) != 1:
         return None

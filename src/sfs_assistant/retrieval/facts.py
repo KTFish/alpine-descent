@@ -5,6 +5,7 @@ Used by the deterministic template path, the premise check (G2) and to add table
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 from functools import lru_cache
@@ -78,6 +79,8 @@ def code_index() -> codes.CodeIndex:
         ci.add(r["product_code"])
     for sql in (
         "SELECT DISTINCT partner_code AS c FROM combine_with",
+        # first code of an "A / B" sheet title ("SF-4,8" of "SF-4,8 / SF-M-4,8" was unknown, loop round 28)
+        "SELECT DISTINCT family_code AS c FROM product_application",
         "SELECT DISTINCT fastener_code AS c FROM system_matrix",
         "SELECT DISTINCT component_code AS c FROM system_matrix",
         "SELECT DISTINCT old_code AS c FROM supersession",
@@ -117,7 +120,24 @@ def range_rows(family_key: str) -> list[dict[str, Any]]:
             "SELECT * FROM product_range WHERE (family_key=? OR family_key=?) AND valid=1 ORDER BY length_mm",
             (codes.strip_n(family_key), family_key + "N"),
         )
+    if not rows:
+        # "A / B" sheets file all rows under B's family ("SF-4,8×60" under SF-M-4,8, loop round 28): by code prefix
+        rows = _q("SELECT * FROM product_range WHERE code_key LIKE ? AND valid=1 ORDER BY length_mm",
+                  (family_key + "X%",))
+        # name them by their own code ("SF-4,8×60" -> SF-4,8), not by the sheet's last title code
+        return [dict(r) | {"family_code": re.split(r"\s*[×x]\s*\d", r["product_code"])[0], "family_key": family_key}
+                for r in rows]
+    # and B's family then also holds A's rows ("IR2-M-4,8" listed the loose IR2-4,8×300): keep B's own codes
+    own = [r for r in rows if (r["code_key"] or "").startswith(family_key + "X")]
+    if own and len(own) < len(rows) and _title_pair(rows[0]["doc_id"]):
+        rows = own
     return [dict(r) for r in rows]
+
+
+@lru_cache(maxsize=256)
+def _title_pair(doc_id: str) -> bool:
+    r = _q("SELECT title FROM docs WHERE doc_id=?", (doc_id,))
+    return bool(r) and "/" in re.sub(r"^Product Sheet\s+", "", r[0]["title"] or "").replace("IF/IG", "").replace("C/W", "")
 
 
 def product_rows(code_key: str) -> list[dict[str, Any]]:

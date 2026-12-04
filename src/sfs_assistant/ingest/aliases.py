@@ -46,6 +46,14 @@ GLOSSARY: dict[str, dict[str, list[str]]] = {
         "fr": ["soudage par induction"],
         "it": ["saldatura a induzione"],
     },
+    # "Brauche ich für isoweld eine Induktionsmaschine?" found no page (loop round 37): the device words
+    "induction welding tool": {
+        "en": ["induction welder", "induction machine", "induction device", "welding machine", "welding device"],
+        "de": ["Induktionsmaschine", "Induktionsgerät", "Induktionsschweißgerät", "Induktionsschweissgerät",
+               "Schweißgerät", "Schweissgerät", "Schweißmaschine", "Schweissmaschine"],
+        "fr": ["soudeuse", "soudeuse à induction", "appareil à induction", "appareil de soudage"],
+        "it": ["saldatrice", "saldatrice a induzione", "apparecchio a induzione", "macchina a induzione"],
+    },
     "setting tool": {
         "en": ["installation tool", "screwdriver", "power tool"],
         "de": ["Setzgerät", "Setzwerkzeug", "Schrauber", "Akkuschrauber"],
