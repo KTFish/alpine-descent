@@ -139,3 +139,73 @@ def rewrite_en(question: str) -> str | None:
     except Exception as exc:
         log.warning("rewrite failed: %s", exc)
         return None
+
+
+# ---- answer language: the writer usually follows the question's language, but with English-only evidence it
+# sometimes writes English claims (C6: 7 of 39 RAG answers). Asking for the language inside the writer prompt made it
+# drop values and translate quotes, so verified claims are translated afterwards instead, and only kept if every
+# number and product code survives unchanged.
+# product codes contain a digit (BS-6,1, FI-P-16,0); hyphenated words ("Pre-drilling") are not codes
+_TOKENS = re.compile(r"[A-Z][A-Za-z]*-[\w,./×x-]*\d[\w,./×x-]*|\d+(?:[.,]\d+)?")
+
+
+def _tokens(text: str) -> list[str]:
+    return sorted(t.replace(",", ".") for t in _TOKENS.findall(text))
+
+
+def translate_claims(claims: list[Claim], lang: Lang, evidence: list[EvidenceItem] | None = None) -> tuple[int, float]:
+    """Translate claims whose text is not in `lang`, in place. Returns (translated count, ms).
+
+    A translation is kept only if its numbers/codes match the original AND (when evidence is given) the 70B support
+    check still accepts it against the same evidence: a translation must not change what is claimed
+    ("self-threading" -> "self-drilling" was observed). Otherwise the verified original stays.
+    """
+    from ..core import lang as langmod
+
+    todo = [c for c in claims if langmod.detect(c.text, default=lang) != lang]
+    if not todo:
+        return 0, 0.0
+    src = [c.text for c in todo]
+    msg = [
+        {"role": "system", "content": (
+            f"Translate each string of the JSON list into {LANG_NAME[lang]}. Technical roofing/fastening register. "
+            "Keep every product code, number and unit exactly as written. Return only a JSON list of the same length. "
+            "Glossary EN | DE | FR | IT: fastener | Befestiger | fixation | fissaggio; sleeve | Tülle | douille | boccola; "
+            "stress plate | Lastverteilteller | plaquette de répartition | piastra di ripartizione; pull-through | Durchzug | "
+            "déboutonnage | strappo; pull-out | Auszug | arrachement | estrazione; design value | Bemessungswert | "
+            "valeur de calcul | valore di progetto; clamping length | Klemmlänge | longueur de serrage | lunghezza di serraggio; "
+            "pre-drilling | Vorbohren | pré-perçage | preforatura; aerated concrete | Porenbeton | béton cellulaire | "
+            "calcestruzzo cellulare; timber | Holz | bois | legno; steel deck | Stahltrapezblech | bac acier | lamiera grecata; "
+            "carbon steel | Kohlenstoffstahl | acier au carbone | acciaio al carbonio; membrane | Abdichtungsbahn | membrane | membrana; "
+            "self-threading | gewindeformend | autotaraudeuse | autofilettante; self-drilling | selbstbohrend | autoperceuse | "
+            "autoperforante.")},
+        {"role": "user", "content": json.dumps(src, ensure_ascii=False)},
+    ]
+    try:
+        r = llm.chat(msg, model=SETTINGS.model_writer, max_tokens=500, temperature=0.0, timeout=SETTINGS.timeout_verify)
+        m = re.search(r"\[.*\]", r.text, re.S)
+        out = json.loads(m.group(0)) if m else []
+    except Exception as exc:  # keep the verified English claim rather than failing the answer
+        log.warning("claim translation failed: %s", exc)
+        return 0, 0.0
+    cand = [(c, t.strip()) for c, s, t in zip(todo, src, out if isinstance(out, list) else [])
+            if isinstance(t, str) and t.strip() and _tokens(t) == _tokens(s)]
+    if evidence is not None and cand:
+        import concurrent.futures as cf
+
+        from ..verify import checks
+
+        by_id = {e.id: e.text for e in evidence}
+
+        def ok(pair: tuple[Claim, str]) -> bool:
+            c, t = pair
+            ev = "\n".join(by_id[i] for i in c.evidence_ids if i in by_id)
+            probe = Claim(text=t, evidence_ids=c.evidence_ids, quote=c.quote)
+            return bool(ev) and checks.support_p(probe, ev, model=SETTINGS.model_judge) >= checks.TAU_DROP
+
+        with cf.ThreadPoolExecutor(max_workers=6) as ex:
+            keep = list(ex.map(ok, cand))
+        cand = [pc for pc, k in zip(cand, keep) if k]
+    for c, t in cand:
+        c.text = t
+    return len(cand), r.ms

@@ -25,6 +25,7 @@ Score: FP −3, correct answer or correct refusal +1, needless refusal or clarif
 
 | Date | Tag | Commit | Sets | Score | FP | Answer ok | Refusal ok | Clarify ok | Citation acc. | p50 / p95 s | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| 12-04 | c6-vague | ad16d4d | 231, G3 + vague-question clarify, build-up/CL regex fixes, plate rows, language markers | **+17.0** | 28 | 29 (+6 partial) | 82 | 12 | 0.89 / 0.76 | 1.24 / 4.71 | Best so far. Vague questions now ask back (correct clarifications 6 → 12); FR still weakest (−6.5, 7 FP) |
 | 12-04 | c5-g3-dense | e326744 | 231, G3 v2 router, bge-m3 dense ON | −33.0 | 43 | | | | 0.85 / 0.69 | 1.32 / 3.60 | Dense retrieval adds loosely related pages; writer uses them → more FP. Cut unless re-weighted |
 | 12-04 | c5-g3 | e326744 | 231, G3 v2 router, dense off | −8.0 | 33 | 26 (+7 partial) | 81 | 6 | 0.84 / 0.71 | 1.07 / 4.05 | Fewer needless refusals (40 vs 50) but more FP: G3 lets more questions reach the answer paths. Both C5 runs ran concurrently |
 | 12-04 | c4-all | 946368d | train+extra+synth (231), judge v2, no dense | +8.0 | 27 | 26 (+7 partial) | 84 | 4 | 0.87 / 0.73 | 0.93 / 3.15 | First run on the full set: n-suffix fix, neighbouring lengths for traps, SQL selection + hardboard paths. FP analysis pending |

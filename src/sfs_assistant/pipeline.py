@@ -257,6 +257,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
                     draft.confidence = "Mittel"
                 if gen_info.get("answerable") == "partial" and draft.confidence == "Hoch":
                     draft.confidence = "Mittel"
+                t1 = time.perf_counter()
+                n_tr, _ = rag.translate_claims(draft.claims, lang, draft.evidence)
+                if n_tr:
+                    tr.add("translate", t1, n=n_tr)
         elif rep.dropped and draft.route == "template":
             # a deterministic claim failed the whitelist: something is off with the row -> do not serve it
             draft = refusal.not_documented(lang)
