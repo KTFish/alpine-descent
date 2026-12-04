@@ -7,7 +7,8 @@ Also surfaces supersession notes (renamed / pruned / replaced products).
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..core import codes
@@ -35,9 +36,30 @@ class PremiseResult:
         return any(i.kind == "nonexistent" for i in self.issues)
 
 
+# "TPR-6,3 en 300 mm ?", "BS-6,1 in 300 mm": a family code followed by a length in mm is a length request, unless
+# the number is a build-up / insulation thickness ("FI-R-20 für 160 mm Aufbau")
+_LEN_AFTER = r"{fam}" + r"\s*(?:en|in|à|a|mit|with|de|di|da|von|of|,|:)?\s*(\d{{2,3}})\s*mm" + (
+    r"(?!\s*(?:[\w']+\s+){{0,2}}?(?:aufbau|dachaufbau|build|dämm|insulation|isol|épaisseur|spessore|klemm|cl\b|"
+    r"stärke|dicke|thick))"
+)
+
+
+def _with_loose_length(question: str, ci: codes.CodeIndex, r: codes.Resolved) -> codes.Resolved:
+    if r.length is not None or not r.family:
+        return r
+    m = re.search(_LEN_AFTER.format(fam=re.escape(r.surface)), question, re.I)
+    if not m:
+        return r
+    ln = int(m.group(1))
+    k = f"{r.family}X{ln}"
+    hit = next((v for v in (k, codes.strip_n(k), k + "N") if v in ci.codes), None)
+    # the surface carries the asked length, so answers say "R50-LN×240 is not listed", not "R50-LN is not listed"
+    return replace(r, surface=f"{r.surface}×{ln}", key=hit or k, length=ln, exists=hit is not None)
+
+
 def check(question: str) -> PremiseResult:
     ci = facts.code_index()
-    resolved = ci.resolve(question)
+    resolved = [_with_loose_length(question, ci, r) for r in ci.resolve(question)]
     issues: list[PremiseIssue] = []
     sups: list[dict[str, Any]] = []
     for r in resolved:

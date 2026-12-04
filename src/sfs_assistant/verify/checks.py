@@ -74,11 +74,18 @@ def _known_families() -> set[str]:
 
 
 def whitelist_ok(claim: Claim, ev_text: str, question: str) -> tuple[bool, list[str]]:
+    fams = _known_families()
+    # numbers inside a known product code ("4,8" in "DT-14-4,8") are checked as part of the whole code below, not as
+    # loose numbers: the number parser reads "DT-14-4,8 gibt" and "DT-14-4,8×38" differently
+    loose = claim.text
+    for c in codes.candidates(claim.text):
+        k = codes.key(c)
+        if re.search(r"[A-Za-z]{2}", c) and (codes.split(k)[0] or k) in fams:
+            loose = loose.replace(c, " ")
     ev_nums = numbers(ev_text) | numbers(question)
-    missing = [n for n in numbers(claim.text) if n not in ev_nums]
+    missing = [n for n in numbers(loose) if n not in ev_nums]
     ev_codes = {codes.key(c) for c in codes.candidates(ev_text)} | code_keys(question)
     ev_norm = codes.key(ev_text)
-    fams = _known_families()
     miss_codes = [
         c for c in code_keys(claim.text)
         if c not in ev_codes and c not in ev_norm and (codes.split(c)[0] or c) in fams

@@ -238,7 +238,9 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     dropped_any = False
     if draft.claims:
         t0 = time.perf_counter()
-        rep = checks.verify(draft.claims, draft.evidence, q, deterministic_source=deterministic)
+        # codes the premise check composed from the question ("DT-4,8 in 200 mm" -> DT-4,8×200) count as asked
+        q_asked = q + " " + " ".join(r.surface for r in pr.resolved)
+        rep = checks.verify(draft.claims, draft.evidence, q_asked, deterministic_source=deterministic)
         dropped_any = bool(rep.dropped)
         tr.add("verify", t0, kept=len(rep.kept), dropped=[(c.text[:60], c.checks) for c in rep.dropped], min_p=round(rep.min_p, 3))
         if draft.route == "rag":

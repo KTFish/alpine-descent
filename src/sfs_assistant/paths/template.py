@@ -63,6 +63,18 @@ L = {
         "fr": "La {fam} est disponible de {lmin} mm à {lmax} mm.",
         "it": "La {fam} è disponibile da {lmin} mm a {lmax} mm.",
     },
+    "nonexistent_single": {
+        "de": "Eine {asked} ist in den SFS-Unterlagen nicht aufgeführt – die {fam} gibt es nur in {lmin} mm.",
+        "en": "A {asked} is not listed in the SFS documents – the {fam} is only available in {lmin} mm.",
+        "fr": "Une {asked} n'est pas listée dans la documentation SFS – la {fam} existe uniquement en {lmin} mm.",
+        "it": "Una {asked} non è elencata nella documentazione SFS – la {fam} esiste solo da {lmin} mm.",
+    },
+    "range_single": {
+        "de": "Die {fam} gibt es nur in {lmin} mm.",
+        "en": "The {fam} is only available in {lmin} mm.",
+        "fr": "La {fam} existe uniquement en {lmin} mm.",
+        "it": "La {fam} esiste solo da {lmin} mm.",
+    },
     "nonexistent": {
         "de": "Eine {asked} ist in den SFS-Unterlagen nicht aufgeführt – die {fam} gibt es von {lmin} mm bis {lmax} mm.",
         "en": "A {asked} is not listed in the SFS documents – the {fam} is available from {lmin} mm to {lmax} mm.",
@@ -95,18 +107,22 @@ def premise_answer(pr: PremiseResult, lang: Lang) -> Draft | None:
     )
     if issue is None or not issue.family_rows:
         return None
-    rows = issue.family_rows
+    # rows without a length (e.g. variants that differ by drive or coating only) cannot give a length range
+    rows = sorted((r for r in issue.family_rows if r["length_mm"] is not None), key=lambda r: r["length_mm"])
+    if not rows:
+        return None
     lo, hi = rows[0], rows[-1]
     fam = hi["family_code"]
     e1 = _row_evidence("E1", lo, "product_range", L["row"]["en"].format(code=lo["product_code"], L=_fmt_mm(lo["length_mm"]), no=lo["material_no"], pu=lo["pu"]))
     e2 = _row_evidence("E2", hi, "product_range", L["row"]["en"].format(code=hi["product_code"], L=_fmt_mm(hi["length_mm"]), no=hi["material_no"], pu=hi["pu"]))
-    asked = codes.clean(issue.surface)
+    asked = codes._TIMES.sub("×", codes.clean(issue.surface))  # "4,8x51" -> "4,8×51": one code token for the whitelist
     d = Draft(route="template", evidence=[e1, e2])
+    single = lo["length_mm"] == hi["length_mm"]  # one documented length: "only in 38 mm", not "from 38 to 38"
     if issue.kind == "nonexistent":
-        s1 = L["nonexistent"][lang].format(asked=asked, fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
+        s1 = L["nonexistent_single" if single else "nonexistent"][lang].format(asked=asked, fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
         d.confidence = "Hoch"
     else:
-        s1 = L["not_found"][lang].format(asked=asked) + " " + L["range"][lang].format(
+        s1 = L["not_found"][lang].format(asked=asked) + " " + L["range_single" if single else "range"][lang].format(
             fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"])
         )
         d.confidence = "Mittel"

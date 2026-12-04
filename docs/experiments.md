@@ -37,6 +37,10 @@ Score: FP −3, correct answer or correct refusal +1, needless refusal or clarif
 | 12-04 | c1-tables | 4578749 + uncommitted | train+extra (20) | −4.5 | 2 | 1 | 5 | 1 | 1.00 / 0.67 | 2.51 / 9.33 | Same outcomes as C0 |
 | 12-04 | c0-no-tables | 423c63d + uncommitted | train+extra (20), no lang hint, judge on | −4.5 | **2** | 1/11 | 5/5 | 1/1 | 3/3 doc+page | 1.53 / 3.26 | No fact tables yet → codes unresolved → 11 needless refusals. FP 1: the 8B writer distorted a paraphrase ("magnets" → "magnetic heaters"); the lenient support check let it through (p=0.99). FP 2: incomplete answer at High confidence. → strict element-wise support prompt (v2) |
 
+**C7** `c7-lang-failclosed` (95403b8, translated RAG claims, dense off by default, support check fails closed): **+19.5**, 27 FP, p50 0.84 s, p95 2.9 s. One crash (product rows without a length in the trap path).
+**C8** `c8-premise` (trap fixes: "TPR-6,3 en 300 mm" read as a length, numbers inside known codes checked as part of the code, crash fix): **+16.0 raw**, 28 FP. Hand check: 3 of the new FPs (SY-022, SY-085, SY-202) are correct premise answers that meet every gold fact; the scorer penalises extra correct numbers (the documented range) or the judge misreads them. Counted as correct refusals: about +28, 25 FP. Two RAG flips (SY-028, SY-040) look like run-to-run variance of the writer.
+
+
 ## Gate prompt probe (4 Dec, 20 practice questions, 8B A/B logprob)
 | Prompt | Technical in-scope questions with p(in) ≥ 0.5 | Out-of-scope (price, wind load, third-party) p(in) |
 |---|---|---|
