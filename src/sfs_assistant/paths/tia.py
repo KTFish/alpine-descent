@@ -1,8 +1,8 @@
 """TIA combination table: TIA length + sleeve length -> clamping length CL min-max (SQL/page parse only).
 
-The TIA-T25-6,3 product sheet (pp. 2-3) has a "Combination table": per sleeve length one row with CL min/max for
-each TIA length (70/90/120/150). The 8B writer misread it (C12 SY-208: "85-110 mm" instead of 160-225 mm, it took
-numbers from the wrong row), so the row is parsed here: every row is 9 numbers (sleeve length + 4 min/max pairs).
+The TIA product sheet has a "Combination table": per sleeve length one row with CL min/max for each TIA length.
+The 8B writer misread it (C12 SY-208: it took the numbers of a neighbouring row), so the row is parsed here: every
+row is the sleeve length + one min/max pair per TIA length (the lengths come from the product range table).
 """
 
 from __future__ import annotations
@@ -14,9 +14,17 @@ from ..core.types import Claim, EvidenceItem, Lang
 from ..gates.premise import PremiseResult
 from ..retrieval import facts
 from .base import Draft
+from .guards import foreign
 
-_TIA_LENGTHS = (70, 90, 120, 150)
-_TIA_SIZED = re.compile(r"TIA\W*T25\W*6[,.]3\s*[×xX*]\s*(70|90|120|150)\b", re.I)
+_TIA_SIZED = re.compile(r"TIA\W*T25\W*6[,.]3\s*[×xX*]\s*(\d{2,3})\b", re.I)
+
+
+@lru_cache(maxsize=1)
+def _tia_lengths() -> tuple[int, ...]:
+    """The TIA lengths in the column order of the combination table (ascending, from the product range table)."""
+    rows = facts._q("SELECT DISTINCT length_mm FROM product_range WHERE family_key LIKE 'TIAT25%' AND valid=1 "
+                    "AND length_mm IS NOT NULL ORDER BY length_mm")
+    return tuple(int(r["length_mm"]) for r in rows)
 # "RP50 150 mm sleeve", "RP50x150n", "Tülle 150 mm", "sleeve length 150", "douille de 150"
 _SLEEVE = re.compile(
     r"RP(?:50|75)n?\s*[×xX*]\s*(\d{2,3})"
@@ -46,11 +54,12 @@ def _table() -> tuple[tuple[str, int, tuple[tuple[int, int], ...], str, int], ..
         # the rows follow the sleeve type label; tokens are one per line
         for m in re.finditer(r"(RP50n(?:, RP75n)?)\s*\n(.*?)(?=\n[A-Za-z•]|\Z)", text, re.S):
             nums = [int(x) for x in re.findall(r"^\s*(\d{2,3})\s*$", m.group(2), re.M)]
-            if len(nums) % 9:
+            w = 1 + 2 * len(_tia_lengths())
+            if w < 3 or len(nums) % w:
                 continue  # unexpected layout: no rows rather than shifted rows
-            for i in range(0, len(nums), 9):
-                s, *v = nums[i:i + 9]
-                pairs = tuple((v[k], v[k + 1]) for k in range(0, 8, 2))
+            for i in range(0, len(nums), w):
+                s, *v = nums[i:i + w]
+                pairs = tuple((v[k], v[k + 1]) for k in range(0, w - 1, 2))
                 if all(a <= b for a, b in pairs):
                     out.append((m.group(1), s, pairs, r["doc_id"], r["page_pdf"]))
     return tuple(out)
@@ -59,15 +68,17 @@ def _table() -> tuple[tuple[str, int, tuple[tuple[int, int], ...], str, int], ..
 def tia_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
     mt = _TIA_SIZED.search(question)
     ms = _SLEEVE.search(question)
-    if not mt or not ms:
+    if not mt or not ms or foreign(question):
         return None
     L = int(mt.group(1))
+    if L not in _tia_lengths():
+        return None  # a TIA length that does not exist: the premise check answers that
     s = int(next(g for g in ms.groups() if g))
     rows = [r for r in _table() if r[1] == s]
     if not rows:
         return None
     st, _, pairs, doc_id, page = rows[0]
-    a, b = pairs[_TIA_LENGTHS.index(L)]
+    a, b = pairs[_tia_lengths().index(L)]
     src = facts.source_for(doc_id, page, page)
     ev = EvidenceItem(
         id="E1", kind="row", source=src, table="tia_combination", score=1.0,

@@ -89,6 +89,25 @@ T: dict[str, dict[Lang, str]] = {
         "rigidi o se due prodotti sono compatibili. Prezzi, magazzino e ordini: Webshop SFS; calcolo del vento: Roof "
         "Calculator. Esempio: «Quale boccola per un pacchetto di 250 mm su calcestruzzo?»",
     },
+    # "what is apertus / which model are you / wie funktionierst du" (user review: got "which product?")
+    "meta_about": {
+        "de": "Ich laufe auf Apertus, dem offenen Schweizer Sprachmodell der Swiss AI Initiative (EPFL, ETH Zürich, CSCS). "
+        "Apertus formuliert die Antworten, die Fakten kommen nur aus den SFS-Unterlagen: Tabellenwerte direkt aus den "
+        "Datenblättern und Katalogen, Textaussagen werden vor der Ausgabe gegen die zitierte Seite geprüft. Wenn etwas "
+        "nicht dokumentiert ist, sage ich das, statt zu raten.",
+        "en": "I run on Apertus, the open Swiss language model of the Swiss AI Initiative (EPFL, ETH Zurich, CSCS). "
+        "Apertus words the answers; the facts come only from the SFS documents: table values straight from the product "
+        "sheets and catalogues, text statements checked against the cited page before they are shown. If something is "
+        "not documented, I say so instead of guessing.",
+        "fr": "Je fonctionne avec Apertus, le modèle de langage ouvert suisse de la Swiss AI Initiative (EPFL, ETH Zurich, "
+        "CSCS). Apertus formule les réponses ; les faits proviennent uniquement de la documentation SFS : valeurs des "
+        "tableaux directement depuis les fiches produit et catalogues, affirmations vérifiées par rapport à la page citée. "
+        "Si une information n'est pas documentée, je le dis au lieu de deviner.",
+        "it": "Funziono con Apertus, il modello linguistico aperto svizzero della Swiss AI Initiative (EPFL, ETH Zurigo, "
+        "CSCS). Apertus formula le risposte; i fatti provengono solo dalla documentazione SFS: valori delle tabelle "
+        "direttamente da schede prodotto e cataloghi, affermazioni verificate rispetto alla pagina citata. Se qualcosa "
+        "non è documentato lo dico, invece di indovinare.",
+    },
     "meta_memory": {
         "de": "Ich beantworte jede Frage für sich und speichere keinen Gesprächsverlauf. Bitte nennen Sie in jeder Frage "
         "das Produkt (Bezeichnung oder Materialnummer) und, falls relevant, Untergrund und Aufbaudicke.",

@@ -47,6 +47,8 @@ def test_cl_mismatch_only_when_no_range_contains_build_up() -> None:
         ("Combien de fixations en zone d'angle ?", "wind_load_design"),
         ("Hat SFS auch Dämmung im Angebot?", "third_party_product"),
         ("yoo wassup", "meta"),
+        ("what is apertus", "meta"),  # user review: got "which product?"
+        ("Welches Sprachmodell steckt dahinter?", "meta"),
     ],
 )
 def test_g1_rules(question: str, category: str | None) -> None:
@@ -199,3 +201,76 @@ def test_unknown_code_token(question: str, code: str) -> None:
 
     m = _CODE.search(question)
     assert m and f"{m.group(1)}-{m.group(2)}" == code
+
+
+@pytest.mark.parametrize(
+    ("question", "drive", "drill"),
+    [
+        ("welche bits für TIA?", True, False),
+        ("Which drill bit for TIA-T25-6,3?", False, True),
+        ("Welcher Bohrer für DT-4,8?", False, True),
+    ],
+)
+def test_tool_kinds(question: str, drive: bool, drill: bool) -> None:
+    from src.sfs_assistant.paths.tools import _DRILL, _DRIVE
+
+    assert bool(_DRIVE.search(question)) == drive
+    assert bool(_DRILL.search(question)) == drill
+
+
+@pytest.mark.parametrize(
+    ("question", "hit"),
+    [
+        ("Holzschalung 22mm, welche Schraube min Einschraubtiefe?", True),
+        ("Welche Mindestdicke braucht Porenbeton?", True),
+        ("Minimum concrete thickness for fasteners?", True),
+        ("welche Schraube für Holz?", False),  # no attribute asked: ask back instead
+    ],
+)
+def test_overview_attribute(question: str, hit: bool) -> None:
+    from src.sfs_assistant.paths.applicability import _ATTR
+
+    assert bool(_ATTR.search(question)) == hit
+
+
+@pytest.mark.parametrize(
+    ("question", "lang"),
+    [
+        ("DT-4,8 in 50 mm Betondecke ok?", "de"),
+        ("TIA in Holzschalung ok?", "de"),
+        ("Can I use BS-4,8 on 0.5 mm steel deck?", "en"),
+        ("What is the minimum timber thickness for BS-6,1?", "en"),
+    ],
+)
+def test_language_with_german_compounds(question: str, lang: str) -> None:
+    from src.sfs_assistant.core.lang import detect
+
+    assert detect(question) == lang
+
+
+def test_foreign_guard() -> None:
+    from src.sfs_assistant.paths.guards import foreign
+
+    assert foreign("Hilti HUS 6 statt DT-4,8 in Beton ok?")
+    assert foreign("welche bits hat Würth für TIA?")
+    assert not foreign("welche bits für TIA?")
+
+
+def test_installation_block_parse() -> None:
+    """Field parsing of the installation block (a synthetic block with the sheet structure, no document text)."""
+    from src.sfs_assistant.paths.installation import _parse
+
+    f = _parse("Recommendations for Installation Operating process Recommendation Fixing Cable powered screwdriver "
+               "Steel: 1111–2222 rpm, Timber: 333–444 rpm Min. 555 W Battery powered screwdriver Steel: 1111–2222 rpm, "
+               "Timber: 333–444 rpm Min. 19 V Battery with min. 3,3 Ah Do not use an impact tool.")
+    assert f["rpm"] == [("Steel", "1111–2222"), ("Timber", "333–444")]
+    assert (f["w"], f["v"], f["ah"], f["no_impact"]) == ("555", "19", "3,3", True)
+
+
+def test_systems_definition_intent() -> None:
+    """The systems path only answers definition/difference questions, not selection questions naming a system."""
+    from src.sfs_assistant.paths.systems import _DEFINE
+
+    assert _DEFINE.search("What is the difference between isofast and isotak?")
+    assert _DEFINE.search("Was ist isotak?")
+    assert not _DEFINE.search("isotak auf Beton für 200 mm?")

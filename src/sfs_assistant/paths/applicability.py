@@ -1,7 +1,7 @@
 """Applicability path: one named fastener + one substrate -> the product sheet's Application table (SQL only).
 
-"Kann man DT-S-4,8 in Holz verwenden?" -> the DT-S-4,8 sheet lists structural concrete only. Retrieval kept losing
-this to other products' sheets that merely mention DT-S-4,8 as a partner. The answer states what the sheet lists;
+"Kann man <fastener> in Holz verwenden?" -> the fastener's own sheet lists its substrates. Retrieval kept losing
+this to other products' sheets that merely mention the fastener as a partner. The answer states what the sheet lists;
 for an unlisted substrate it says "not listed" (a fact about the document), never "forbidden".
 """
 
@@ -15,6 +15,7 @@ from ..core.types import Claim, Lang, Slots
 from ..gates.premise import PremiseResult
 from ..retrieval import facts
 from .base import Draft
+from .guards import foreign
 from .selection import SUB_NAME
 from .template import _cite, _row_evidence
 
@@ -84,6 +85,10 @@ def _slot(cell: str) -> str | None:
 
 def _det(r: dict[str, Any], lang: Lang, question: str = "") -> str:
     parts = []
+    q, th = (r.get("quality") or "").strip(), (r.get("thickness") or "").strip()
+    if q.endswith("mm") and th in ("", "–", "-"):
+        # one sheet's table is shifted by a column (a thickness in the quality column): show it as the thickness
+        r = {**r, "quality": "–", "thickness": q}
     for col in ("quality", "thickness", "setting_depth"):
         v = (r.get(col) or "").strip()
         if v and v not in ("–", "-"):
@@ -94,7 +99,7 @@ def _det(r: dict[str, Any], lang: Lang, question: str = "") -> str:
         extra = {}
     for k, names in _EXTRA.items():
         if k == "Depth of pilot hole" and not _HOLE_DEPTH.search(question):
-            continue  # only when asked (C9d SY-018: an unasked "15 mm deeper" counted as an invented value)
+            continue  # only when asked (C9d SY-018: the unasked pilot-hole depth counted as an invented value)
         v = (extra.get(k) or "").strip().rstrip("*").strip()
         if v and v not in ("–", "-"):
             parts.append(f"{names[lang]} {_DEEPER.sub(_DEEPER_T[lang], v)}")
@@ -102,8 +107,54 @@ def _det(r: dict[str, Any], lang: Lang, question: str = "") -> str:
     return out if lang == "en" else re.sub(r"(\d)\.(\d)", r"\1,\2", out)
 
 
+BELOW = {
+    "de": "Nicht dokumentiert: Laut Produktdatenblatt gilt für {p} in {sub}: {det} – {t} mm liegt unter der "
+          "Mindestdicke von {m} mm",
+    "en": "Not documented: the {p} product sheet requires for {sub}: {det} – {t} mm is below the minimum thickness of "
+          "{m} mm",
+    "fr": "Non documenté : la fiche produit {p} exige pour {sub} : {det} – {t} mm est inférieur à l'épaisseur minimale "
+          "de {m} mm",
+    "it": "Non documentato: la scheda prodotto {p} richiede per {sub}: {det} – {t} mm è inferiore allo spessore minimo "
+          "di {m} mm",
+}
+_MIN_MM = re.compile(r"min\.\s*(\d+(?:[.,]\d+)?)\s*mm")
+_ASKED_MM = re.compile(r"(?<![\d,.×xX-])(\d{1,3}(?:[.,]\d{1,2})?)\s*mm", re.I)
+
+
+def _num(x: float, lang: Lang) -> str:
+    s = f"{x:g}"
+    return s if lang == "en" else s.replace(".", ",")
+
+
+def _below_min(question: str, sl: Slots, r: dict[str, Any]) -> tuple[float, float] | None:
+    """(asked, documented minimum) when the question names a substrate thickness under the row's minimum."""
+    cell = (r.get("thickness") or "").strip()
+    if cell in ("", "–", "-"):
+        cell = (r.get("quality") or "").strip()  # the shifted-column sheet (see _det)
+    m = _MIN_MM.search(cell)
+    if not m:
+        return None
+    t_min = float(m.group(1).replace(",", "."))
+    asked: list[float] = []
+    if sl.substrate == "steel":
+        from .selection import _SHEET
+
+        ms = _SHEET.search(question)
+        if ms:
+            asked.append(float((ms.group(1) or ms.group(2)).replace(",", ".")))
+    else:
+        for x in _ASKED_MM.findall(question):
+            v = float(x.replace(",", "."))
+            if v != sl.build_up_mm:
+                asked.append(v)
+    small = [v for v in asked if v < t_min]
+    return (small[0], t_min) if small else None
+
+
 def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
     if sl.substrate not in SUB_NAME or pr.issues or not _INTENT.search(question) or _NOT_APPLIC.search(question):
+        return None
+    if foreign(question):
         return None
     fams = {r.family for r in pr.resolved if r.family}
     if len(fams) != 1:
@@ -113,12 +164,23 @@ def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang
     rows = rows or [dict(r) for r in facts._q("SELECT * FROM product_application WHERE family_key=?", (fam,))]
     rows = [r for r in rows if _slot(r["substrate"])]
     if not rows:
-        return None
+        # no Application table (no product sheet of its own): the catalogue product index marks (ingest/visual.py)
+        return _index_answer(question, sl, fam, lang)
     sub = SUB_NAME[sl.substrate][lang]
     p = rows[0]["family_code"]
     d = Draft(route="template")
     hit = [r for r in rows if _slot(r["substrate"]) == sl.substrate]
-    if hit:
+    below = _below_min(question, sl, hit[0]) if hit else None
+    if below:
+        # "BS-6,1 in Holz mit 15 mm Schalung ok?": the substrate is listed, but the asked thickness is under the
+        # documented minimum (loop round 11: the bare "intended for timber (min. 18 mm)" read like a yes)
+        r = hit[0]
+        t_asked, t_min = below
+        txt = BELOW[lang].format(p=p, sub=sub, det=_det(r, lang, question), t=_num(t_asked, lang), m=_num(t_min, lang))
+        d.confidence = "Hoch"
+        d.refusal_category = "not_documented"
+        used = [r]
+    elif hit:
         r = hit[0]
         txt = YES[lang].format(p=p, sub=sub, det=_det(r, lang, question)).replace(" ()", "")
         d.confidence = "Hoch"
@@ -139,6 +201,53 @@ def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang
     d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
     if not hit:
         _alternatives(d, fam, sl.substrate, sub, lang)
+    return d
+
+
+IDX_SUB = {**SUB_NAME,
+           "pumice": {"de": "Bimsbeton", "en": "pumice concrete", "fr": "béton de ponce", "it": "calcestruzzo di pomice"},
+           "critical": {"de": "kritische Untergründe", "en": "critical substrates", "fr": "supports critiques",
+                        "it": "supporti critici"}}
+IDX_YES = {
+    "de": "Laut Produktindex des Flachdach-Katalogs ist {p} für {sub} markiert",
+    "en": "The catalogue product index marks {p} for {sub}",
+    "fr": "L'index produits du catalogue marque {p} pour {sub}",
+    "it": "L'indice prodotti del catalogo indica {p} per {sub}",
+}
+IDX_NO = {
+    "de": "Nicht dokumentiert: Der Produktindex des Flachdach-Katalogs markiert {p} nur für {lst}, nicht für {sub}",
+    "en": "Not documented: the catalogue product index marks {p} only for {lst}, not for {sub}",
+    "fr": "Non documenté : l'index produits du catalogue marque {p} uniquement pour {lst}, pas pour {sub}",
+    "it": "Non documentato: l'indice prodotti del catalogo indica {p} solo per {lst}, non per {sub}",
+}
+# "Bimsbeton" contains "beton": the slot says concrete, the index has its own pumice column
+_PUMICE = re.compile(r"bims|pumice|ponce|pomice", re.I)
+
+
+def _index_answer(question: str, sl: Slots, fam: str, lang: Lang) -> Draft | None:
+    rows = [dict(r) for r in facts._q("SELECT * FROM cat_product_index WHERE family_key=?", (fam,))]
+    if not rows:
+        return None
+    want = "pumice" if _PUMICE.search(question) else sl.substrate
+    if want not in IDX_SUB:
+        return None
+    p = rows[0]["code"]
+    marked = [r["substrate"] for r in rows]
+    src = facts.source_for(rows[0]["doc_id"], rows[0]["page_pdf"], rows[0]["page_pdf"])
+    from ..core.types import EvidenceItem
+
+    ev = EvidenceItem(id="E1", kind="row", source=src, table="cat_product_index", score=1.0,
+                      text=f"Produktindex {p}: " + ", ".join(marked), row=rows[0])
+    d = Draft(route="template", confidence="Hoch")
+    sub = IDX_SUB[want][lang]
+    if want in marked:
+        txt = IDX_YES[lang].format(p=p, sub=sub)
+    else:
+        txt = IDX_NO[lang].format(p=p, sub=sub, lst=", ".join(IDX_SUB[m][lang] for m in marked))
+        d.refusal_category = "not_documented"
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} ({src.label}).")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
     return d
 
 
@@ -168,3 +277,48 @@ def _alternatives(d: Draft, fam: str, substrate: str, sub: str, lang: Lang, k: i
     d.claims.append(Claim(text=ALT[lang].format(sub=sub, lst=", ".join(names)),
                           evidence_ids=[e.id for e in d.evidence[-len(names):]],
                           quote=" | ".join(e.text for e in d.evidence[-len(names):])))
+
+
+# substrate overview without a named product: "Holzschalung 22mm, welche Schraube, min Einschraubtiefe?" (loop round 10)
+_ATTR = re.compile(
+    r"einschraubtiefe|setztiefe|verankerungstiefe|setting depth|embedment|profondeur d'ancrage|profondità di posa|"
+    r"mindestdicke|mindeststärke|min(?:imum|dest|\.)?\s*(?:\w+\s+)?(?:dicke|stärke|thickness)|"
+    r"épaisseur min|spessore min",
+    re.I,
+)
+OVER = {
+    "de": "Laut Produktdatenblättern für {sub}: {lst}",
+    "en": "According to the product sheets for {sub}: {lst}",
+    "fr": "Selon les fiches produit pour {sub} : {lst}",
+    "it": "Secondo le schede prodotto per {sub}: {lst}",
+}
+
+
+def overview_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
+    if pr.resolved or sl.substrate not in SUB_NAME or not _ATTR.search(question) or foreign(question):
+        return None
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for r in facts._q("SELECT * FROM product_application ORDER BY family_code"):
+        r = dict(r)
+        if _slot(r["substrate"]) != sl.substrate:
+            continue
+        det = _det({**r, "extra": "{}"}, lang)
+        if det:
+            groups.setdefault(det, []).append(r)
+    if not groups:
+        return None
+    d = Draft(route="template", confidence="Hoch")
+    sub = SUB_NAME[sl.substrate][lang]
+    parts, plain = [], []
+    for det, rows in groups.items():
+        cites = []
+        for r in rows:
+            ev = _row_evidence(f"E{len(d.evidence) + 1}", r, "product_application", _ev_text(r["family_code"], [r]))
+            d.evidence.append(ev)
+            cites.append(f"{r['family_code']} {_cite(ev)}")
+        parts.append(f"{det}: " + ", ".join(cites))
+        plain.append(f"{det}: " + ", ".join(r["family_code"] for r in rows))
+    d.sentences.append(OVER[lang].format(sub=sub, lst="; ".join(parts)) + ".")
+    d.claims.append(Claim(text=OVER[lang].format(sub=sub, lst="; ".join(plain)),
+                          evidence_ids=[e.id for e in d.evidence], quote=" | ".join(e.text for e in d.evidence)))
+    return d

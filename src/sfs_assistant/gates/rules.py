@@ -93,6 +93,10 @@ _META: list[tuple[str, re.Pattern[str]]] = [
     ("meta_memory", re.compile(
         r"\b(history|remember|memory|conversation|chat ?verlauf|verlauf|erinnerst|gedächtnis|historique|souviens|"
         r"mémoire|cronologia|ricordi|memoria)\b", re.I)),
+    ("meta_about", re.compile(
+        r"\b(apertus|which model|what model|welches modell|was für ein modell|quel modèle|quale modello|llm|"
+        r"language model|sprachmodell|chatgpt|gpt|how do you work|wie funktionierst du|comment fonctionnes[- ]tu|"
+        r"come funzioni)\b", re.I)),
     ("meta_thanks", re.compile(r"^\W*(thanks?|thank you|thx|danke(schön| sehr)?|merci( beaucoup)?|grazie( mille)?)\b", re.I)),
     ("meta_hello", re.compile(
         r"\b(what can you do|what do you do|how can you help|who are you|what are you|help|hilfe|was kannst du|"

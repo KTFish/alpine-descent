@@ -88,7 +88,7 @@ def whitelist_ok(claim: Claim, ev_text: str, question: str) -> tuple[bool, list[
     missing = [n for n in numbers(loose) if n not in ev_nums]
     ev_codes = {codes.key(c) for c in codes.candidates(ev_text)} | code_keys(question)
     ev_norm = codes.key(ev_text)
-    # a family name is covered by any of its lengths in the evidence: "the RP75n is documented from 20 to 330 mm"
+    # a family name is covered by any of its lengths in the evidence: "the <sleeve family> is documented from <min> to <max> mm"
     # cites rows RP75×20n … RP75×330n; the literal "RP75n" is not in them (the correct premise answer was dropped)
     ev_fams = {codes.strip_n(codes.split(e)[0] or e) for e in ev_codes}
     miss_codes = [

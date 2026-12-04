@@ -58,7 +58,7 @@ def compat_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
                 if any(p == v or p.startswith(v + "X") for p in parts for v in fb):
                     rows.append({**dict(r), "_asked": b.surface})
     if not rows:
-        return None
+        return _matrix_answer(res, lang)
     d = Draft(route="template", confidence="Hoch")
     by_sheet: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
@@ -74,4 +74,62 @@ def compat_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
         d.evidence.append(ev)
         d.sentences.append(f"{txt} {_cite(ev)}.")
         d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    return d
+
+
+MX_NO = {
+    "de": "Nicht dokumentiert: In der System- und Produktübersicht ist {f} nicht mit {c} markiert. {f} ist markiert "
+          "mit: {fl}. {c} ist markiert mit: {cl}",
+    "en": "Not documented: the System and Product Overview does not mark {f} with {c}. {f} is marked with: {fl}. "
+          "{c} is marked with: {cl}",
+    "fr": "Non documenté : la vue d'ensemble des systèmes et produits ne marque pas {f} avec {c}. {f} est marqué "
+          "avec : {fl}. {c} est marqué avec : {cl}",
+    "it": "Non documentato: la panoramica sistemi e prodotti non indica {f} con {c}. {f} è indicato con: {fl}. "
+          "{c} è indicato con: {cl}",
+}
+
+
+def _matrix_answer(res: list[codes.Resolved], lang: Lang) -> Draft | None:
+    """No sheet row for the pair: the System and Product Overview is a full grid (every fastener row x every
+    sleeve/plate column), so an unmarked cell for two products that are both in it is a documented "not marked"
+    (SY-087 "IR2-4,8 avec douille RP50n ?", SY-161 "DT-6,3 mit RP50n?"). Positive cells are left to the sheet rows."""
+    if len(res) != 2:
+        return None
+    mx = [dict(r) for r in facts._q("SELECT * FROM system_matrix")]
+    if not mx:
+        return None
+
+    def comp_parts(r: dict[str, Any]) -> set[str]:
+        return {codes.strip_n(x) for x in (r["component_key"] or "").split("+")}
+
+    fast = comp = None
+    for a in res:
+        va = {codes.strip_n(v) for v in _variants(a)}
+        if any(codes.strip_n(r["fastener_key"]) in va for r in mx):
+            fast = fast or (a, va)
+        elif any(comp_parts(r) & va for r in mx):
+            comp = comp or (a, va)
+    if not fast or not comp:
+        return None
+    (fa, fv), (ca, cv) = fast, comp
+    on = [r for r in mx if r["recommended"] and codes.strip_n(r["fastener_key"]) in fv]
+    if not on or any(comp_parts(r) & cv for r in on):
+        return None  # marked together (or the fastener has no marks): not this path's call
+    c_on = [r for r in mx if r["recommended"] and comp_parts(r) & cv]
+    fl = list(dict.fromkeys(r["component_code"] for r in on))
+    cl = list(dict.fromkeys(r["fastener_code"] for r in c_on))
+    if not cl:
+        return None
+    src = facts.source_for(on[0]["doc_id"], on[0]["page"], on[0]["page_pdf"])
+    from ..core.types import EvidenceItem
+
+    ev = EvidenceItem(id="E1", kind="row", source=src, table="system_matrix", score=1.0,
+                      text=f"{fa.surface} marked: {' | '.join(fl)} || {ca.surface} marked: {' | '.join(cl)}",
+                      row=on[0])
+    more = ", …" if len(cl) > 6 else ""
+    txt = MX_NO[lang].format(f=fa.surface, c=ca.surface, fl=", ".join(fl), cl=", ".join(cl[:6]) + more)
+    d = Draft(route="template", confidence="Hoch", refusal_category="not_documented")
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} ({src.label}).")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
     return d

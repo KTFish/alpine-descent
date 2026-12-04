@@ -36,6 +36,8 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
         "valore", "estrazione", "calcestruzzo", "legno", "vite", "boccola", "prezzo", "posso", "sono",
     ),
 }
+_DE_COMPOUND = re.compile(r"(?:decke|blech|schalung|dämmung|daemmung|platte|tülle|schraube|aufbau|beton|holz|"
+                          r"stärke|dicke|bahn|teller|länge|tiefe|bohrer)$")
 _WORD = re.compile(r"[a-zàâçéèêëîïôûùüÿñæœäöüß']+", re.IGNORECASE)
 
 
@@ -48,6 +50,9 @@ def detect(text: str, default: Lang = "de") -> Lang:
         for lang, marks in _MARKERS.items():
             if w in marks:
                 scores[lang] += 1.0
+    # German construction compounds ("Betondecke", "Holzschalung", "Gefälledämmung"): two markers each
+    # (loop round 11: "DT-4,8 in 50 mm Betondecke ok?" scored English on "in" + "ok")
+    scores["de"] += sum(2.0 for w in words if len(w) > 6 and _DE_COMPOUND.search(w))
     low = text.lower()
     if re.search(r"[äöüß]", low):
         scores["de"] += 1.5

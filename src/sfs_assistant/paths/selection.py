@@ -202,6 +202,39 @@ def selection_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) ->
     return d
 
 
+NOT_IN = {
+    "de": "{p} ist in den Auswahltabellen für {sub} nicht enthalten, eine Länge lässt sich daraus nicht ableiten. "
+          "Dort dokumentiert sind: {lst}",
+    "en": "{p} is not in the selection tables for {sub}, so no length can be derived from them. Documented there: {lst}",
+    "fr": "{p} ne figure pas dans les tableaux de sélection pour {sub} ; aucune longueur ne peut en être déduite. "
+          "Y sont documentés : {lst}",
+    "it": "{p} non è presente nelle tabelle di selezione per {sub}, quindi non se ne può ricavare una lunghezza. "
+          "Vi sono documentati: {lst}",
+}
+
+
+def _not_in_tables(asked: str, groups: dict[tuple[Any, ...], list[dict[str, Any]]], sub: str, lang: Lang) -> Draft:
+    d = Draft(route="template", confidence="Mittel", refusal_category="not_documented")
+    parts, names, seen = [], [], set()
+    for g, rows in groups.items():
+        fam = g[1]
+        if not fam or fam in seen:
+            continue
+        seen.add(fam)
+        partner = " + ".join(x for x in (g[2], g[3]) if x)
+        label = f"{fam} + {partner}" if partner else fam
+        ev = _row_evidence(f"N{len(d.evidence) + 1}", rows[0], "cat_selection", f"selection table {sub}: {label}")
+        d.evidence.append(ev)
+        parts.append(f"{label} {_cite(ev)}")
+        names.append(label)
+        if len(names) >= 5:
+            break
+    d.sentences.append(NOT_IN[lang].format(p=asked, sub=sub, lst="; ".join(parts)) + ".")
+    d.claims.append(Claim(text=NOT_IN[lang].format(p=asked, sub=sub, lst=", ".join(names)),
+                          evidence_ids=[e.id for e in d.evidence], quote=" | ".join(e.text for e in d.evidence)))
+    return d
+
+
 def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed: set[str] | None = None) -> Draft | None:
     subs = SUBSTRATE_DE.get(sl.substrate or "")
     if not subs:
@@ -222,8 +255,11 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     # a named product that no selection table of this substrate contains: the tables cannot answer, do not list
     # other combinations (C9b SY-043 "MW-40-FH Teller mit BS-4,8 auf Holz?" got sleeve combinations for BS-4,8)
     named = [r for r in pr.resolved if r.family_known]
-    if any(not any(_named_in(g, r) for g in groups) for r in named):
-        return None
+    missing = [r for r in named if not any(_named_in(g, r) for g in groups)]
+    if missing:
+        # expert style instead of a bare "not documented": say which fasteners the tables do contain
+        # (loop round 9: a length question for a fastener that the timber tables do not contain)
+        return _not_in_tables(missing[0].surface, groups, SUB_NAME[sl.substrate or "concrete"][lang], lang)
     hints = _hints(question, pr)
     # a sleeve word picks the sleeve tables when no system is named ("boccola per 180 mm su lamiera, quale?"); only
     # here, not as a global slot (it would also count as context for the vague-question check)
@@ -421,7 +457,7 @@ _SUB_KEY = {v: k for k, vs in SUBSTRATE_DE.items() for v in vs}
 
 def pair_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
     """One product with a length + another family: the selection rows that combine exactly that product with the
-    family ("Welche Länge TIA für RP50x150n?" -> set RP50×150n/TIA-T25-6,3×150 for CL 160–255 mm, catalogue p. 178).
+    family ("Welche Länge TIA für RP50x150n?" -> the pre-assembled set row of the catalogue with its CL range).
     Only rows that contain both are reported; nothing found -> None (caller goes on, nothing is claimed)."""
     sized = [r for r in pr.resolved if r.exists and r.length is not None]
     fams = [r for r in pr.resolved if r.length is None and r.family]

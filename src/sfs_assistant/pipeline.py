@@ -23,8 +23,9 @@ from .core.types import Lang, Result, Slots, StageTrace
 from .gates import llm_gate, premise, probes, rules
 from .i18n import conf_line, t
 from .paths import (
-    applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, unknown, warranty,
+    applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, tools, unknown, warranty,
 )
+from .paths import installation, pullthrough, systems
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -219,6 +220,23 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         draft = _safe(dop.dop_answer, q, pr, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path:
+        # "Unterschied isofast / isotak / isoweld?": the system overview (user review: the writer invented "isoweld
+        # welds without drilling")
+        draft = _safe(systems.systems_answer, q, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "valeur d'arrachement PVC 2,0 mm isoweld ?": the isoweld pull-through table (user review, round 11)
+        draft = _safe(pullthrough.pullthrough_answer, q, sl, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Drehzahl / Gerät / how to install <product>?": the sheet's installation block, parsed (FS-009, user review)
+        draft = _safe(installation.installation_answer, q, sl, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "welche Bits für TIA?": the tools on the product's own sheet (loop round 10)
+        draft = _safe(tools.tools_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
         # "TIA-T25-6,3x120 with RP50 150 mm sleeve, what CL?": the sheet's combination table row (C12 SY-208)
         draft = _safe(tia.tia_answer, q, pr, lang)
         deterministic = draft is not None
@@ -232,6 +250,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     ):
         # "DT-4,8 in Holz ok?": the product sheet's Application table (substrate listed or not + alternatives)
         draft = _safe(applicability.applicability_answer, q, sl, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Holzschalung 22mm, min Einschraubtiefe?": no product named -> the substrate's values per fastener
+        draft = _safe(applicability.overview_answer, q, sl, pr, lang)
         deterministic = draft is not None
     if (
         draft is None and qt == "compatibility" and len(pr.resolved) < 2
@@ -255,6 +277,11 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and qt == "selection" and not sl.substrate and sl.build_up_mm is None and not sl.board:
         draft = refusal.clarify(lang, "ask_substrate")
         draft.clarifying_question = (draft.clarifying_question or "") + " " + t("ask_buildup", lang)
+        deterministic = True
+    if draft is None and qt == "selection" and not sl.substrate and not sl.board and sl.build_up_mm is not None:
+        # "Welche Schraube brauch ich für 160 mm Dämmung?": the build-up is known, the substrate decides the fastener.
+        # Ask only; the writer path ended in "nothing found" + this question (user review, round 11)
+        draft = refusal.clarify(lang, "ask_substrate")
         deterministic = True
     if draft is None and probe is not None and probes.is_vague(
         q, probe, known_product=known_product,

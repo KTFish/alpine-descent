@@ -40,7 +40,10 @@ class PremiseResult:
 # the number is a build-up / insulation thickness ("FI-R-20 für 160 mm Aufbau")
 _LEN_AFTER = r"{fam}" + r"\s*(?:en|in|à|a|mit|with|de|di|da|von|of|,|:)?\s*(\d{{2,3}})\s*mm" + (
     r"(?!\s*(?:[\w']+\s+){{0,2}}?(?:aufbau|dachaufbau|build|dämm|insulation|isol|épaisseur|spessore|klemm|cl\b|"
-    r"stärke|dicke|thick))"
+    r"stärke|dicke|thick|"
+    # a substrate thickness, not a screw length ("DT-4,8 in 50 mm Betondecke ok?", loop round 11)
+    r"beton|decke|holz|schalung|brett|blech|platte|board|panel|slab|concrete|timber|wood|plank|deck|sheet|"
+    r"dalle|béton|bois|planche|tôle|soletta|calcestruzzo|legno|tavol|lamiera))"
 )
 
 

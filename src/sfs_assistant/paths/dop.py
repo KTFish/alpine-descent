@@ -15,6 +15,7 @@ from ..core.types import Claim, Lang
 from ..gates.premise import PremiseResult
 from ..retrieval import facts
 from .base import Draft
+from .guards import foreign
 from .template import _cite, _row_evidence
 
 DOP_Q = re.compile(r"\bdop\b|leistungserkl|declaration of performance|déclaration de(?:s)? performance|"
@@ -37,11 +38,14 @@ LANGS = {"de": "Sprachfassungen: {v}", "en": "Language versions: {v}", "fr": "Ve
          "it": "Versioni linguistiche: {v}"}
 CHARS = {"de": "Erklärte Leistungen: {v}", "en": "Declared performance: {v}", "fr": "Performances déclarées : {v}",
          "it": "Prestazioni dichiarate: {v}"}
+# validity / acceptance questions are not answered by the DoP's content ("Is the DoP of BS-4,8 valid in the USA?")
+_VALIDITY = re.compile(r"gültig|\bgilt\b|valid|accept|anerkannt|recogn|reconn|riconosc|\busa\b|\bus\b|america|canada|"
+                       r"\buk\b|outside|außerhalb|ausserhalb|hors d|fuori|country|\bland\b|\bpays\b|paese", re.I)
 _SKIP = {"intended_use", "avcp", "assessment", "dop_ref"}
 
 
 def dop_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
-    if not DOP_Q.search(question) or len(pr.resolved) != 1:
+    if not DOP_Q.search(question) or len(pr.resolved) != 1 or _VALIDITY.search(question) or foreign(question):
         return None
     r0 = pr.resolved[0]
     keys = {r0.key, r0.family or r0.key}

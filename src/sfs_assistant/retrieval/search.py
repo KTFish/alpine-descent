@@ -146,6 +146,40 @@ def _page_item(uid: int, eid: str, score: float) -> EvidenceItem | None:
     )
 
 
+# question intent -> section names of a product sheet (sections are stored per page at ingestion)
+_SECTION_INTENT = (
+    (re.compile(r"drehzahl|rpm|u/min|tr/min|giri|gerät|werkzeug|setzger|install|montage|verarbeit|\bpose\b|posa|"
+                r"\bbits?\b|bohrer|drill|outil|attrezz|tool|embout|inserto", re.I),
+     ("installation", "tools")),
+    (re.compile(r"kombinier|combin|passt|zusammen|compatib|abbinab", re.I), ("combine",)),
+)
+
+
+def _section_pins(text: str, keys: list[str], limit: int = 2) -> list[int]:
+    """Pages of the named product's OWN product sheet whose section matches the question's intent."""
+    if not keys:
+        return []
+    wanted = [secs for rx, secs in _SECTION_INTENT if rx.search(text)]
+    if len(set(keys)) >= 2:
+        wanted.append(("combine",))  # two named products: whether they go together is on their sheets
+    if not wanted:
+        return []
+    fams = {codes.split(k)[0] or k for k in keys}
+    rows = facts._q(
+        "SELECT p.page_uid, p.section, d.title FROM pages p JOIN docs d ON d.doc_id=p.doc_id "
+        "WHERE d.role='core' AND d.title LIKE 'Product Sheet%' ORDER BY p.page_pdf"
+    )
+    out: list[int] = []
+    for r in rows:
+        tk = codes.key((r["title"] or "").replace("Product Sheet", ""))
+        if not any(f and tk.startswith(f) and (len(tk) == len(f) or not tk[len(f)].isalnum()) for f in fams):
+            continue
+        sec = (r["section"] or "").lower()
+        if any(any(s in sec for s in secs) for secs in wanted):
+            out.append(r["page_uid"])
+    return out[:limit]
+
+
 def search(
     question: str, en_query: str | None, resolved: list[codes.Resolved], k: int = 8
 ) -> tuple[list[EvidenceItem], dict[str, Any]]:
@@ -213,6 +247,12 @@ def search(
             pool = rerank.rerank(en_query or question, pool, k * 2)
         except Exception:
             pass
+    # pin the named product's own sheet section the question asks about (FS-009 "Drehzahl … BS-6,1 in Holz?": its
+    # installation page fell out of the top 8 in one of three runs, then the writer correctly said "not answerable")
+    pins = _section_pins(question + " " + (en_query or ""), keys)
+    if pins:
+        top = [p for p in pool[:k] if p[1] not in pins]
+        pool = [(1.0, u) for u in pins] + top
     items: list[EvidenceItem] = []
     for s, uid in pool[:k]:
         it = _page_item(uid, f"P{len(items) + 1}", s)
