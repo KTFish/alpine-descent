@@ -132,19 +132,42 @@ flowchart LR
 
     subgraph Docs["Routed Document Subsets (from 819 Files)"]
         direction TB
-        D1["Catalogues (3), Tools (4)"]
-        D2["Hardboard Rules (4)"]
-        D3["System Overview (1) and Product Sheets (57)"]
-        D4["DoPs/ETA (103), FM (26), Warranties (227), FR Infos (321)"]
-        D5["Exact File Filter (1 to 3 Files)"]
+        subgraph CatManuals["Catalogues and Manuals"]
+            direction LR
+            DC1["Catalogues (3)"]
+            DC2["Operating Instructions (4)"]
+        end
+        subgraph DesignRules["Design Rules"]
+            direction LR
+            DR1["Hardboard Rules (4)"]
+            DR2["isoweld Pull-through (1)"]
+            DR3["Safety Factors Ym (1)"]
+        end
+        subgraph Approvals["Approvals and Compliance"]
+            direction LR
+            DA1["DoPs (101)"]
+            DA2["FM CoC (25)"]
+            DA3["ETA (2)"]
+            DA4["EPDs (3)"]
+        end
+        subgraph Archive["Warranties and Archive"]
+            direction LR
+            DW1["Warranties (227)"]
+            DW2["FR Infos (321)"]
+        end
     end
 
+    D5["Exact File Filter<br/>(1 to 3 Files)"]
+
     Q3 -->|"product"| Products
-    Q3 -->|"catalogue / tool"| D1
-    Q4 -->|"hardboard"| D2
-    Q4 -->|"substrate"| D3
-    Q5 -->|"doc class"| D4
+    Q3 -->|"catalogue / tool"| CatManuals
+    Q4 -->|"hardboard / rules"| DesignRules
+    Q4 -->|"substrate"| Products
+    Q5 -->|"approvals"| Approvals
+    Q5 -->|"warranty / archive"| Archive
     Q6 -->|"exact code"| D5
+    Products --> D5
+    Docs --> D5
 
     style LegendGate fill:#ffffff,stroke:#111827,color:#111827
     style Keera fill:#f9fafb,stroke:#374151,color:#111827
@@ -153,6 +176,10 @@ flowchart LR
     style PRow1 fill:transparent,stroke:none
     style PRow2 fill:transparent,stroke:none
     style Docs fill:#f9fafb,stroke:#374151,color:#111827
+    style CatManuals fill:#ffffff,stroke:#9ca3af,color:#111827
+    style DesignRules fill:#ffffff,stroke:#9ca3af,color:#111827
+    style Approvals fill:#ffffff,stroke:#9ca3af,color:#111827
+    style Archive fill:#ffffff,stroke:#9ca3af,color:#111827
 
     style LG1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
     style Q1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
@@ -165,10 +192,17 @@ flowchart LR
     style Q6 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style Exit1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style Exit2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style D1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style D2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style D3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style D4 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DC1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DC2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DR1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DR2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DR3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DA1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DA2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DA3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DA4 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DW1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style DW2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style D5 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style P1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style P2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
