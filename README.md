@@ -63,6 +63,79 @@ flowchart LR
 
 *Filter Gate: **Keera Gateway** (current approach) vs. **[Kev + Apertus Base](https://github.com/prakash-aryan/parlamentsthemen/blob/aea17bce503eac75d19a5b8b30f3c2e1bbe17ac5/third_party/kev/apertus.patch)** or **[Cloudflare clef](https://huggingface.co/Cloudflare/clef)** (alternative ideas to validate). Retrieval modules are placeholders.*
 
+### Keera Gateway: Granular Gate Questions
+
+Instead of a single binary pass/fail check, the **Keera Gateway** answers six standardized diagnostic questions in one structured tool call to short-circuit out-of-scope or underspecified queries and narrow retrieval from 819 files down to the exact matching document subset.
+
+```mermaid
+flowchart LR
+    subgraph LegendGate["Legend"]
+        direction TB
+        LG1["Implemented (src/gate.py)"]
+        LG2["Planned Extension"]
+    end
+
+    UQ["User Query<br/>(DE / EN / FR / IT)"]
+
+    subgraph Keera["Keera Gateway (Single Tool Call)"]
+        direction TB
+        Q1["Q1 classify_scope<br/>Technical SFS docs vs commercial, wind calc, or out-of-portfolio?"]
+        Q2["Q2 check_sufficiency<br/>Are product codes, substrate, or board brand named?"]
+        Q3["Q3 detect_component<br/>Screw, sleeve, plate, system, tool, or board?"]
+        Q4["Q4 detect_material<br/>Steel, wood, concrete, or hardboard?"]
+        Q5["Q5 route_doc_class<br/>Specs, rules, DoPs/ETA, FM, warranty, or FR Infos?"]
+        Q6["Q6 extract_identifiers<br/>Language and exact product codes / brands?"]
+    end
+
+    UQ --> Q1
+    UQ --> Q2
+    UQ --> Q3
+    UQ --> Q4
+    UQ --> Q5
+    UQ --> Q6
+
+    Q1 -->|"out of scope"| Exit1["Early Exit: Guided Redirect<br/>(Webshop, Roof Calc, Scope)"]
+    Q2 -->|"missing codes"| Exit2["Early Exit: Clarifying Question<br/>(Ask for Product Codes)"]
+
+    subgraph Docs["Routed Document Subsets (from 819 Files)"]
+        direction TB
+        D1["Product Sheets (57), Catalogues (3), Tools (4)"]
+        D2["Hardboard Rules (4)"]
+        D3["System Overview (1) and Product Sheets (57)"]
+        D4["DoPs/ETA (103), FM (26), Warranties (227), FR Infos (321)"]
+        D5["Exact File Filter (1 to 3 Files)"]
+    end
+
+    Q3 -->|"component"| D1
+    Q4 -->|"hardboard"| D2
+    Q4 -->|"substrate"| D3
+    Q5 -->|"doc class"| D4
+    Q6 -->|"exact code"| D5
+
+    style LegendGate fill:#ffffff,stroke:#111827,color:#111827
+    style Keera fill:#f9fafb,stroke:#374151,color:#111827
+    style Docs fill:#f9fafb,stroke:#374151,color:#111827
+
+    style LG1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+    style Q1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+
+    style LG2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style Q2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style Q3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style Q4 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style Q5 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style Q6 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style Exit1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style Exit2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style D1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style D2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style D3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style D4 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style D5 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+
+    style UQ fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+```
+
 ### Evaluation & Performance
 
 ```mermaid
@@ -170,6 +243,96 @@ Download: **https://we.tl/t-kNrVE1Boqb4Vxx0g** (zip, 1.05 GB, 819 files; link va
 - Personal and commercial data are blacked out in the documents.
 - Read `DISCLAIMER_READ_FIRST.txt` in the zip before use: Hack Apertus use only, no other use without written approval of SFS Group Schweiz AG.
 - **Do not commit the documents, extracted text or embeddings to your repository.** Link to this download instead.
+
+### Dataset Overview (819 Files — Plain-English Guide)
+
+The raw dataset covers **SFS Flat Roofing (`FR`) fastening systems** — screws/fasteners, plastic sleeves, stress plates (washers that distribute load on roof insulation), induction-welding (`isoweld`), and installation tools.
+
+```mermaid
+flowchart LR
+    Root["SFS Raw Dataset<br/>(819 files · 621 PDF, 144 JPG, 54 Office/Text)"]
+
+    Root --> Specs
+    Root --> Compliance
+    Root --> Engineering
+    Root --> Warranties
+    Root --> Bulletins
+    Root --> Admin
+
+    subgraph Specs["Product Specs and Catalogues (131 files)"]
+        direction TB
+        S1["Catalogues<br/>(3 PDFs: DE, FR, IT)"]
+        S2["Product Sheets<br/>(57 PDFs: Fasteners, Sleeves, Plates, Tools, Sika)"]
+        S3["Operating Instructions<br/>(4 PDFs: IF240, IT260, isoweld-B, BSA)"]
+        S4["FR Images<br/>(67 JPGs: Product and Application Photos)"]
+    end
+
+    subgraph Compliance["Approvals and Compliance (131 files)"]
+        direction TB
+        C1["DoPs — Declarations of Performance<br/>(101 PDFs: CE Load and Safety Ratings)"]
+        C2["FM CoC — FM Approvals<br/>(25 PDFs: Wind-Uplift and Fire Certs)"]
+        C3["ETA — European Technical Assessments<br/>(2 PDFs: EU Structural Approvals)"]
+        C4["EPDs — Environmental Declarations<br/>(3 PDFs: CO2 and Lifecycle Data)"]
+    end
+
+    subgraph Engineering["Design Rules and Calculations (7 files)"]
+        direction TB
+        E1["isoweld Pull-through Values<br/>(1 XLSX: Weld Strength Table)"]
+        E2["Partial Safety Factors Ym<br/>(1 PDF: Country Safety Multipliers)"]
+        E3["Roof Calculator FM Calculations<br/>(1 PDF: Wind-Load Training Slides)"]
+        E4["Hardboard Recommendations<br/>(4 PDFs: Pre-Drilling Rules)"]
+    end
+
+    subgraph Warranties["Warranties (227 files)"]
+        direction TB
+        W1["10 Years (77 PDFs)<br/>15 Years (88 PDFs)<br/>20 Years (62 PDFs)"]
+    end
+
+    subgraph Bulletins["FR Infos Archive 2015–2024 (321 files)"]
+        direction TB
+        B1["Technical Bulletins, Tests and Manuals<br/>(192 PDF, 77 JPG, 14 TXT, 13 SRT, 10 DOCX, 9 XLSX, 6 PPTX)"]
+    end
+
+    subgraph Admin["Legal and Contacts (2 files)"]
+        direction TB
+        A1["DISCLAIMER_READ_FIRST.txt (1 TXT)<br/>International Contact Sheet (1 PDF)"]
+    end
+
+    style Specs fill:#f9fafb,stroke:#374151,color:#111827
+    style Compliance fill:#f9fafb,stroke:#374151,color:#111827
+    style Engineering fill:#f9fafb,stroke:#374151,color:#111827
+    style Warranties fill:#f9fafb,stroke:#374151,color:#111827
+    style Bulletins fill:#f9fafb,stroke:#374151,color:#111827
+    style Admin fill:#f9fafb,stroke:#374151,color:#111827
+
+    style Root fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+    style S1 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style S2 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style S3 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style S4 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style C1 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style C2 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style C3 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style C4 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style E1 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style E2 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style E3 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style E4 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style W1 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style B1 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style A1 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+```
+
+| Term / Folder | What it means (without a construction background) |
+| --- | --- |
+| **Fasteners, Sleeves, Stress Plates** | The 3 core roof-fixing parts: metal **screws** (fasteners), plastic **tubes** (sleeves) that prevent thermal bridging/crushing, and flat **washers** (stress plates) that hold down insulation/membrane. |
+| **isoweld** | SFS's induction-welding system: heats a coated stress plate through the roof membrane so it bonds without puncturing the waterproofing layer. |
+| **DoPs** *(Declarations of Performance)* | Mandatory EU/CE legal documents stating tested mechanical strength, corrosion resistance, and fire/load ratings for each product. |
+| **ETA** *(European Technical Assessment)* | Official EU-wide structural approval certifying that a fastening system is safe for flat-roof construction. |
+| **FM CoC** *(FM Approvals Certificate of Compliance)* | Third-party insurance certification (widely required for commercial roofs) verifying wind-uplift and fire performance. |
+| **EPDs** *(Environmental Product Declarations)* | Standardized sustainability sheets reporting carbon footprint and lifecycle environmental impact. |
+| **Partial safety factors (`Ym`)** | Country-specific safety margin multipliers used when calculating how many fasteners a roof needs against wind uplift. |
+| **FR Infos** *(Flat Roofing Infos)* | Chronological internal/customer bulletins (2015–2024) covering product updates, discontinued items, wind-uplift tests, tool manuals, and video transcripts. |
 
 ### Practice set: training and test questions with golden answers
 

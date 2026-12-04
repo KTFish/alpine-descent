@@ -14,7 +14,11 @@ and `export-mermaid` when rendering to PNG/SVG.
 
 ## 1. Layout and Structure
 
-- **Direction**: Default to `flowchart LR` for pipeline and evaluation flows.
+- **Direction**: Default to `flowchart LR` for pipeline and evaluation flows; use `flowchart TD` when fanning out to many parallel branches or document classes.
+- **Balanced Aspect Ratio (Avoid Stretching)**:
+  - Wrap node labels with `<br/>` so each line stays under ~35 characters (prevents wide horizontal stretching).
+  - Keep edge labels to 1–3 words (long edge labels force wide gaps between ranks).
+  - Never chain 4+ nodes vertically (`A --> B --> C --> D`) inside a `direction TB` subgraph; split parallel items into 2–3 compact subgraphs instead.
 - **Subgraphs**: Group related components into `subgraph Id["Title"]` blocks
   with an explicit `direction TB` or `direction LR`.
 - **Status Legend**: Include a `subgraph Legend["Legend"]` (`direction TB`) at
