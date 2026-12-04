@@ -9,6 +9,47 @@ things in the same place.
 Submissions must use the v1.5 Apertus model family.
 The submission must comply with the [HackApertus T&C](https://hackapertus.ch/terms-and-conditions) and the [model and challenge requirements](https://hackapertus.notion.site/basel-challenges-model-requirements)
 
+## The Flow
+
+```mermaid
+flowchart LR
+    A["PDFs / Excel Sheets"] --> B["Ingest & Preprocess"] --> Gate
+
+    subgraph Gate["Filter Gate"]
+        direction TB
+        G1["Keera Gateway<br/>(Current Approach)"]
+        G2["Kev + Apertus Base<br/>(Alternative — To Validate)"]
+        G3["Cloudflare clef<br/>(Alternative — To Validate)"]
+    end
+
+    Gate --> Retrieval
+
+    subgraph Retrieval["Retrieval"]
+        direction TB
+        R1["BM25<br/>(Placeholder)"]
+        R2["Keyword Matching<br/>(Placeholder)"]
+        R3["Reranking<br/>(Placeholder)"]
+    end
+
+    Retrieval --> D["Generation with Citations"]
+
+    click G3 "https://huggingface.co/Cloudflare/clef" "Cloudflare clef on Hugging Face"
+
+    style A fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style B fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style D fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style Gate fill:#f9fafb,stroke:#374151,color:#111827
+    style Retrieval fill:#f9fafb,stroke:#374151,color:#111827
+    style G1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
+    style G2 fill:#e5e7eb,stroke:#111827,stroke-dasharray: 5 5,color:#111827
+    style G3 fill:#e5e7eb,stroke:#111827,stroke-dasharray: 5 5,color:#111827
+    style R1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style R2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style R3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+```
+
+*Filter Gate: **Keera Gateway** (current approach) vs. **Kev + Apertus Base** or **[Cloudflare clef](https://huggingface.co/Cloudflare/clef)** (alternative ideas to validate). Retrieval modules are placeholders.*
+
 ## 🎯 The Challenge
 
 SFS Product Knowledge Assistant -
