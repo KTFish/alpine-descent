@@ -22,7 +22,7 @@ from .core import slots as slotmod
 from .core.types import Lang, Result, Slots, StageTrace
 from .gates import llm_gate, premise, probes, rules
 from .i18n import conf_line, t
-from .paths import hardboard, rag, refusal, selection, template
+from .paths import availability, hardboard, rag, refusal, selection, template, warranty
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -30,6 +30,12 @@ from .verify import checks
 
 log = logging.getLogger(__name__)
 _POOL = cf.ThreadPoolExecutor(max_workers=16)
+# "Combien de temps de garantie ?" (SY-112): warranty periods differ per product (10/15/20 years) -> ask which product
+_WARRANTY_DURATION = re.compile(
+    r"how long|how many years|wie lange|wie ?viele? jahre|combien de temps|combien d.ann[ée]es|quelle dur[ée]e|"
+    r"quanto dura|quanti anni|per quanto tempo",
+    re.I,
+)
 # "for my roof / unser Dach / mon toit / il mio tetto": the user wants a length for their own build-up
 _FOR_MY_ROOF = re.compile(
     r"\b(?:for|on)\s+(?:my|our|the)\s+(?:roof|build[- ]?up|deck)"
@@ -161,7 +167,18 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
 
     # ---- route
     t0 = time.perf_counter()
-    if rule and rule.category != "off_topic" and not (rule.soft and probe is not None and g3_cat != rule.category):
+    if FLAGS.use_template_path and (rule is None or rule.soft or rule.category == "off_topic"):
+        # "gibt's die IG-6,0 noch? / still sold? / SPIKE twister": read from the supersession table (FR Info memos).
+        # Before the refusal rules: "DT-S-6,3 bestellen möglich?" is a soft G1 hit, but the answer is "discontinued".
+        draft = _safe(availability.availability_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path and FLAGS.doc_intent and rule is None:
+        # "warranty on BS-6,1 – how many years?": the periods are the product's warranty files (paths/warranty.py)
+        draft = _safe(warranty.warranty_answer, q, lang)
+        deterministic = draft is not None
+    if draft is not None:
+        pass
+    elif rule and rule.category != "off_topic" and not (rule.soft and probe is not None and g3_cat != rule.category):
         # hard rule hit, or a soft hit the G3 router confirms (or the router is unavailable)
         draft = refusal.refusal(rule.category, q, lang, pr)
         deterministic = True
@@ -206,10 +223,21 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # "Ist das zugelassen?", "can I use this on wood?": nothing names the product -> ask instead of guessing
         draft = refusal.clarify(lang, "ask_product")
         deterministic = True
+    if (
+        draft is None and not known_product and FLAGS.doc_intent
+        and search.DOC_INTENT["warranty"].search(q) and _WARRANTY_DURATION.search(q)
+    ):
+        draft = refusal.clarify(lang, "ask_product")
+        deterministic = True
     if draft is None and probe is None and not known_product and ab is not None and ab.p_in_scope < 0.15 and (jan is None or not jan.in_scope):
         draft = refusal.refusal("off_topic", q, lang, pr)
         deterministic = True
-    tr.add("route", t0, route=(draft.route if draft else "rag"))
+    path = None
+    if draft is not None and "availability" in draft.notes:
+        path = "availability"
+    elif draft is not None and draft.evidence and draft.evidence[0].table == "docs":
+        path = "warranty"
+    tr.add("route", t0, route=(draft.route if draft else "rag"), path=path)
 
     gen_info: dict[str, Any] = {}
     if draft is None:
@@ -290,7 +318,9 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
             draft.confidence = "Mittel"  # the documented rule is certain, the user's length is not yet
 
     # supersession notes (cited)
-    notes = _supersession_notes(pr.supersessions, lang) if draft.route != "refuse" else []
+    # (the availability answer already states the supersession; a second note would repeat it)
+    show_notes = draft.route != "refuse" and "availability" not in draft.notes
+    notes = _supersession_notes(pr.supersessions, lang) if show_notes else []
     if notes:
         draft.notes_rendered = notes
 

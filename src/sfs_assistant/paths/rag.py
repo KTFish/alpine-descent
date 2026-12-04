@@ -11,6 +11,8 @@ import logging
 import re
 from typing import Any
 
+import json_repair
+
 from .. import llm
 from ..config import FLAGS, SETTINGS
 from ..core.types import Claim, EvidenceItem, Lang, Slots
@@ -60,20 +62,30 @@ def _pack(evidence: list[EvidenceItem], max_chars: int = 2600) -> str:
     return "\n\n".join(parts)
 
 
-def _parse(text: str) -> dict[str, Any] | None:
+def _parse(text: str) -> tuple[dict[str, Any] | None, bool]:
+    """Writer JSON -> dict. Returns (data, repaired).
+
+    The 8B writer breaks JSON in ~9% of calls (C6: 11 of 121): an inch sign copied from the page (ZA1/4"-M6),
+    a \\' escape, a misplaced brace. Those answers used to become "not documented" (7 needless refusals in C6).
+    json_repair fixes syntax only; repaired claims go through every verify check like any other claim.
+    """
     t = text.strip()
     t = re.sub(r"^```(?:json)?|```$", "", t, flags=re.M).strip()
     m = re.search(r"\{.*\}", t, re.S)
-    if not m:
-        return None
-    try:
-        return json.loads(m.group(0))
-    except json.JSONDecodeError:
-        # tolerate trailing commas
+    raw = m.group(0) if m else t
+    for candidate in (raw, re.sub(r",\s*([}\]])", r"\1", raw)):  # as is, then without trailing commas
         try:
-            return json.loads(re.sub(r",\s*([}\]])", r"\1", m.group(0)))
+            data = json.loads(candidate)
+            return (data if isinstance(data, dict) else None), False
         except json.JSONDecodeError:
-            return None
+            pass
+    if not FLAGS.json_repair:
+        return None, False
+    try:
+        data = json_repair.loads(raw)
+    except Exception:  # any repair failure means "no usable JSON"
+        return None, False
+    return (data, True) if isinstance(data, dict) and data else (None, False)
 
 
 def generate(question: str, lang: Lang, slots: Slots, evidence: list[EvidenceItem], hints: list[str]) -> tuple[Draft, dict[str, Any]]:
@@ -103,8 +115,10 @@ def generate(question: str, lang: Lang, slots: Slots, evidence: list[EvidenceIte
     info["gen_ms"] = res.ms
     info["writer"] = SETTINGS.model_writer
     info["gen_tokens"] = res.completion_tokens
-    data = _parse(res.text)
+    data, repaired = _parse(res.text)
     d = Draft(route="rag", evidence=evidence)
+    if repaired:
+        info["json_repaired"] = True
     if data is None:
         info["parse_error"] = res.text[:300]
         d.confidence = "Niedrig"

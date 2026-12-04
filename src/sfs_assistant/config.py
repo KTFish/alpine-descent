@@ -27,6 +27,8 @@ class Flags:
     use_template_path: bool = True
     use_dense: bool = False  # measured and cut: C5-dense -33 vs C5 -8 (docs/experiments.md)
     use_reranker: bool = False  # on once a GPU reranker service is measured (CPU too slow for 20 pairs)
+    doc_intent: bool = True  # questions about ETA / DoP / warranty search those documents (retrieval/search.py)
+    json_repair: bool = False  # repair broken writer JSON (paths/rag.py). Off: in C10 it gave +3 answers but 3 new FPs
     use_en_rewrite: bool = True
     use_llm_gate: bool = True  # Jan's classify_query + logprob A/B gate
     g3_router: bool = True  # G3 v2: 70B multiple-choice router + question-type classifier (gates/probes.py)

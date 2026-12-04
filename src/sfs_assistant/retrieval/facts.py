@@ -157,6 +157,16 @@ def supersession_for(code_key: str) -> list[dict[str, Any]]:
     ]
 
 
+@lru_cache(maxsize=1)
+def _supersession_all() -> tuple[dict[str, Any], ...]:
+    return tuple(dict(r) for r in _q("SELECT * FROM supersession ORDER BY effective_date DESC"))
+
+
+def supersession_all() -> list[dict[str, Any]]:
+    """Every supersession row (97 rows; cached). Used to match old names that are not resolvable codes."""
+    return [dict(r) for r in _supersession_all()]
+
+
 def selection_rows(substrate_word: str | None, cl_mm: int, family_hint: str | None = None) -> list[dict[str, Any]]:
     """Catalogue selection rows with the smallest cl_max >= cl_mm per table (page)."""
     sql = "SELECT * FROM cat_selection WHERE cl_max_mm >= ?"

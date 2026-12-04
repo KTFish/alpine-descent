@@ -22,6 +22,47 @@ _STOP = set(
 )
 _WORD = re.compile(r"[\wäöüßàâçéèêëîïôûùÿñ]{3,}", re.IGNORECASE)
 
+# Questions ABOUT an approval, a declaration of performance or a warranty need those documents, which ROLE_PRIOR
+# otherwise ranks below product sheets (cert 0.75, warranty 0.5). C6: 11 of 14 "document not retrieved" misses
+# were ETA / DoP / warranty questions. Doc families come from ingest/doc_rules.py.
+DOC_INTENT = {
+    "eta": re.compile(r"\beta\b|\beta[-\s/]?\d|\bzulassung|agrément technique|benestare tecnico", re.I),
+    "dop": re.compile(
+        r"\bdops?\b|leistungserkl[äa]rung|declarations? of performance|déclarations? des? performances?|"
+        r"dichiarazion[ei] d[ie]i? prestazion[ei]",
+        re.I,
+    ),
+    "warranty": re.compile(r"\bgarantie\b|garantiezeit|garantiedauer|warrant|garanzi|gewährleistung", re.I),
+}
+
+
+def doc_intent(text: str) -> list[str]:
+    """Document families the question explicitly asks about (eta, dop, warranty)."""
+    return [fam for fam, rx in DOC_INTENT.items() if rx.search(text)]
+
+
+_CODE_TOKEN = re.compile(r"\b[A-Za-z]{1,6}(?:-[A-Za-z]{1,4})*-?\d+(?:[,.]\d+)?[A-Za-z]?\b")
+
+
+def _title_pages(question: str, families: list[str]) -> list[int]:
+    """Pages of documents of `families` whose TITLE names a product code from the question.
+
+    "Garantie BS-S-4,8 20 Jahre?" -> "Warranty BS-S-4,8 (20 years)". Keyword search cannot do this ("BS-S-4,8"
+    splits into fragments shorter than 3 characters), and the entity list is cut at 30 pages before it.
+    """
+    keys = {codes.key(t) for t in _CODE_TOKEN.findall(question) if len(codes.key(t)) >= 3}
+    if not keys:
+        return []
+    docs = facts._q(
+        f"SELECT doc_id, title FROM docs WHERE family IN ({','.join('?' * len(families))}) AND role != 'excluded'",
+        tuple(families),
+    )
+    ids = [d["doc_id"] for d in docs if keys & {codes.key(t) for t in _CODE_TOKEN.findall(d["title"] or "")}]
+    if not ids:
+        return []
+    return [r["page_uid"] for r in facts._q(
+        f"SELECT page_uid FROM pages WHERE doc_id IN ({','.join('?' * len(ids))}) ORDER BY doc_id, page_pdf LIMIT 20", tuple(ids))]
+
 
 def _terms(text: str) -> list[str]:
     out = []
@@ -119,7 +160,27 @@ def search(
         lists["bm25_en"] = _fts(_terms(en_query))
     if FLAGS.use_dense:
         lists["dense"] = _dense(en_query or question)
-    weights = {"entity": 3.0, "bm25_q": 1.0, "bm25_en": 1.0, "dense": 1.0}
+    # only with a named product: "Su quali supporti vale l'ETA?" / "how fast to report a warranty claim?" (no product)
+    # then pulled one product's ETA or warranty and got answered from it, incompletely (C11: 2 FPs)
+    intent = doc_intent(question + " " + (en_query or "")) if FLAGS.doc_intent and resolved else []
+    if intent:
+        # the asked-for document type: its pages naming the product first, then keyword search inside that type
+        in_fam = f"SELECT doc_id FROM docs WHERE family IN ({','.join('?' * len(intent))})"
+        fam_uids = {
+            r["page_uid"]
+            for r in facts._q(
+                f"SELECT page_uid FROM pages WHERE doc_id IN ({in_fam}) "
+                f"AND page_uid IN ({','.join('?' * len(lists['entity'])) or 'NULL'})",
+                (*intent, *lists["entity"]),
+            )
+        }
+        own = list(dict.fromkeys(_title_pages(question, intent) + [u for u in lists["entity"] if u in fam_uids]))
+        terms = list(dict.fromkeys(q_terms + _alias_terms(q_terms) + (_terms(en_query) if en_query else [])))
+        # FR Info memos too: product-wide statements ("DoPs exist per product, not per combination") live there
+        memo_too = f"AND p.doc_id IN ({in_fam} UNION SELECT doc_id FROM docs WHERE role = 'memo')"
+        hits = _fts(terms, where=memo_too, args=tuple(intent))
+        lists["doc_intent"] = own + [u for u in hits if u not in own]
+    weights = {"entity": 3.0, "bm25_q": 1.0, "bm25_en": 1.0, "dense": 1.0, "doc_intent": 2.0}
     fused: dict[int, float] = defaultdict(float)
     for name, uids in lists.items():
         for rank, uid in enumerate(uids):
@@ -130,7 +191,7 @@ def search(
         meta = {
             r["page_uid"]: r
             for r in facts._q(
-                f"SELECT p.page_uid, d.role, d.superseded_by FROM pages p JOIN docs d ON d.doc_id=p.doc_id "
+                f"SELECT p.page_uid, d.role, d.family, d.superseded_by FROM pages p JOIN docs d ON d.doc_id=p.doc_id "
                 f"WHERE p.page_uid IN ({','.join('?' * len(fused))})",
                 tuple(fused),
             )
@@ -139,7 +200,7 @@ def search(
             m = meta.get(uid)
             if m is None:
                 continue
-            prior = ROLE_PRIOR.get(m["role"], 0.4)
+            prior = 1.0 if m["family"] in intent else ROLE_PRIOR.get(m["role"], 0.4)
             if m["superseded_by"]:
                 prior *= 0.3
             scored.append((s * prior, uid))
