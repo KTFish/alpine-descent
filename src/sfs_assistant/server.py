@@ -13,12 +13,14 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from .config import SETTINGS
 from .pipeline import answer
 
 app = FastAPI(title="Alpine Descent – SFS assistant")
 WEB = Path(__file__).parent / "web"
+app.mount("/vendor", StaticFiles(directory=WEB / "vendor"), name="vendor")  # mermaid, served locally (works offline)
 
 STAGE_LABEL = {
     "normalise": "Frage analysiert",
@@ -27,6 +29,7 @@ STAGE_LABEL = {
     "retrieve": "Dokumente durchsucht",
     "generate": "Apertus formuliert Aussagen",
     "verify": "Aussagen gegen Quellen geprüft",
+    "translate": "Aussagen in die Fragesprache übersetzt",
     "render": "Antwort fertig",
 }
 

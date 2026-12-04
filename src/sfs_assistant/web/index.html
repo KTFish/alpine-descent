@@ -5,16 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SFS Flachdach-Assistent · Alpine Descent</title>
 <style>
-  :root { --bg:#0f1115; --panel:#171a21; --ink:#e8eaf0; --mute:#9aa3b2; --line:#2a2f3a; --acc:#3d6bff; --ok:#2fb47c; --warn:#e0a33a; --bad:#e05a5a; }
+  :root { --bg:#0f1115; --panel:#171a21; --ink:#e8eaf0; --mute:#9aa3b2; --line:#2a2f3a; --acc:#3d6bff; --ok:#2fb47c; --warn:#e0a33a; --bad:#e05a5a; --hl:#3d6bff; }
   @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --panel:#fff; --ink:#151821; --mute:#5b6475; --line:#e2e5ea; } }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; }
+  html, body { height:100%; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); display:flex; flex-direction:column; }
+  header { padding:12px 20px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex:none; }
   header b { font-size:17px; } header span { color:var(--mute); font-size:13px; }
-  main { max-width:860px; margin:0 auto; padding:16px; }
-  #log { display:flex; flex-direction:column; gap:14px; padding-bottom:110px; }
-  .q { align-self:flex-end; background:var(--acc); color:#fff; padding:9px 13px; border-radius:14px 14px 2px 14px; max-width:80%; }
-  .a { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .wrap { flex:1; display:grid; grid-template-columns:minmax(380px, 1fr) minmax(420px, 1.1fr); min-height:0; }
+  @media (max-width: 1000px) { .wrap { grid-template-columns:1fr; } #diagram { border-left:0; border-top:1px solid var(--line); } }
+  /* chat column */
+  #chat { display:flex; flex-direction:column; min-height:0; }
+  #scroll { flex:1; overflow:auto; padding:14px 16px; }
+  #log { display:flex; flex-direction:column; gap:14px; }
+  .q { align-self:flex-end; background:var(--acc); color:#fff; padding:9px 13px; border-radius:14px 14px 2px 14px; max-width:85%; cursor:pointer; }
+  .a { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; cursor:pointer; }
+  .a.sel { outline:2px solid var(--hl); }
   .steps { font-size:13px; color:var(--mute); display:flex; flex-direction:column; gap:2px; margin-bottom:6px; }
   .steps div::before { content:"✓ "; color:var(--ok); }
   .steps div.live::before { content:"… "; color:var(--warn); }
@@ -23,36 +29,137 @@
   .pill { border:1px solid var(--line); border-radius:99px; padding:1px 8px; }
   .Hoch { color:var(--ok); } .Mittel { color:var(--warn); } .Niedrig { color:var(--bad); }
   .src a { color:var(--acc); text-decoration:none; } .src a:hover { text-decoration:underline; }
-  details { margin-top:6px; font-size:12px; color:var(--mute); } pre { white-space:pre-wrap; font-size:11px; }
-  form { position:fixed; bottom:0; left:0; right:0; background:var(--bg); border-top:1px solid var(--line); padding:12px; }
-  form div { max-width:860px; margin:0 auto; display:flex; gap:8px; }
+  details { margin-top:6px; font-size:12px; color:var(--mute); } pre { white-space:pre-wrap; font-size:11px; max-height:320px; overflow:auto; }
+  form { flex:none; border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:8px; }
   input { flex:1; padding:11px 13px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:15px; }
   button { padding:0 18px; border-radius:10px; border:0; background:var(--acc); color:#fff; font-weight:600; cursor:pointer; }
-  .ex { font-size:12px; color:var(--mute); margin:4px 0 12px; } .ex a { color:var(--acc); cursor:pointer; margin-right:10px; }
+  .ex { font-size:12px; color:var(--mute); margin:0 0 12px; } .ex a { color:var(--acc); cursor:pointer; margin-right:10px; white-space:nowrap; }
+  /* diagram column */
+  #diagram { border-left:1px solid var(--line); overflow:auto; padding:12px 14px; min-height:0; }
+  #diagram h3 { margin:0 0 2px; font-size:14px; } #why { font-size:12px; color:var(--mute); min-height:18px; margin-bottom:6px; }
+  .legend { font-size:12px; color:var(--mute); display:flex; gap:14px; margin-bottom:6px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+  #mm svg { max-width:100%; height:auto; }
+  #mm .node.hit rect, #mm .node.hit polygon, #mm .node.hit circle, #mm .node.hit path { stroke:var(--hl) !important; stroke-width:3px !important; fill:rgba(61,107,255,.22) !important; }
+  #mm .node.live rect, #mm .node.live polygon { stroke:var(--warn) !important; stroke-width:3px !important; }
+  #mm .node.dim { opacity:.35; }
 </style>
 </head>
 <body>
-<header><b>SFS Flachdach-Assistent</b><span>Apertus v1.5 · nur aus SFS-Unterlagen · mit Quellen &amp; Konfidenz</span></header>
-<main>
-  <div class="ex">Beispiele:
-    <a data-q="Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?">Drehzahl BS-6,1 Holz</a>
-    <a data-q="Passt die Tülle auf unsere Schraube?">Passt die Tülle?</a>
-    <a data-q="What is the difference between isofast, isotak and isoweld?">isofast vs isotak</a>
-    <a data-q="Was kostet die BS-6,1×100 pro 100 Stück?">Preisfrage</a>
-  </div>
-  <div id="log"></div>
-</main>
-<form id="f"><div><input id="q" placeholder="Frage, Produktnummer oder Artikelnummer … (DE/EN/FR/IT)" autocomplete="off"><button>Fragen</button></div></form>
+<header><b>SFS Flachdach-Assistent</b><span>Apertus v1.5 · nur aus SFS-Unterlagen · mit Quellen &amp; Konfidenz · rechts: der Weg jeder Frage durch die Pipeline</span></header>
+<div class="wrap">
+  <section id="chat">
+    <div id="scroll">
+      <div class="ex">Beispiele:
+        <a data-q="Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?">Drehzahl BS-6,1 Holz</a>
+        <a data-q="Gibt es die DT-14-4,8x51?">Falle: DT-14-4,8×51</a>
+        <a data-q="Passt die Tülle auf unsere Schraube?">Passt die Tülle?</a>
+        <a data-q="What is the difference between isofast, isotak and isoweld?">isofast vs isotak</a>
+        <a data-q="Was kostet die BS-6,1×100 pro 100 Stück?">Preisfrage</a>
+      </div>
+      <div id="log"></div>
+    </div>
+    <form id="f"><input id="q" placeholder="Frage, Produktnummer oder Artikelnummer … (DE/EN/FR/IT)" autocomplete="off"><button>Fragen</button></form>
+  </section>
+  <section id="diagram">
+    <h3>Pipeline</h3>
+    <div id="why">Stelle eine Frage: der Weg wird hier markiert. Klick auf eine frühere Antwort zeigt ihren Weg.</div>
+    <div class="legend"><span><i style="background:rgba(61,107,255,.5)"></i>durchlaufen</span><span><i style="background:var(--warn)"></i>läuft gerade</span><span>Apertus-70B / -8B = Gateway-Modelle, SQL = Faktentabellen</span></div>
+    <div id="mm"></div>
+  </section>
+</div>
+<script src="/vendor/mermaid.min.js"></script>
 <script>
-const log = document.getElementById('log'), f = document.getElementById('f'), qi = document.getElementById('q');
+// ---------- the pipeline, as built (src/sfs_assistant/pipeline.py). Node ids are used for highlighting.
+const DIAGRAM = `flowchart TD
+  Q(["Frage (DE / EN / FR / IT)"]) --> N["Normalisieren<br/>Sprache · Produktcodes · Mat.-Nr.<br/>Slots: Untergrund, Aufbau (CL), System · Fragetyp"]
+  N --> G1["G1 Regeln<br/>Preis / EAN = hart · lieferbar / bestellen = weich"]
+  N --> G2["G2 Prämisse (SQL)<br/>gibt es Code / Länge? ersetzt?"]
+  N --> G3["G3 Router · Apertus-70B<br/>Kategorie ×2 (Reihenfolge gedreht)<br/>Fragetyp · vage? ×2 · ablehnen ab p ≥ 0.90"]
+  N --> RW["EN-Umschreibung · Apertus-8B<br/>(nur für die Suche)"]
+  G1 --> RT{"Weg wählen"}
+  G2 --> RT
+  G3 --> RT
+  RT -->|"Preis · Shop · Windlast · fremd"| REF["Begründete Ablehnung<br/>+ Verweis (Webshop, Roof Calculator)"]
+  RT -->|"Code / Länge existiert nicht"| PREM["Fallen-Antwort aus SQL<br/>dokumentierte Spanne + nächste Längen"]
+  RT -->|"Mat.-Nr. · Längen · Tülle für Aufbau · Hartplatte"| TPL["SQL-Vorlage<br/>Zeilen aus Faktentabellen"]
+  RT -->|"vage · Produkt / Untergrund fehlt"| CLR["Rückfrage"]
+  RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>RRF · neueste Version gewinnt · Top 8"]
+  RW -.-> RET
+  RET --> GEN["Aussagen schreiben · Apertus-8B<br/>JSON: Text, Quelle, Zitat"]
+  GEN --> VER["Prüfen je Aussage<br/>Zitat passt · Zahlen / Codes in Quelle<br/>Stützt die Quelle? · Apertus-70B (bei Fehler: verwerfen)"]
+  TPL --> VER
+  PREM --> VER
+  VER -->|"nichts übrig"| ND["Nicht dokumentiert<br/>+ Support-Verweis"]
+  VER --> TR["Übersetzen in Fragesprache · Apertus-8B<br/>erneut geprüft"]
+  TR --> REN["Ausgabe im Expertenformat<br/>Zitate (Dokument, Seite) · Zahlen-Nachprüfung<br/>KI Konfidenz: Hoch / Mittel / Niedrig"]
+  REF --> REN
+  CLR --> REN
+  ND --> REN
+  classDef llm fill:#2a2346,stroke:#8a7bff,color:#e8e6ff
+  classDef sql fill:#1f3329,stroke:#2fb47c,color:#dff5ea
+  class G3,RW,GEN,TR llm
+  class G2,PREM,TPL sql
+`;
+const dark = !matchMedia('(prefers-color-scheme: light)').matches;
+mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict', flowchart:{ htmlLabels:true, curve:'basis' } });
+const mm = document.getElementById('mm'), why = document.getElementById('why');
+mermaid.render('pipe', DIAGRAM).then(({svg}) => { mm.innerHTML = svg; });
+
+function node(id) { return mm.querySelector(`g.node[id^="flowchart-${id}-"]`) || mm.querySelector(`g.node[data-id="${id}"]`); }
+function mark(ids, cls) {
+  mm.querySelectorAll('g.node').forEach(n => n.classList.remove('hit', 'live', 'dim'));
+  if (!ids) return;
+  mm.querySelectorAll('g.node').forEach(n => n.classList.add('dim'));
+  ids.forEach(id => { const n = node(id); if (n) { n.classList.remove('dim'); n.classList.add(cls || 'hit'); } });
+}
+
+// trace -> path through the diagram
+function pathOf(trace, route, lang) {
+  const st = Object.fromEntries(trace.map(t => [t.stage, t.info || {}]));
+  const ids = ['Q', 'N', 'G1', 'G2', 'G3', 'RT'];
+  if (lang && lang !== 'en') ids.push('RW');
+  const g = st.gates || {}, premiseHit = (g.premise || []).some(p => p[1] === 'nonexistent' || p[1] === 'not_found');
+  const routed = (st.route || {}).route;
+  let reason = '';
+  if (routed === 'rag') {
+    ids.push('RET');
+    if (st.generate) ids.push('GEN');
+    if (st.verify) ids.push('VER');
+    if (st.translate) ids.push('TR');
+    if (route === 'refuse') { ids.push('ND'); reason = 'Suche + Prüfung: keine Aussage hat die Prüfung bestanden → „nicht dokumentiert“'; }
+    else reason = 'Kein fester Weg passte → Suche in den Dokumenten, Apertus-8B schreibt, Apertus-70B prüft';
+  } else if (routed === 'template') {
+    ids.push(premiseHit ? 'PREM' : 'TPL', 'VER');
+    if (route === 'refuse') ids.push('ND');
+    reason = premiseHit ? 'G2: das gefragte Produkt / die Länge existiert so nicht → Antwort direkt aus der Datenbank'
+                        : 'Fester Weg: Antwort aus den Faktentabellen (SQL), ohne Sprachmodell';
+  } else if (routed === 'clarify') { ids.push('CLR'); reason = 'Es fehlt eine Angabe → Rückfrage statt Raten'; }
+  else if (routed === 'refuse') {
+    ids.push('REF');
+    const g3 = g.g3 || {}, top = Object.entries(g3).sort((a, b) => b[1] - a[1])[0];
+    reason = g.rule ? `G1 Regel: „${g.rule}“` : (top ? `G3 Router: ${top[0]} (p = ${top[1].toFixed(2)})` : 'außerhalb des Themas');
+  }
+  ids.push('REN');
+  return { ids, reason };
+}
+const LIVE = { normalise:['Q','N'], gates:['G1','G2','G3','RW'], route:['RT'], retrieve:['RET'], generate:['GEN'], verify:['VER'], translate:['TR'], render:['REN'] };
+
+// ---------- chat
+const log = document.getElementById('log'), f = document.getElementById('f'), qi = document.getElementById('q'), sc = document.getElementById('scroll');
 document.querySelectorAll('.ex a').forEach(a => a.onclick = () => { qi.value = a.dataset.q; f.requestSubmit(); });
 function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function select(box) { document.querySelectorAll('.a.sel').forEach(b => b.classList.remove('sel')); box.classList.add('sel');
+  if (box._path) { mark(box._path.ids); why.textContent = box._path.reason; } }
 f.onsubmit = (ev) => {
   ev.preventDefault();
   const q = qi.value.trim(); if (!q) return; qi.value = '';
-  log.append(el('div', 'q', q));
+  const qb = el('div', 'q', q); log.append(qb);
   const box = el('div', 'a'), steps = el('div', 'steps'), ans = el('div', 'ans'); box.append(steps, ans); log.append(box);
+  qb.onclick = box.onclick = () => select(box);
+  document.querySelectorAll('.a.sel').forEach(b => b.classList.remove('sel')); box.classList.add('sel');
   let live = el('div', 'live', 'Verbinde …'); steps.append(live);
+  const seen = []; why.textContent = 'läuft …'; mark(['Q'], 'live');
   const t0 = performance.now();
   const es = new EventSource('/api/ask?q=' + encodeURIComponent(q));
   es.onmessage = (m) => {
@@ -60,6 +167,8 @@ f.onsubmit = (ev) => {
     if (d.type === 'progress') {
       live.classList.remove('live'); live.textContent = d.label + ' (' + ((performance.now() - t0) / 1000).toFixed(1) + ' s)';
       live = el('div', 'live', '…'); steps.append(live);
+      (LIVE[d.stage] || []).forEach(i => seen.push(i));
+      if (box.classList.contains('sel')) { mark(seen); const last = LIVE[d.stage] || []; last.forEach(i => { const n = node(i); if (n) n.classList.add('live'); }); }
     } else if (d.type === 'result') {
       live.remove(); ans.textContent = d.answer;
       const meta = el('div', 'meta');
@@ -67,15 +176,20 @@ f.onsubmit = (ev) => {
       box.append(meta);
       if (d.sources.length) {
         const src = el('div', 'meta src');
-        d.sources.forEach(s => { const a = el('a', null, s.label); a.target = '_blank';
+        d.sources.forEach(s => { const a = el('a', null, s.label); a.target = '_blank'; a.onclick = e => e.stopPropagation();
           if (s.path) a.href = '/doc?path=' + encodeURIComponent(s.path) + (s.page_pdf ? '#page=' + s.page_pdf : ''); src.append(a); });
         box.append(src);
       }
-      const det = el('details'); det.append(el('summary', null, 'Pipeline-Trace'), el('pre', null, JSON.stringify(d.trace, null, 1))); box.append(det);
-      es.close(); window.scrollTo(0, document.body.scrollHeight);
+      const lang = ((d.trace.find(t => t.stage === 'normalise') || {}).info || {}).lang;
+      box._path = pathOf(d.trace, d.route, lang);
+      const det = el('details'); det.onclick = e => e.stopPropagation();
+      det.append(el('summary', null, 'Pipeline-Trace (alle Details)'), el('pre', null, JSON.stringify(d.trace, null, 1))); box.append(det);
+      if (box.classList.contains('sel')) select(box);
+      es.close(); sc.scrollTop = sc.scrollHeight;
     } else if (d.type === 'error') { live.remove(); ans.textContent = 'Fehler: ' + d.message; es.close(); }
   };
   es.onerror = () => { es.close(); };
+  sc.scrollTop = sc.scrollHeight;
 };
 </script>
 </body>
