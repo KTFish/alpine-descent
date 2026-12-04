@@ -63,6 +63,17 @@ flowchart LR
 
 *Filter Gate: **Keera Gateway** (current approach) vs. **[Kev + Apertus Base](https://github.com/prakash-aryan/parlamentsthemen/blob/aea17bce503eac75d19a5b8b30f3c2e1bbe17ac5/third_party/kev/apertus.patch)** or **[Cloudflare clef](https://huggingface.co/Cloudflare/clef)** (alternative ideas to validate). Retrieval modules are placeholders.*
 
+### Processing pipeline: Who works on what?
+
+```mermaid
+flowchart LR
+    W1["Ingest and Preprocess<br/>Ashlem"] --> W2["Filter Gate<br/>Jan"] --> W3["RAG<br/>Amine"]
+
+    style W1 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style W2 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+    style W3 fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
+```
+
 ### Keera Gateway: Granular Gate Questions
 
 Instead of a single binary pass/fail check, the **Keera Gateway** answers six standardized diagnostic questions in one structured tool call to short-circuit out-of-scope or underspecified queries and narrow retrieval from 819 files down to the exact matching document subset.
@@ -94,17 +105,29 @@ flowchart LR
     UQ --> Q5
     UQ --> Q6
 
-    Q1 -->|"out of scope"| Exit1["Early Exit: Guided Redirect<br/>(Webshop, Roof Calc, Scope)"]
-    Q2 -->|"missing codes"| Exit2["Early Exit: Clarifying Question<br/>(Ask for Product Codes)"]
+    subgraph EarlyExit["Early exit"]
+        direction TB
+        Exit1["Early Exit: Guided Redirect<br/>(Webshop, Roof Calc, Scope)"]
+        Exit2["Early Exit: Clarifying Question<br/>(Ask for Product Codes)"]
+    end
+
+    Q1 -->|"out of scope"| Exit1
+    Q2 -->|"missing codes"| Exit2
 
     subgraph Products["Products (Product Sheets — 57 Files)"]
         direction TB
-        P1["01 System and Product Overview (1)"]
-        P2["02 Fasteners (21)"]
-        P3["03 Sleeves (8)"]
-        P4["04 Stress Plates (17)"]
-        P5["05 Tools and Accessories (1)"]
-        P6["06 Sika Private Label (9)"]
+        subgraph PRow1[" "]
+            direction LR
+            P1["01 System and Product Overview (1)"]
+            P2["02 Fasteners (21)"]
+            P3["03 Sleeves (8)"]
+        end
+        subgraph PRow2[" "]
+            direction LR
+            P4["04 Stress Plates (17)"]
+            P5["05 Tools and Accessories (1)"]
+            P6["06 Sika Private Label (9)"]
+        end
     end
 
     subgraph Docs["Routed Document Subsets (from 819 Files)"]
@@ -125,7 +148,10 @@ flowchart LR
 
     style LegendGate fill:#ffffff,stroke:#111827,color:#111827
     style Keera fill:#f9fafb,stroke:#374151,color:#111827
+    style EarlyExit fill:#f9fafb,stroke:#374151,color:#111827
     style Products fill:#f9fafb,stroke:#374151,color:#111827
+    style PRow1 fill:transparent,stroke:none
+    style PRow2 fill:transparent,stroke:none
     style Docs fill:#f9fafb,stroke:#374151,color:#111827
 
     style LG1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
@@ -153,6 +179,21 @@ flowchart LR
 
     style UQ fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
 ```
+
+| Question | Type of Doc | Count | Example Doc Name | Languages / Formats | Scope & Routing Purpose |
+| --- | --- | --- | --- | --- | --- |
+| **Q1** `classify_scope` | Contact sheet & wind-calc training slides | 3 | `FR_Contact_Sheet_2026_04_27.pdf`, `Presentation_Training FM Calculations with Roof Calculator.pdf` | EN (PDF, TXT) | Short-circuit out-of-scope, commercial/pricing, or Roof Calculator queries before retrieval |
+| **Q2** `check_sufficiency` | *Early-exit gate (no doc subset)* | — | — | — | Prompts user for missing product codes, substrate, or board brand before searching |
+| **Q3** `detect_product` | Per-product technical datasheets (`Product Sheets`) | 57 | `BS-4.8_Product Sheet_EN_V3.01.pdf`, `ASTL-50_Product Sheet_EN_V3.01.pdf`, `Tools_and_Accessories_V2.05.pdf` | EN (PDF) | Single-SKU dimensions, materials, coatings, compatible substrates, and order codes across 6 product categories |
+| **Q3** `detect_product` | General catalogues (`Catalogues`) | 3 | `SFS_Flachdach_Katalog_2025_DE_WEB.pdf`, `catalogue etanchéité 2025 final.pdf` | DE, FR, IT (PDF) | Portfolio-wide 2025 flat-roofing catalogues covering full product range, system pairings, and selection tables |
+| **Q3** `detect_product` | Tool operating instructions (`Operating instructions`) | 4 | `Instructions IF240-C-M-IF240-B-M.pdf`, `Instructions isoweld-B.pdf` | EN / multilingual (PDF) | Equipment manuals for setting/welding tools (`IF240`, `IT260`, `isoweld-B`, `BSA`): setup, calibration, safety, maintenance |
+| **Q4** `detect_material` | Hardboard pre-drilling recommendations | 4 | `2026_01_06 Hardboard pre-drilling recommendations_Georgia Pacific_DensDeck_en.pdf` | EN (PDF) | Board-specific pre-drilling rules (DensDeck, PowerPanel H2O, Solarrock, etc.) |
+| **Q4** `detect_material` | System overview, pull-through table & product sheets | 59 | `System and Product Overview_FR fastening systems_EN_V4.01.pdf`, `isoweld Pull-through Values.xlsx` | EN (PDF, XLSX) | Substrate compatibility (steel, wood, concrete) and weld/pull-through strength tables |
+| **Q5** `route_doc_class` | Declarations of Performance (`DoPs`) & `ETA` | 103 | `R50-LN_Declaration of Performance.pdf`, `ETA 23-0859-v2-2026-04-14.pdf` | EN / multilingual (PDF) | CE structural load ratings, European Technical Assessments, and compliance data |
+| **Q5** `route_doc_class` | FM Approvals (`FM CoC documents`) & `EPDs` | 28 | `FM CoC_PR471770_20251124_RR248633_RP75n_Guardian R75.pdf`, `2024_03_14 SFS_EPD_isoweld.pdf` | EN (PDF) | Wind-uplift & fire certifications (FM) and environmental lifecycle declarations (EPD) |
+| **Q5** `route_doc_class` | System warranties (`Warranties`) | 227 | `WD-20_Welding_dt-en_1225.pdf`, `WD-20_dt-en_1025_Sleeve_R50-LN.pdf` | DE-EN (PDF) | 10-, 15-, and 20-year warranty conditions by fastener/sleeve/welding system |
+| **Q5** `route_doc_class` | Technical bulletins & archive (`FR Infos`) & `Ym` | 322 | `FR_Info 2022_002 Product Pruning IG-6,0.pdf`, `standard-values-for-ym-in-roof-calculator.pdf` | DE, EN, FR (PDF, JPG, TXT, SRT, DOCX, XLSX, PPTX) | 2015–2024 field bulletins, product pruning notices, test reports, and partial safety factors `Ym` |
+| **Q6** `extract_identifiers` | Exact-code / language cross-filter | 1–3 | *Matched subset from above (e.g., `BS-4.8` + `EN`)* | DE / EN / FR / IT | Intersects detected product codes, board brands, and query language to narrow retrieval to 1–3 exact files |
 
 ### Evaluation & Performance
 
