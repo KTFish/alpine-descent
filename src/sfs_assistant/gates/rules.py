@@ -71,11 +71,36 @@ _DOMAIN = re.compile(
 )
 
 
+# meta / small talk, only checked when the question has no SFS domain term (see check()):
+# greetings, "what can you do / who are you / help", "do you remember / history", thanks
+_META: list[tuple[str, re.Pattern[str]]] = [
+    ("meta_memory", re.compile(
+        r"\b(history|remember|memory|conversation|chat ?verlauf|verlauf|erinnerst|gedächtnis|historique|souviens|"
+        r"mémoire|cronologia|ricordi|memoria)\b", re.I)),
+    ("meta_thanks", re.compile(r"^\W*(thanks?|thank you|thx|danke(schön| sehr)?|merci( beaucoup)?|grazie( mille)?)\b", re.I)),
+    ("meta_hello", re.compile(
+        r"\b(what can you do|what do you do|how can you help|who are you|what are you|help|hilfe|was kannst du|"
+        r"wer bist du|wobei kannst du|que peux[- ]tu|que pouvez[- ]vous|qui es[- ]tu|aide|cosa puoi fare|chi sei|aiuto)\b"
+        r"|^\W*(hi+|hey+|hello|hallo|yo+|servus|moin|salut|bonjour|ciao|buongiorno|guten (morgen|tag|abend)|"
+        r"wassup|what'?s up|sup)\b", re.I)),
+]
+
+
+def meta_kind(question: str) -> str | None:
+    """i18n key for a small-talk/meta question without any SFS domain term, else None."""
+    if _DOMAIN.search(question):
+        return None
+    return next((k for k, p in _META if p.search(question)), None)
+
+
 def check(question: str) -> RuleHit | None:
     for cat, pat in _RULES:
         m = pat.search(question)
         if m:
             return RuleHit(cat, m.group(0), soft=cat == "commercial" and bool(_SOFT.match(m.group(0).strip())))
     if not _DOMAIN.search(question):
+        kind = meta_kind(question)
+        if kind:  # answered with a fixed help text (paths/refusal.py), never by a model
+            return RuleHit("meta", kind)
         return RuleHit("off_topic", "no domain term")
     return None

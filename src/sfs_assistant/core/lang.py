@@ -8,6 +8,7 @@ from .types import Lang
 
 _MARKERS: dict[Lang, tuple[str, ...]] = {
     "de": (
+        "hallo", "servus", "moin", "danke", "dank", "kannst", "du", "dir", "mir", "wer", "bist", "sie", "können", "erinnerst",
         "habt", "ihr", "hab", "lager", "gibts", "noch", "wir", "haben", "man", "oder", "nur", "brauch", "welches", "wieviel", "viele", "edelstahl", "stahl", "aufbau", "dämmung", "teller", "setzen", "geht", "soll", "lieferbar", "auszugswert", "bimsbeton", "porenbeton", "trapezblech", "bestellen", "stück", "im", "vom", "zum", "ein", "dachaufbau", "klemmlänge", "zugelassen",
         "der", "die", "das", "und", "ich", "ist", "welche", "welcher", "welchen", "für", "mit", "nicht", "auf",
         "bei", "kann", "muss", "gibt", "es", "wie", "was", "wo", "bis", "zu", "einer", "einem", "eine", "den",
@@ -15,18 +16,21 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
         "befestiger", "holz", "beton", "vorbohren", "länge", "materialnummer", "kostet",
     ),
     "en": (
+        "yo", "yoo", "hey", "hi", "hello", "wassup", "sup", "thanks", "thank", "you", "your", "who", "me", "help", "remember", "history", "conversation",
         "into", "ok", "still", "sold", "timber", "deck", "setting", "depth", "cover", "board", "sleeves", "yet", "pieces", "box", "much", "many", "my", "roof", "plate", "need", "it", "this", "there", "any", "lengths",
         "the", "what", "which", "is", "for", "with", "can", "i", "use", "on", "does", "do", "of", "and", "to",
         "how", "where", "are", "in", "available", "difference", "between", "sleeve", "screw", "fastener",
         "wood", "concrete", "price", "length",
     ),
     "fr": (
+        "salut", "bonjour", "merci", "va", "tu", "vous", "peux", "pouvez", "faire", "qui", "es", "êtes", "aide",
         "en", "dispo", "existe", "quoi", "c'est", "exactement", "rivet", "ça", "combien", "faut", "il", "mon", "ma", "panneau", "toiture", "isolation", "longueur", "plaquette", "pose", "poser", "fixation", "fixations",
         "le", "la", "les", "est", "quelle", "quel", "quels", "pour", "avec", "une", "un", "des", "du", "de",
         "sur", "dans", "peut", "je", "valeur", "d'arrachement", "membrane", "vis", "douille", "béton", "bois",
         "épaisseur", "prix",
     ),
     "it": (
+        "ciao", "buongiorno", "grazie", "come", "stai", "sei", "chi", "puoi", "fare", "aiuto",
         "da", "numero", "materiale", "lunghezze", "lunghezza", "quante", "quanti", "scatole", "scatola", "pezzi", "nella", "avete", "magazzino", "devo", "preforare", "supporti", "vale", "dei", "fissaggi", "piastra", "trasparente", "ancora", "c'è", "va", "bene", "tulle", "si", "rovinano", "fiamma", "quando", "saldo", "guaina", "quanto", "costa", "può", "usare", "tassello", "cemento", "lamiera", "spessore",
         "il", "lo", "gli", "è", "qual", "quale", "per", "con", "della", "del", "di", "su", "una", "un", "che",
         "valore", "estrazione", "calcestruzzo", "legno", "vite", "boccola", "prezzo", "posso", "sono",

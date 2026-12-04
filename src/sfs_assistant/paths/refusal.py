@@ -21,6 +21,10 @@ _PRICE_LIST = re.compile(r"preisliste|price ?list|liste de prix|listino", re.I)
 
 def refusal(category: RefusalCategory, question: str, lang: Lang, pr: PremiseResult | None) -> Draft:
     key = "price_list" if category == "commercial" and _PRICE_LIST.search(question) else category
+    if category == "meta":
+        from ..gates.rules import meta_kind
+
+        key = meta_kind(question) or "meta_hello"
     d = Draft(route="refuse", refusal_category=category, confidence="Hoch")
     d.sentences = [t(key, lang)]
     # Attach documented facts for named, existing products (e.g. material number on a price/EAN question)

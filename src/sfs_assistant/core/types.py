@@ -8,7 +8,7 @@ from typing import Any, Literal
 Lang = Literal["de", "en", "fr", "it"]
 Confidence = Literal["Hoch", "Mittel", "Niedrig"]
 Route = Literal["template", "rag", "refuse", "clarify"]
-RefusalCategory = Literal["commercial", "wind_load_design", "third_party_product", "off_topic", "not_documented"]
+RefusalCategory = Literal["commercial", "wind_load_design", "third_party_product", "off_topic", "not_documented", "meta"]
 
 
 @dataclass

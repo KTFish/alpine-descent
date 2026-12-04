@@ -66,6 +66,45 @@ T: dict[str, dict[Lang, str]] = {
         "it": "La gamma SFS documentata per tetti piani comprende fissaggi, boccole, piastre di ripartizione e "
         "utensili di posa – non isolanti né membrane. Contattare il rispettivo produttore.",
     },
+    # meta / small talk (G1 category "meta": greeting, "what can you do", memory, thanks; no SFS term in the question)
+    "meta_hello": {
+        "de": "Hallo! Ich bin der SFS Flachdach-Assistent (Apertus). Ich beantworte Fragen zu SFS Befestigern, Tüllen "
+        "und Lastverteiltellern für Flachdächer, nur aus den SFS-Unterlagen und immer mit Dokument und Seite: z. B. "
+        "welche Tülle und Schraube für einen Aufbau auf Beton, verfügbare Längen und Materialnummern, Vorbohren in "
+        "Hartplatten oder ob zwei Produkte zusammenpassen. Preise, Lagerbestand und Bestellungen laufen über den "
+        "SFS Webshop, Windlastberechnungen über den Roof Calculator. Beispiel: „Welche Tülle für 250 mm Aufbau auf Beton?“",
+        "en": "Hi! I'm the SFS flat-roof fastening assistant (Apertus). I answer questions about SFS fasteners, sleeves "
+        "and stress plates for flat roofs, only from the SFS documents and always with document and page: e.g. which "
+        "sleeve and screw for a build-up on concrete, available lengths and material numbers, pre-drilling in "
+        "hardboards, or whether two products fit together. Prices, stock and orders go through the SFS Webshop, "
+        "wind-load calculations through the Roof Calculator. Example: \"Which sleeve for a 250 mm build-up on concrete?\"",
+        "fr": "Bonjour ! Je suis l'assistant SFS pour la fixation de toitures plates (Apertus). Je réponds aux questions "
+        "sur les fixations, douilles et plaquettes SFS, uniquement à partir de la documentation SFS et toujours avec "
+        "document et page : p. ex. quelle douille et quelle vis pour un complexe sur béton, longueurs et numéros "
+        "matériel disponibles, pré-perçage des panneaux durs, compatibilité de deux produits. Prix, stock et commandes : "
+        "Webshop SFS ; calcul au vent : Roof Calculator. Exemple : « Quelle douille pour un complexe de 250 mm sur béton ? »",
+        "it": "Ciao! Sono l'assistente SFS per il fissaggio di tetti piani (Apertus). Rispondo a domande su fissaggi, "
+        "boccole e piastre SFS, solo dalla documentazione SFS e sempre con documento e pagina: ad es. quale boccola e "
+        "quale vite per un pacchetto su calcestruzzo, lunghezze e numeri materiale disponibili, preforatura dei pannelli "
+        "rigidi o se due prodotti sono compatibili. Prezzi, magazzino e ordini: Webshop SFS; calcolo del vento: Roof "
+        "Calculator. Esempio: «Quale boccola per un pacchetto di 250 mm su calcestruzzo?»",
+    },
+    "meta_memory": {
+        "de": "Ich beantworte jede Frage für sich und speichere keinen Gesprächsverlauf. Bitte nennen Sie in jeder Frage "
+        "das Produkt (Bezeichnung oder Materialnummer) und, falls relevant, Untergrund und Aufbaudicke.",
+        "en": "I answer each question on its own and keep no conversation history. Please include the product (code or "
+        "material number) and, where relevant, the substrate and build-up thickness in every question.",
+        "fr": "Je réponds à chaque question séparément et ne garde pas d'historique de conversation. Merci d'indiquer dans "
+        "chaque question le produit (désignation ou numéro matériel) et, si nécessaire, le support et l'épaisseur du complexe.",
+        "it": "Rispondo a ogni domanda separatamente e non conservo la cronologia della conversazione. Indicate in ogni "
+        "domanda il prodotto (designazione o numero materiale) e, se serve, il supporto e lo spessore del pacchetto.",
+    },
+    "meta_thanks": {
+        "de": "Gern geschehen! Fragen Sie jederzeit zu SFS Flachdachbefestigung.",
+        "en": "You're welcome! Ask me anything about SFS flat-roof fastening.",
+        "fr": "Avec plaisir ! N'hésitez pas pour toute question sur la fixation de toitures plates SFS.",
+        "it": "Prego! Chiedetemi pure qualsiasi cosa sul fissaggio di tetti piani SFS.",
+    },
     "off_topic": {
         "de": "Ich beantworte nur Fragen zur SFS Flachdachbefestigung (Befestiger, Tüllen, Lastverteilteller, "
         "Untergründe, Verarbeitung) auf Basis der SFS-Unterlagen.",
