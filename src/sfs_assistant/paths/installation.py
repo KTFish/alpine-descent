@@ -23,7 +23,11 @@ from .guards import foreign
 _ASK = re.compile(r"drehzahl|rpm|u/min|tr/min|tours?[ /]*(?:par )?min|vitesse de rotation|giri|velocità di rotazione|gerät|maschine|schrauber|setzger|bohrhammer|akku|"
                   r"screwdriver|impact|visseuse|perforat|avvitatore|trapano|\btools? (?:to|for) (?:set|install)|"
                   r"wie setze|wie wird .{0,30} gesetzt|how (?:do i|to) (?:set|install|fix)|comment (?:poser|fixer)|"
-                  r"come (?:posare|fissare)|installation|montage|verarbeitung|recommend", re.I)
+                  r"come (?:posare|fissare)|installation|montage|verarbeitung|recommend|"
+                  # "Can I install TIA-T25-6,3 with a normal drill?" was refused (loop round 96)
+                  # (only "with a drill": "drill bit diameter" is the application table, "install on timber" too)
+                  r"\bwith an? (?:\w+ )?drill\b|mit (?:einer |der |meiner )?(?:\w+ )?bohrmaschine|"
+                  r"avec une (?:\w+ )?perceuse|con (?:un |il )?trapano", re.I)
 
 _RPM = re.compile(r"(?:(Steel|Timber and Concrete|Timber|Concrete):\s*)?(\d+[–-]\d+)\s*rpm")
 SUB = {

@@ -26,7 +26,11 @@ from .base import Draft
 AVAILABILITY = re.compile(
     r"(gibt\W?s\b.{0,40}\bnoch|gibt es\b.{0,40}\bnoch|"
     r"noch (?:lieferbar|erhältlich|verfügbar|im sortiment|im programm|zu haben|bestellbar|zu bekommen|angeboten)|"
-    r"noch bestell\w*|bestell\w* möglich|nicht mehr (?:lieferbar|erhältlich|verfügbar|im)|"
+    r"noch bestell\w*|bestell\w* möglich|noch (?:verwenden|nehmen|einsetzen|benutzen|verbauen)|still use|"
+    r"encore utiliser|ancora usare|"
+    # "Was ist der Nachfolger der R45?" / "Welche Tülle ersetzt die RP45x100?" (loop round 82 refused / asked back)
+    r"nachfolge\w*|ersetzt (?:die|den|das)\b|successor|replaces (?:the )?\w|successeur|remplace (?:la|le|les)\b|"
+    r"successore|sostituisce|nicht mehr (?:lieferbar|erhältlich|verfügbar|im)|"
     r"ausgelaufen|still (?:available|sold|offered|in the range|on offer|made|produced|supplied|exist)|"
     r"can (?:i|we|you) still (?:order|buy|get)|discontinued|no longer (?:available|sold|offered)|"
     r"toujours (?:disponible|vendu|proposé|au catalogue|fabriqué)|"
@@ -40,7 +44,8 @@ AVAILABILITY = re.compile(
     re.I,
 )
 
-_TYPES = ("replace", "prune", "rename")
+_SUCCESSOR = re.compile(r"nachfolge|ersetzt|successor|replaces|successeur|remplace|successore|sostituisce", re.I)
+_TYPES = ("replace", "prune", "rename", "code_change")  # code_change: a new code, worded as a rename (round 81: RP45)
 
 TEXT = {
     "replace": {
@@ -203,7 +208,11 @@ def availability_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft |
         ev_text = f"{old} | {r['change_type']} | {new} | {date} | \"{r.get('quote') or ''}\""
         ev = EvidenceItem(id=f"E{i}", kind="row", source=src, text=ev_text, table="supersession", row=r)
         kind = "replace_sheet" if r["change_type"] == "replace" and not r.get("memo_id") else r["change_type"]
+        kind = "rename" if kind == "code_change" else kind
         s = TEXT[kind][lang].format(old=old, new=new, date=date)
+        if _SUCCESSOR.search(question):
+            # "What is the successor of X?" is not a yes/no question: no leading "No."
+            s = s.split(". ", 1)[1] if s.startswith(("Nein. ", "No. ", "Non. ")) else s
         d.evidence.append(ev)
         d.claims.append(Claim(text=s, evidence_ids=[ev.id], quote=ev_text))
         d.sentences.append(f"{s} ({src.label}).")

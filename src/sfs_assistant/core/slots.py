@@ -40,7 +40,8 @@ _BUILDUP = re.compile(
     r"isolamento|isolation|isolant|insulation|[a-zäöüß]*dämmung|eps|xps|pir|pur|mineralwolle|steinwolle)"
     r"\D{0,15}(\d{2,3})\s*mm"
     # bare number right after the term, no unit: "Aufbau 150", "CL 125" (not part of a code or a longer number)
-    r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore)\s*(?:von|of|de|di|=|:)?\s*(\d{2,3})(?![\d×x]|[,.]\d)"
+    r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore|[a-zäöüß]*dämmung|insulation|isolant|"
+    r"isolamento)\s*(?:von|of|de|di|=|:)?\s*([1-9]\d{1,2})(?![\d×x]|[,.]\d)"  # "Dämmung 200" (round 73), not "035" (WLG)
     # site German: "140er Dämmung", "200er Aufbau"
     r"|\b(\d{2,3})er\s*(?:[a-zäöüß]*dämmung|aufbau|dachaufbau|isolierung|platte)"
     # "Welche Länge IR2-4,8 für 200 mm auf Holz?": a thickness followed by the substrate is the build-up (loop round
@@ -66,7 +67,9 @@ _DEFINE = re.compile(
     r"what (?:does|is meant by) .{0,30}(?:mean|stand for)|"
     r"\bmeaning of\b|que (?:signifie|veut dire)|cosa (?:significa|vuol dire)|che cosa si intende|"
     # "Was ist eine Klemmlänge?" got the sizing clarify (loop round 24)
-    r"^\W*(?:was ist (?:eine?|die|der|das)|what is (?:a|an|the)|qu'est-ce qu'une?|cos'è (?:una?|la|il|lo))\s+"
+    # "Qu'est-ce que la longueur de serrage?" got the sizing clarify (loop round 107)
+    r"^\W*(?:was ist (?:eine?|die|der|das)|what is (?:a|an|the)|qu'est[- ]ce qu'une?|qu'est[- ]ce que (?:la|le|l')|"
+    r"(?:che )?cos'è (?:una?|la|il|lo|l'))\s*"
     r"(?:klemmlänge|clamping length|longueur de serrage|lunghezza di serraggio|cl|setztiefe|setting depth|"
     # "Was ist ein Lastverteilteller?" got the sizing clarify (loop round 58)
     r"lastverteilteller|teller|tülle|stress plate|sleeve|plaquette(?: de répartition)?|douille|boccola|piastra|"
@@ -97,7 +100,7 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
                                 r"stück (?:im|pro|per) (?:karton|packung|paket)|wie viele? stück|how many (?:pieces|pcs)|"
                                 r"pieces per (?:box|pack)|pcs per|par carton|combien de pi|pezzi per|quanti pezzi|"
                                 # "IR2-M-4,8x100 magaziniert, wieviel pro Karton?" was refused (loop round 54)
-                                r"(?:pro|je|im|per|in einer|in der) (?:karton|packung|schachtel|box)|wie ?viel\w* (?:sind )?(?:im|pro|in)|"
+                                r"(?:pro|je|im|per|in einer|in der|in einem|in a|par|dans un|in un|per) (?:karton|packung|schachtel|box|carton|scatola|confezione)|wie ?viel\w* (?:sind )?(?:im|pro|in)|"
                                 r"codice|länge|lengths?|longueur|lunghezz|verpackungseinheit|\bve\b|\bpu\b|"
                                 r"packaging|bis zu welcher", re.I)),
     # plates/washers too ("Welche Unterlegscheibe für isofast auf Holz mit 120 mm?" refused, loop round 20)
@@ -171,7 +174,16 @@ def extract(text: str, slots: Slots) -> Slots:
     m = _BUILDUP.search(cm_to_mm(text))
     if m:
         slots.build_up_mm = int(next(g for g in m.groups() if g))
+    s = _LAYERS.search(cm_to_mm(text))
+    if s and _LAYER_WORD.search(text):
+        # "2 Lagen Dämmung, 100 + 80 mm": the layers add up to the build-up (loop round 83 asked for it)
+        slots.build_up_mm = sum(int(g) for g in s.groups() if g)
     return slots
+
+
+_LAYERS = re.compile(r"\b([1-9]\d{1,2})\s*(?:mm)?\s*\+\s*([1-9]\d{1,2})\s*(?:mm)?(?:\s*\+\s*([1-9]\d{1,2})\s*mm)?"
+                     r"(?![\d,.])")
+_LAYER_WORD = re.compile(r"lage|schicht|dämm|layer|insulation|couche|isolant|strat|isolamento|aufbau|build", re.I)
 
 
 def qtype(text: str) -> QType:

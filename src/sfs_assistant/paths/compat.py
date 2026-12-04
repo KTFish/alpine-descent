@@ -141,7 +141,14 @@ def _matrix_answer(res: list[codes.Resolved], lang: Lang) -> Draft | None:
 _PLATE_W = re.compile(r"teller|scheibe|stress plate|\bplates?\b|washer|plaquette|rondelle|piastr|rondell", re.I)
 _SLEEVE_W = re.compile(r"tülle|sleeve|douille|boccol|hülse", re.I)
 _WHICH_GOES = re.compile(r"(?:welche|which|what|quel|quale)\w*\b.{0,40}(?:pass|fit|go(?:es)? with|combin|kombin|"
-                         r"\bzu[rm]?\b|\bwith\b|avec|\bcon\b|abbin|va\b|vont|vanno|gehör)", re.I)
+                         r"\bzu[rm]?\b|\bwith\b|avec|\bcon\b|abbin|va\b|vont|vanno|gehör)"
+                         # "Teller für BS-4,8x140 auf Stahl 120 mm?" (loop round 89 got an RAG thread-length answer)
+                         r"|^\W*(?:teller|lastverteilteller|tülle\w*|sleeves?|stress plates?|plates?|plaquettes?|douilles?|"
+                         r"piastr[ae]|boccol[ae])\s+(?:für|zu[rm]?|for|pour|per)\b"
+                         # "Quale piastra per IR2-4,8?" (loop round 95 asked for substrate and build-up)
+                         r"|\b(?:welche\w*|which|what|quel\w*|quale)\s+(?:teller|lastverteilteller|tülle\w*|sleeves?|"
+                         r"stress plates?|plates?|plaquettes?|douilles?|piastr[ae]|boccol[ae])\s+(?:für|zu[rm]?|for|pour|"
+                         r"per)\b", re.I)
 PARTNERS = {
     "de": "{p} ist kombinierbar mit: {lst}",
     "en": "{p} can be combined with: {lst}",
@@ -149,6 +156,35 @@ PARTNERS = {
     "it": "{p} si combina con: {lst}",
 }
 _SUB_MX = {"steel": "steel", "timber": "timber", "concrete": "concrete", "aerated": "aerated"}
+
+NO_KIND = {
+    "de": "Nicht dokumentiert: Im Produktdatenblatt von {p} ist keine {k} aufgeführt; dort genannte Kombinationsprodukte: {lst}",
+    "en": "Not documented: the product sheet of {p} lists no {k}; the products it lists to combine with: {lst}",
+    "fr": "Non documenté : la fiche produit de {p} ne mentionne aucune {k} ; produits à combiner indiqués : {lst}",
+    "it": "Non documentato: la scheda prodotto di {p} non indica alcuna {k}; prodotti da combinare indicati: {lst}",
+}
+_KIND_W = {"sleeve": {"de": "Tülle", "en": "sleeve", "fr": "douille", "it": "boccola"},
+           "stress plate": {"de": "Teller", "en": "stress plate", "fr": "plaquette", "it": "piastra"}}
+
+
+def _no_kind(a: Any, va: list[str], want: str, lang: Lang) -> Draft | None:
+    """The sheet lists partners, but none of the asked kind ("Welche Tülle für TPR-6,3?" asked for substrate and
+    build-up, loop round 112: the rivet's sheet lists stress plates only)."""
+    rows = [dict(r) for r in facts._q(f"SELECT * FROM combine_with WHERE family_key IN ({','.join('?' * len(va))})",
+                                      tuple(va))]
+    parts = [r for r in rows if (r["partner_type"] or "") in ("sleeve", "stress plate")]
+    if not parts or any((r["partner_type"] or "") == want for r in rows):
+        return None
+    ev = _row_evidence("E1", rows[0], "combine_with", f"{rows[0]['family_code']} products to combine with: "
+                       + "; ".join(f"{r['partner_code']} ({r['partner_type']})" for r in rows))
+    lst = ", ".join(dict.fromkeys(r["partner_code"] for r in parts))
+    txt = NO_KIND[lang].format(p=rows[0]["family_code"], k=_KIND_W[want][lang], lst=lst)
+    d = Draft(route="template", confidence="Mittel")
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} {_cite(ev)}.")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    d.refusal_category = "not_documented"
+    return d
 
 
 def partners_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
@@ -175,7 +211,7 @@ def partners_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> 
         if sl.substrate in _SUB_MX:
             mx = [r for r in mx if _SUB_MX[sl.substrate] in (r["substrate"] or "").lower()]
         if not mx:
-            return None
+            return _no_kind(a, va, want, lang)
         lst = list(dict.fromkeys(r["component_code"] for r in mx))
         src = facts.source_for(mx[0]["doc_id"], mx[0]["page"], mx[0]["page_pdf"])
         from ..core.types import EvidenceItem
@@ -183,7 +219,9 @@ def partners_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> 
         ev = EvidenceItem(id="E1", kind="row", source=src, table="system_matrix", score=1.0, row=mx[0],
                           text=f"{a.surface} marked: " + " | ".join(f"{r['substrate']}: {r['component_code']}" for r in mx))
         label = f"({src.label})"
-    txt = PARTNERS[lang].format(p=a.surface, lst=", ".join(lst[:8]) + (", …" if len(lst) > 8 else ""))
+    # the sheet's partners hold for the family: "BS-4,8 …", not "BS-4,8x140 …" (loop round 89)
+    fam_code = (rows[0]["family_code"] if rows else None) or a.surface
+    txt = PARTNERS[lang].format(p=fam_code, lst=", ".join(lst[:8]) + (", …" if len(lst) > 8 else ""))
     d = Draft(route="template", confidence="Hoch")
     d.evidence.append(ev)
     d.sentences.append(f"{txt} {label}.")

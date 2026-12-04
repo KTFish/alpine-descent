@@ -164,7 +164,9 @@ _TOKENS = re.compile(r"[A-Z][A-Za-z]*-[\w,./×x-]*\d[\w,./×x-]*|\d+(?:[.,]\d+)?
 
 
 def _tokens(text: str) -> list[str]:
-    return sorted(t.replace(",", ".") for t in _TOKENS.findall(text))
+    # list punctuation is not part of a code: "ZVK-4,8×L×L," before "and" but not before "und" (loop round 80 kept an
+    # English answer to a German question)
+    return sorted(t.rstrip(",./-").replace(",", ".") for t in _TOKENS.findall(text))
 
 
 def translate_claims(claims: list[Claim], lang: Lang, evidence: list[EvidenceItem] | None = None) -> tuple[int, float]:

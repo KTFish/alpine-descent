@@ -21,7 +21,7 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
         "into", "ok", "still", "sold", "timber", "deck", "setting", "depth", "cover", "board", "sleeves", "yet", "pieces", "box", "much", "many", "my", "roof", "plate", "need", "it", "this", "there", "any", "lengths",
         "the", "what", "which", "is", "for", "with", "can", "i", "use", "on", "does", "do", "of", "and", "to",
         "how", "where", "are", "in", "available", "difference", "between", "sleeve", "screw", "fastener",
-        "wood", "concrete", "price", "length",
+        "wood", "concrete", "price", "length", "exist", "exists",
     ),
     "fr": (
         "salut", "bonjour", "merci", "va", "tu", "vous", "peux", "pouvez", "faire", "qui", "es", "êtes", "aide",
@@ -37,6 +37,7 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
         "il", "lo", "gli", "è", "qual", "quale", "per", "con", "della", "del", "di", "su", "una", "un", "che",
         "valore", "estrazione", "calcestruzzo", "legno", "vite", "boccola", "prezzo", "posso", "sono",
         "cosa", "significa", "vuol", "dove", "perché",  # "Cosa significa CL?" scored 0 -> German
+        "esiste", "esistono", "disponibile", "disponibili", "quali", "anche", "ho", "codice",  # "Esiste RP50x400n?" -> German (loop round 114)
         "serve", "servono", "usa", "alla", "sulla", "questa", "questo",  # "A cosa serve la …?" tied with FR "la"
     ),
 }

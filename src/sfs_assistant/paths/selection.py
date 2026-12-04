@@ -8,6 +8,7 @@ A table can continue over several pages, so tables are grouped by header, not by
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections import defaultdict
 from typing import Any
@@ -26,8 +27,12 @@ SUBSTRATE_DE = {
     "timber": ("Holz",),
     "steel": ("Stahlprofiltafeln", "Stahlprofiltaflen"),
     "aerated": ("Porenbeton",),
+    # the slot says "concrete" for "Bimsbeton"; _selection switches to these tables (loop round 123 got a clarify)
+    "pumice": ("Bimsbeton",),
 }
+_PUMICE_Q = re.compile(r"bims|pumice|ponce|pomice", re.I)
 SUB_NAME = {
+    "pumice": {"de": "Bimsbeton", "en": "pumice concrete", "fr": "béton de ponce", "it": "calcestruzzo di pomice"},
     "concrete": {"de": "Beton", "en": "concrete", "fr": "béton", "it": "calcestruzzo"},
     "timber": {"de": "Holz", "en": "timber", "fr": "bois", "it": "legno"},
     "steel": {"de": "Stahltrapezblech", "en": "steel deck", "fr": "tôle d'acier", "it": "lamiera grecata"},
@@ -75,6 +80,8 @@ def _hints(question: str, pr: PremiseResult) -> set[str]:
         hints.add(codes.key(tok))
     return {h for h in hints if h}
 
+_SLEEVE_ASK = re.compile(r"tülle|sleeve|douille|boccol|hülse", re.I)
+
 
 def _group_key(r: dict[str, Any]) -> tuple[Any, ...]:
     var = re.sub(r";?\s*CL min \d+ mm", "", r.get("variant") or "").strip()
@@ -85,7 +92,8 @@ def _matches_hint(g: tuple[Any, ...], hints: set[str]) -> bool:
     fam_keys = [codes.key(x) for x in (g[1] or "", g[2] or "", g[3] or "") if x]
     for h in hints:
         for fk in fam_keys:
-            if fk == h or fk.startswith(h) and (len(fk) == len(h) or not fk[len(h)].isalpha() or fk[len(h)] == "T" and h in ("TI", "TIA")):
+            # "douille RP50": the n-suffix successor RP50n is the table's family (loop round 95 said "not in tables")
+            if fk == h or fk == h + "N" or fk.startswith(h) and (len(fk) == len(h) or not fk[len(h)].isalpha() or fk[len(h)] == "T" and h in ("TI", "TIA")):
                 return True
     return False
 
@@ -270,6 +278,8 @@ def _not_in_tables(asked: str, groups: dict[tuple[Any, ...], list[dict[str, Any]
 
 
 def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed: set[str] | None = None) -> Draft | None:
+    if sl.substrate == "concrete" and _PUMICE_Q.search(question):
+        sl = dataclasses.replace(sl, substrate="pumice")
     subs = SUBSTRATE_DE.get(sl.substrate or "")
     if not subs:
         return None
@@ -382,18 +392,35 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
         return d
 
     cl = sl.build_up_mm
+    if SLEEVE_WORD.search(question.lower()) and not _NO_SLEEVE.search(question):
+        # "Welche Tülle passt zur BS-4,8x80 bei 150 mm?" also got the plate tables, which have no sleeve (round 88)
+        cand = [g for g in cand if g[2]] or cand
+    # a fastener named with its length: its own row, not the table's default length (round 88 asked BS-4,8x80 and
+    # got the BS-4,8x70 row)
+    own = {codes.key(r.surface) for r in pr.resolved if r.exists and re.search(r"[x×X]\s?\d{2,3}", r.surface)}
+    # fasteners only: a plate is named with its size ("IR-82x40") and is not a fastener row (C34 SY-013 got a
+    # "the requested IR-82x40 is not the combination" sentence next to the row that uses it)
+    fast_keys = {codes.key(p) for g in cand for r in groups[g] for p in (r.get("fastener_code") or "").split("/")}
+    own &= fast_keys
+
+    def fits(r: dict[str, Any]) -> bool:
+        cmax = r["cl_max_mm"]
+        if cmax is None or cmax < cl:
+            return False
+        m = re.search(r"CL min (\d+) mm", r.get("variant") or "")
+        return not (m and int(m.group(1)) > cl)
+
     hits = []
     for g in cand:
-        best = None
-        for r in sorted(groups[g], key=lambda x: x["cl_max_mm"] or 0):
-            cmax = r["cl_max_mm"]
-            if cmax is None or cmax < cl:
-                continue
-            m = re.search(r"CL min (\d+) mm", r.get("variant") or "")
-            if m and int(m.group(1)) > cl:
-                continue
-            best = r
-            break
+        rows_g = sorted(groups[g], key=lambda x: x["cl_max_mm"] or 0)
+        ordered = [r for r in rows_g if fits(r)]
+        # a row covers (previous row's CL, its CL]: "RP50x330n + BS-4,8x100 up to CL 385" is not a CL 300 answer
+        # (round 89); the named fastener's row counts only when the asked CL lies in its own range
+        lower = {id(r): max((x["cl_max_mm"] for x in rows_g if x["cl_max_mm"] is not None and x["cl_max_mm"] < (r["cl_max_mm"] or 0)),
+                            default=None) for r in ordered}
+        mine = [r for r in ordered if own & {codes.key(p) for p in (r.get("fastener_code") or "").split("/")}
+                and (lower[id(r)] is None or lower[id(r)] < cl)]
+        best = (mine or ordered or [None])[0]
         if best:
             hits.append((g, best))
     # loose vs pre-assembled: honour the user's wording; by default prefer loose combinations
@@ -406,7 +433,22 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     elif want_loose or any(not is_set(r) for _, r in hits):
         hits = [h for h in hits if not is_set(h[1])] or hits
     if not hits:
-        return None
+        # "Porenbeton 200 mm Dämmung isofast" was refused (loop round 77): every candidate table ends below the asked
+        # CL; say where each one ends, which is what the documents do say
+        tops = [(g, max(groups[g], key=lambda x: x["cl_max_mm"] or 0)) for g in cand[:4]]
+        if not cand or len(cand) > 4 or any((t["cl_max_mm"] or 0) >= cl for _, t in tops):
+            return None
+        for g, t in tops:
+            n += 1
+            ev = _row_evidence(f"E{n}", t, "cat_selection", _row_text(t))
+            d.evidence.append(ev)
+            txt = BEYOND[lang].format(cl=cl, sub=sub_name, combo=_combo_header(g, lang),
+                                      clmax=_fmt_dec(t["cl_max_mm"], lang))
+            d.sentences.append(f"{txt} {_cite(ev)}.")
+            d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+        d.confidence = "Hoch"
+        d.notes.append("no_buildup_question")
+        return d
     if len(hits) > 4:
         # too many documented options: do not dump tables, ask which fastener/system
         d = Draft(route="clarify", confidence="Mittel")
@@ -422,6 +464,13 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
         d.evidence.append(ev)
         d.sentences.append(f"{txt} {_cite(ev)}.")
         d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    used = {codes.key(p) for _, r in hits for p in (r.get("fastener_code") or "").split("/")}
+    asked = [x.surface for x in pr.resolved if codes.key(x.surface) in own]
+    if own and not own & used and asked and d.evidence:
+        # the named fastener is not the table's row for this CL: say so instead of silently swapping it (round 89)
+        txt = NOT_OWN[lang].format(f=asked[0], cl=cl)
+        d.sentences.append(txt + ".")
+        d.claims.append(Claim(text=txt, evidence_ids=[d.evidence[0].id], quote=d.evidence[0].text))
     if all("/" in (r.get("fastener_code") or "") for _, r in hits):
         fam = hits[0][0][1] or ""
         pg = facts._q(
@@ -437,14 +486,32 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     # several rows: ask which fastener/system, unless all rows share the sleeve/plate and only differ by the fastener
     # variant (carbon vs stainless steel): then both rows are the answer ("IR2-4,8x100 für 80 mm auf Stahl?")
     same_sleeve = len({(g[2], g[3]) for g, _ in hits}) == 1
-    if len(hits) > 1 and not same_sleeve:
+    # the fastener named and a sleeve asked for, every row a sleeve row of that fastener: the rows are the answer,
+    # "which fastener or system?" asks for what the question already says (loop round 122, TI-T25-6,3 + "Tülle")
+    one_fast = len({g[1] for g, _ in hits}) == 1 and all(g[2] for g, _ in hits) and \
+        any(_matches_hint(hits[0][0], {codes.key(r.family or r.key)}) for r in pr.resolved if r.family_known) and \
+        bool(_SLEEVE_ASK.search(question))
+    if len(hits) > 1 and not same_sleeve and not one_fast:
         d.clarifying_question = T["which"][lang]
     return d
 
 
+NOT_OWN = {
+    "de": "Die angefragte {f} ist in diesen Auswahltabellen nicht die Kombination für CL {cl} mm",
+    "en": "The requested {f} is not the combination listed for CL {cl} mm in these selection tables",
+    "fr": "La {f} demandée n'est pas la combinaison indiquée pour CL {cl} mm dans ces tableaux de sélection",
+    "it": "La {f} richiesta non è la combinazione indicata per CL {cl} mm in queste tabelle di selezione",
+}
+
 _NO_SLEEVE = re.compile(r"\b(?:ohne|without|sans|senza)\s+(?:\w+\s+)?(?:tülle|sleeve|douille|boccol)", re.I)
 
 # the largest / smallest documented clamping length of a combination
+BEYOND = {
+    "de": "Nicht dokumentiert für CL {cl} mm: Die Auswahltabelle {combo} auf {sub} reicht nur bis CL {clmax} mm",
+    "en": "Not documented for CL {cl} mm: the selection table {combo} on {sub} only goes up to CL {clmax} mm",
+    "fr": "Non documenté pour CL {cl} mm : le tableau de sélection {combo} sur {sub} ne va que jusqu'à CL {clmax} mm",
+    "it": "Non documentato per CL {cl} mm: la tabella di selezione {combo} su {sub} arriva solo fino a CL {clmax} mm",
+}
 _MAXCL = re.compile(r"(?:max\w*|größte\w*|grösste\w*|höchste\w*|longest|largest|plus grande|massim\w*)\W+(?:\w+\W+)?"
                     r"(?:klemmlänge|clamping length|cl\b|longueur de serrage|lunghezza di serraggio)|"
                     r"(?:klemmlänge|clamping length|longueur de serrage|lunghezza di serraggio)\W+(?:max\w*|massim\w*)|"
@@ -495,6 +562,149 @@ def _combo_row(r: dict[str, Any], lang: Lang) -> str:
     return s
 
 
+# ---- reverse lookup: "Für welche Dämmdicke ist die RP50x60n?" (loop round 86 refused it): a sleeve of a given length
+# is a row of the selection tables; its CL column says up to which build-up it is listed, per fastener
+_REV_ASK = re.compile(r"klemmlänge|aufbau|dämmdicke|dämmstärke|dämmung|build[- ]?up|clamping|insulation|\bcl\b|"
+                      r"épaisseur|isolant|complexe|spessore|isolamento|pacchetto|serrage|serraggio|"
+                      # "Welche Schraube für RP50x100n auf Beton?": the sleeve's own rows name the fastener (round 87)
+                      r"schraube|befestiger|screw|fastener|\bvis\b|fixation|\bvite\b|fissaggio", re.I)
+REV = {
+    "de": "{code} auf {sub} ({var}): {lst}",
+    "en": "{code} on {sub} ({var}): {lst}",
+    "fr": "{code} sur {sub} ({var}) : {lst}",
+    "it": "{code} su {sub} ({var}): {lst}",
+}
+REV_ITEM = {
+    "de": "mit {f} bis CL {cl} mm", "en": "with {f} up to CL {cl} mm",
+    "fr": "avec {f} jusqu'à CL {cl} mm", "it": "con {f} fino a CL {cl} mm",
+}
+_SUB_OF = {v: k for k, vs in SUBSTRATE_DE.items() for v in vs}
+
+SLEEVE_SUB = {
+    "de": "Laut Auswahltabellen für {sub} wird {s} mit diesen Befestigern kombiniert: {lst}",
+    "en": "Per the selection tables for {sub}, {s} is combined with these fasteners: {lst}",
+    "fr": "Selon les tableaux de sélection pour {sub}, {s} se combine avec ces fixations : {lst}",
+    "it": "Secondo le tabelle di selezione per {sub}, {s} si combina con questi fissaggi: {lst}",
+}
+SLEEVE_SUB_NO = {
+    "de": "Nicht dokumentiert: Die Auswahltabellen für {sub} enthalten {s} nicht",
+    "en": "Not documented: the selection tables for {sub} do not contain {s}",
+    "fr": "Non documenté : les tableaux de sélection pour {sub} ne contiennent pas {s}",
+    "it": "Non documentato: le tabelle di selezione per {sub} non contengono {s}",
+}
+SLEEVE_SUB_LENS = {"de": "; dort geführte Längen: {lst}", "en": "; lengths listed there: {lst}",
+                   "fr": " ; longueurs indiquées : {lst}", "it": "; lunghezze indicate: {lst}"}
+_SLEEVE_SUB_X = re.compile(r"montier|install|setz|bohr|drill|wie\b|how\b|comment\b|come\b|länge|length|longueur|"
+                           r"lunghezza|wert|value|valeur|valore|temperatur|abstand|distance", re.I)
+
+
+def sleeve_substrate_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
+    """A sleeve family and a substrate, nothing else ("RP50n auf Beton?" got an RAG product description,
+    "RP50x100n auf Beton?" a refusal; loop round 113): the fasteners the substrate's tables combine it with."""
+    if (sl.build_up_mm is not None or sl.substrate not in SUB_NAME or pr.issues or len(pr.resolved) != 1
+            or _SLEEVE_SUB_X.search(question) or len(question) > 80):
+        return None
+    r0 = pr.resolved[0]
+    fam = codes.strip_n(codes.key(r0.family or r0.surface))
+    rows = [dict(r) for r in facts._q("SELECT * FROM cat_selection WHERE catalogue='de' AND sleeve_family IS NOT NULL")]
+    mine = [r for r in rows if codes.strip_n(codes.key(r["sleeve_family"] or "")) == fam]
+    if not mine:
+        return None
+    on = [r for r in mine if _SUB_OF.get(r["substrate"]) == sl.substrate]
+    exact = [r for r in on if codes.key(r["sleeve_code"] or "") == codes.key(r0.surface)]
+    fam_on = on
+    if r0.exists and re.search(r"[x×X]\s?\d{2,3}", r0.surface):
+        on = exact  # "RP50x100n": that length's rows only (none -> not documented below)
+    sub = SUB_NAME[sl.substrate][lang]
+    d = Draft(route="template", confidence="Hoch")
+    if not on:
+        if sl.substrate not in {_SUB_OF.get(r["substrate"]) for r in rows}:
+            return None
+        txt = SLEEVE_SUB_NO[lang].format(sub=sub, s=r0.surface)
+        d.confidence = "Mittel"
+        if fam_on:
+            # the length is missing, the family is not: name the lengths the tables do list (loop round 121)
+            def _len(c: str) -> int:
+                m = re.search(r"[x×X]\s?(\d+)", c or "")
+                return int(m.group(1)) if m else 0
+            lens = sorted(dict.fromkeys(r["sleeve_code"] for r in fam_on if r["sleeve_code"]), key=_len)
+            ev = _row_evidence("E1", fam_on[0], "cat_selection", f"{sub}: " + ", ".join(lens))
+            d.evidence.append(ev)
+            txt += SLEEVE_SUB_LENS[lang].format(lst=", ".join(lens))
+            d.sentences.append(f"{txt} {_cite(ev)}.")
+            d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+            d.refusal_category = "not_documented"
+            return d
+        d.sentences.append(txt + ".")
+        d.claims.append(Claim(text=txt, evidence_ids=[], quote=""))
+        d.refusal_category = "not_documented"
+        return d
+    by_fam: dict[str, dict[str, Any]] = {}
+    for r in on:
+        if r["fastener_family"]:
+            by_fam.setdefault(r["fastener_family"], r)  # first table that names the fastener
+    parts, plain = [], []
+    for fam_f, r in list(by_fam.items())[:6]:
+        ev = _row_evidence(f"E{len(d.evidence) + 1}", r, "cat_selection", _header_text(_group_key(r)))
+        d.evidence.append(ev)
+        parts.append(f"{fam_f} {_cite(ev)}")
+        plain.append(fam_f)
+    txt = SLEEVE_SUB[lang].format(sub=sub, s=r0.surface, lst=", ".join(parts))
+    d.sentences.append(txt + ".")
+    d.claims.append(Claim(text=SLEEVE_SUB[lang].format(sub=sub, s=r0.surface, lst=", ".join(plain)),
+                          evidence_ids=[e.id for e in d.evidence], quote=" | ".join(e.text for e in d.evidence)))
+    return d
+
+
+def reverse_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
+    if sl.build_up_mm is not None or pr.issues or not _REV_ASK.search(question):
+        return None
+    exact = [r for r in pr.resolved if r.exists]
+    keys = {codes.key(r.surface) for r in exact}
+    rows = [dict(r) for r in facts._q("SELECT * FROM cat_selection WHERE catalogue='de' AND sleeve_code IS NOT NULL")]
+    sleeve = [r for r in rows if codes.key(r["sleeve_code"] or "") in keys]
+    if not sleeve or len({codes.key(r["sleeve_code"]) for r in sleeve}) != 1:
+        return None
+    # a named fastener with its length narrows the rows ("RP50x100n mit BS-4,8x70")
+    fast = [r for r in sleeve if any(codes.key(r["fastener_code"] or "").endswith(k) or k in
+                                     codes.key(r["fastener_code"] or "") for k in keys - {codes.key(sleeve[0]["sleeve_code"])})]
+    sleeve = fast or sleeve
+    if sl.substrate:
+        sleeve = [r for r in sleeve if _SUB_OF.get(r["substrate"]) == sl.substrate]
+    sleeve = [r for r in sleeve if _SUB_OF.get(r["substrate"])]
+    if not sleeve:
+        return None
+    by: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
+    for r in sleeve:
+        by[(r["substrate"], r["page"], r.get("variant") or "")].append(r)
+    if len(by) > 6:
+        # every substrate named the sleeve: the loose tables, one per substrate (round 86 "RP50x60n" has 13 tables)
+        loose = {k: v for k, v in by.items() if k[2] == "lose"}
+        first: dict[str, tuple[Any, ...]] = {}
+        for k in loose:
+            first.setdefault(k[0], k)
+        by = {k: loose[k] for k in first.values()}
+        if not by or len(by) > 6:
+            return None
+    d = Draft(route="template", confidence="Hoch")
+    for n, ((sub, _page, var), grp) in enumerate(by.items(), 1):
+        grp = sorted(grp, key=lambda x: x["cl_max_mm"] or 0)
+        top: dict[str, Any] = {}
+        for r in grp:  # sorted by CL: the last row of a fastener is the largest CL it is listed for
+            top[(r["fastener_code"] or "").split("/")[-1]] = r["cl_max_mm"]
+        items = [REV_ITEM[lang].format(f=f, cl=_fmt_dec(c, lang)) for f, c in top.items()]
+        ev = _row_evidence(f"E{n}", grp[-1], "cat_selection", " || ".join(_row_text(r) for r in grp))
+        d.evidence.append(ev)
+        txt = REV[lang].format(code=grp[0]["sleeve_code"], sub=SUB_NAME[_SUB_OF[sub]][lang],
+                               var=", ".join(_VARIANT.get(v.strip(), {}).get(lang, v.strip())
+                                            for v in var.replace(";", ",").split(",") if v.strip()),
+                               lst=", ".join(items))
+        d.sentences.append(f"{txt} {_cite(ev)}.")
+        d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    d.notes.append("no_buildup_question")
+    return d
+
+
 def _row_text(r: dict[str, Any]) -> str:
     return (
         f"{r['substrate']} | {r.get('fastener_family')} | {r.get('stress_plate') or ''} | {r.get('sleeve_family') or ''} | "
@@ -502,6 +712,50 @@ def _row_text(r: dict[str, Any]) -> str:
         f"art {r.get('sleeve_art') or ''} | fastener {r.get('fastener_code') or ''} PU {r.get('fastener_pu') or ''} "
         f"art {r.get('fastener_art') or ''}"
     )
+
+
+PAIR_TABLES = {  # not "PAIR": pair_answer below has its own (C35 SY-149 KeyError: the later one won)
+    "de": "Die Auswahltabellen kombinieren {a} mit {b}: {lst}",
+    "en": "The selection tables combine {a} with {b}: {lst}",
+    "fr": "Les tableaux de sélection combinent {a} avec {b} : {lst}",
+    "it": "Le tabelle di selezione combinano {a} con {b}: {lst}",
+}
+
+
+def pair_tables_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
+    """Two named products that one selection table combines ("TI-T25-6,3 mit FI-P-16,0?" got an RAG product
+    description, loop round 108). Positive answers only: a pair no table combines falls through as before."""
+    named = list({r.family: r for r in pr.resolved if r.family_known and r.family}.values())
+    if len(named) != 2 or pr.issues:
+        return None
+    from .compat import _NOT_PAIR
+
+    if _NOT_PAIR.search(question):
+        # "Hilti Dübel statt DT-4,8 mit den RP50n Tüllen?" (C35 SY-149): a substitute, not the named pair
+        return None
+    rows = [dict(r) for r in facts._q("SELECT * FROM cat_selection WHERE catalogue='de' ORDER BY page, cl_max_mm")]
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        if _SUB_OF.get(r["substrate"]):
+            groups[_group_key(r)].append(r)
+    both = [g for g in groups if all(_named_in(g, r) for r in named)]
+    if not both:
+        return None
+    d = Draft(route="template", confidence="Hoch")
+    parts, plain = [], []
+    for g in both[:4]:
+        r0 = groups[g][0]
+        ev = _row_evidence(f"E{len(d.evidence) + 1}", r0, "cat_selection", _header_text(g))
+        d.evidence.append(ev)
+        sub = SUB_NAME[_SUB_OF[r0["substrate"]]][lang]
+        parts.append(f"{_combo_header(g, lang)} – {sub} {_cite(ev)}")
+        plain.append(f"{_combo_header(g, lang)} – {sub}")
+    txt = PAIR_TABLES[lang].format(a=named[0].surface, b=named[1].surface, lst="; ".join(parts))
+    d.sentences.append(txt + ".")
+    d.claims.append(Claim(text=PAIR_TABLES[lang].format(a=named[0].surface, b=named[1].surface, lst="; ".join(plain)),
+                          evidence_ids=[e.id for e in d.evidence], quote=" | ".join(e.text for e in d.evidence)))
+    d.notes.append("no_buildup_question")
+    return d
 
 
 def _header_text(g: tuple[Any, ...]) -> str:

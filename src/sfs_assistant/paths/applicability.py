@@ -91,7 +91,8 @@ _DASH = {"de": "im Datenblatt kein Wert angegeben (–)", "en": "no value given 
 _NOT_LISTED = {"de": "für diesen Untergrund im Datenblatt nicht angegeben", "en": "not given in the sheet for this substrate",
                "fr": "non indiqué dans la fiche pour ce support", "it": "non indicato nella scheda per questo supporto"}
 _HOLE_DEPTH = re.compile(r"bohrloch|lochtiefe|hole depth|depth of (?:the )?(?:pilot )?hole|profondeur du trou|"
-                         r"profondità del foro|wie tief|profond\w* (?:il |le |du |del )?(?:foro|trou)", re.I)
+                         r"profondità del foro|wie tief|profond\w* (?:il |le |du |del )?(?:foro|trou)|"
+                         r"bohrtiefe|drill(?:ing)? depth|profondeur de perçage|profondità di foratura", re.I)  # r97
 # a starred pre-drill diameter has a footnote on the sheet (local conditions may need another diameter): it is
 # kept, so the value is not read as absolute (loop round 36)
 _STAR = {"de": "örtliche Bedingungen können einen anderen Bohrdurchmesser erfordern",
@@ -234,7 +235,8 @@ _PREP_SUB = re.compile(r"\b(?:in|auf|für|on|into|for|dans|sur|pour|en|su|nel|ne
 
 
 _VALUE = re.compile(r"durchmesser|diameter|diamètre|diametro|setztiefe|setting depth|wie tief|how deep|profond|"
-                    r"bohrloch|pilot hole|bohrlochtiefe|einschraubtiefe|embedment", re.I)
+                    r"bohrloch|pilot hole|bohrlochtiefe|einschraubtiefe|embedment|"
+                    r"bohrtiefe|drill(?:ing)? depth|hole depth|profondeur de perçage|profondità di foratura", re.I)  # r97
 
 
 CL_MEANS = {
@@ -379,8 +381,13 @@ def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang
     from .selection import _SHEET
 
     # a bare "SF-4,8 auf 0,6 mm Blech?" asks the same as "… ok?" (loop round 28 refused it)
-    intent = _INTENT.search(question) or (sl.substrate == "steel" and _SHEET.search(question))
-    if sl.substrate not in SUB_NAME or pr.issues or (not force and (not intent or _NOT_APPLIC.search(question))):
+    # a value of the sheet's Application table ("Which drill bit diameter for DT-4,8?" was refused, loop round 96)
+    intent = (_INTENT.search(question) or (sl.substrate == "steel" and _SHEET.search(question))
+              or _VALUE.search(question))
+    na = _NOT_APPLIC.search(question)
+    if na and na.group(0).lower().startswith("bit") and _VALUE.search(question):
+        na = None  # "drill bit diameter" is the pre-drill diameter of the Application table (loop round 96)
+    if sl.substrate not in SUB_NAME or pr.issues or (not force and (not intent or na)):
         return None
     if foreign(question):
         return None
@@ -390,7 +397,21 @@ def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang
     fam = next(iter(fams))
     rows = facts.application_rows(fam) if hasattr(facts, "application_rows") else []
     rows = rows or [dict(r) for r in facts._q("SELECT * FROM product_application WHERE family_key=?", (fam,))]
+    raw = [r for r in rows if (r["substrate"] or "").strip()]
     rows = [r for r in rows if _slot(r["substrate"])]
+    if not rows and raw and not _VALUE.search(question):
+        # the sheet names only a non-standard application ("Critical substrate"): say so instead of an RAG product
+        # description ("Is TPR-6,3 suitable for aerated concrete?", loop round 79)
+        p = raw[0]["family_code"]
+        names = list(dict.fromkeys((r["substrate"] or "").strip() for r in raw))
+        txt = RAW_NO[lang].format(p=p, lst=", ".join(names), sub=SUB_NAME[sl.substrate][lang])
+        d = Draft(route="template", confidence="Mittel")
+        d.refusal_category = "not_documented"
+        ev = _row_evidence("E1", raw[0], "product_application", f"{p} application: " + "; ".join(names))
+        d.evidence.append(ev)
+        d.sentences.append(f"{txt} {_cite(ev)}.")
+        d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+        return d
     if not rows:
         # no Application table (no product sheet of its own): the catalogue product index marks (ingest/visual.py)
         return _index_answer(question, sl, fam, lang)
@@ -440,6 +461,12 @@ def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang
     return d
 
 
+RAW_NO = {
+    "de": "Nicht eindeutig dokumentiert: Das Produktdatenblatt nennt für {p} als Anwendung nur „{lst}“; {sub} wird nicht ausdrücklich genannt",
+    "en": "Not explicitly documented: the {p} product sheet names only \u201c{lst}\u201d as application; {sub} is not named explicitly",
+    "fr": "Pas explicitement documenté : la fiche produit {p} indique seulement « {lst} » comme application ; {sub} n'est pas mentionné explicitement",
+    "it": "Non documentato esplicitamente: la scheda prodotto {p} indica come applicazione solo «{lst}»; {sub} non è menzionato esplicitamente",
+}
 IDX_SUB = {**SUB_NAME,
            "pumice": {"de": "Bimsbeton", "en": "pumice concrete", "fr": "béton de ponce", "it": "calcestruzzo di pomice"},
            "critical": {"de": "kritische Untergründe", "en": "critical substrates", "fr": "supports critiques",
@@ -532,15 +559,70 @@ OVER = {
 }
 
 
+_DECK_T = re.compile(r"(?:holz\w*|osb|sperrholz|schalung|brett\w*|plywood|timber|wood|planch\w*|bois|legno|"
+                     r"beton\w*|concrete|béton|calcestruzzo)\s*(?:thickness|dicke|stärke|épaisseur|spessore)?\s*(?:von|of|de|di|mit|with)?\s*"
+                     r"(\d{1,3}(?:[,.]\d)?)\s*mm|"
+                     r"(\d{1,3}(?:[,.]\d)?)\s*mm\s*(?:dicke[rsn]?\s+|starke[rsn]?\s+|thick\s+)?(?:holz\w*|osb|sperrholz|"
+                     r"schalung|plywood|timber|bois|legno|beton\w*|concrete|béton|calcestruzzo)", re.I)
+# the tool, not the hole: "Bohrschrauber Drehzahl für Beton?" is not asking for pre-drill diameters
+_DRILL_TOOL = re.compile(r"schrauber|drehzahl|\brpm\b|tours|giri|akku|cordless|visseuse|avvitatore|drehmoment|torque|"
+                         r"couple|coppia|setzger|bohrmaschine|drilling machine|perceuse|trapano", re.I)
+# drilling THROUGH a sleeve / plate / membrane is a procedure question, not the substrate's pre-drill diameters
+# (C36 SY-045 "Posso forare attraverso la tulle nel calcestruzzo?" got the per-fastener diameter list: FP)
+_DRILL_THROUGH = re.compile(r"\b(?:durch|through|attraverso|à travers|a travers|tra(?:mite)?)\b|"
+                            r"tülle|sleeve|douille|boccol|tulle|teller|plate|plaquette|piastr|membran|bahn", re.I)
+DRILL_LEAD = {
+    "all": {
+        "de": "Für {sub} nennen alle hier dokumentierten Produktdatenblätter einen Bohrdurchmesser (vorbohren)",
+        "en": "For {sub}, every product sheet documented here gives a pre-drill diameter (pre-drilling)",
+        "fr": "Pour {sub}, toutes les fiches produit documentées ici indiquent un diamètre de pré-perçage",
+        "it": "Per {sub}, tutte le schede prodotto qui documentate indicano un diametro di preforo",
+    },
+    "none": {
+        "de": "Für {sub} nennen die hier dokumentierten Produktdatenblätter keinen Bohrdurchmesser",
+        "en": "For {sub}, the product sheets documented here give no pre-drill diameter",
+        "fr": "Pour {sub}, les fiches produit documentées ici n'indiquent aucun diamètre de pré-perçage",
+        "it": "Per {sub}, le schede prodotto qui documentate non indicano alcun diametro di preforo",
+    },
+}
+T_CMP = {
+    "some": {
+        "de": "Mit {t} mm Dicke erfüllen laut Produktdatenblatt nur diese Befestiger für {sub} die Mindestdicke: {lst}",
+        "en": "With {t} mm, only these fasteners meet the minimum thickness for {sub} per their product sheets: {lst}",
+        "fr": "Avec {t} mm, seules ces fixations respectent l'épaisseur minimale pour {sub} selon leur fiche produit : {lst}",
+        "it": "Con {t} mm, solo questi fissaggi rispettano lo spessore minimo per {sub} secondo la scheda prodotto: {lst}",
+    },
+    "below": {
+        "de": "Nicht dokumentiert: {t} mm liegt unter der Mindestdicke aller hier dokumentierten Befestiger für {sub}",
+        "en": "Not documented: {t} mm is below the minimum thickness of every fastener documented here for {sub}",
+        "fr": "Non documenté : {t} mm est inférieur à l'épaisseur minimale de toutes les fixations documentées ici pour {sub}",
+        "it": "Non documentato: {t} mm è inferiore allo spessore minimo di tutti i fissaggi qui documentati per {sub}",
+    },
+    "ok": {
+        "de": "{t} mm erfüllt die Mindestdicke der hier dokumentierten Befestiger für {sub}",
+        "en": "{t} mm meets the minimum thickness of the fasteners documented here for {sub}",
+        "fr": "{t} mm respecte l'épaisseur minimale des fixations documentées ici pour {sub}",
+        "it": "{t} mm rispetta lo spessore minimo dei fissaggi qui documentati per {sub}",
+    },
+}
+
+
 def overview_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
-    if pr.resolved or sl.substrate not in SUB_NAME or not _ATTR.search(question) or foreign(question):
+    # "Brauche ich bei OSB 15 mm eine andere Schraube?" / "Kann ich in Sperrholz 12 mm befestigen?" name a deck
+    # thickness and no product (loop round 104 asked back / refused): the minimum thicknesses answer it
+    dt = _DECK_T.search(question) if sl.substrate in ("timber", "concrete") and sl.build_up_mm is None else None
+    # "Muss ich bei Porenbeton vorbohren?" got an RAG "must pre-drill" from the concrete row of TS-6,0 (loop round
+    # 116, the sheet's aerated row has "–"): the substrate's pre-drill values per fastener, as the sheets give them
+    drill = bool(_ASKS_DRILL.search(question)) and not dt and not _DRILL_TOOL.search(question) \
+        and not _DRILL_THROUGH.search(question)
+    if pr.resolved or sl.substrate not in SUB_NAME or not (_ATTR.search(question) or dt or drill) or foreign(question):
         return None
     groups: dict[str, list[dict[str, Any]]] = {}
     for r in facts._q("SELECT * FROM product_application ORDER BY family_code"):
         r = dict(r)
         if _slot(r["substrate"]) != sl.substrate:
             continue
-        det = _det({**r, "extra": "{}"}, lang)
+        det = _det(r, lang, question) if drill else _det({**r, "extra": "{}"}, lang)
         if det:
             groups.setdefault(det, []).append(r)
     if not groups:
@@ -556,7 +638,108 @@ def overview_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> 
             cites.append(f"{r['family_code']} {_cite(ev)}")
         parts.append(f"{det}: " + ", ".join(cites))
         plain.append(f"{det}: " + ", ".join(r["family_code"] for r in rows))
+    if drill:
+        vals = [(json.loads(r.get("extra") or "{}") or {}).get("Pre-drill diameter", "") for rows in groups.values()
+                for r in rows]
+        num = [v for v in vals if re.search(r"\d", v or "")]
+        lead = DRILL_LEAD["all" if num and len(num) == len(vals) else "none" if not num else None] \
+            if (not num or len(num) == len(vals)) else None
+        if lead:
+            txt = lead[lang].format(sub=sub)
+            d.sentences.insert(0, txt + ".")
+            d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in d.evidence],
+                                  quote=" | ".join(e.text for e in d.evidence)))
+            if not num:
+                d.confidence = "Mittel"
+    if dt:
+        t = float((dt.group(1) or dt.group(2)).replace(",", "."))
+        mins = [float(m.group(1).replace(",", ".")) for rows in groups.values() for r in rows
+                for m in [re.search(r"min\.\s*(\d+(?:[,.]\d+)?)\s*mm", r.get("thickness") or "")] if m]
+        kind = "below" if mins and all(t < x for x in mins) else "ok" if mins and all(t >= x for x in mins) else None
+        tt = (dt.group(1) or dt.group(2))
+        if mins and kind is None:
+            # some meet the minimum, some do not ("Kann ich in 40 mm Beton befestigen?", round 105): name the ones
+            def tmin(r: dict[str, Any]) -> float | None:
+                m = re.search(r"min\.\s*(\d+(?:[,.]\d+)?)\s*mm", r.get("thickness") or "")
+                return float(m.group(1).replace(",", ".")) if m else None
+            fam_ok = [r["family_code"] for rows in groups.values() for r in rows if (tmin(r) or 1e9) <= t]
+            txt = T_CMP["some"][lang].format(t=tt, sub=sub, lst=", ".join(dict.fromkeys(fam_ok)))
+            d.sentences.insert(0, txt + ".")
+            d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in d.evidence],
+                                  quote=" | ".join(e.text for e in d.evidence)))
+        if kind:
+            txt = T_CMP[kind][lang].format(t=tt, sub=sub)
+            d.sentences.insert(0, txt + ".")
+            d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in d.evidence],
+                                  quote=" | ".join(e.text for e in d.evidence)))
+            if kind == "below":
+                d.refusal_category = "not_documented"
     d.sentences.append(OVER[lang].format(sub=sub, lst="; ".join(parts)) + ".")
     d.claims.append(Claim(text=OVER[lang].format(sub=sub, lst="; ".join(plain)),
                           evidence_ids=[e.id for e in d.evidence], quote=" | ".join(e.text for e in d.evidence)))
+    d.notes.append("no_buildup_question")
+    return d
+
+
+# --- products without a product sheet: the catalogue product page's "Label:" / value lines (loop round 124) ---
+# "FB-S-T25-7,5 Bohrdurchmesser?" was refused: no sheet, no product_application row, but the catalogue's own
+# product page lists "Vorbohrdurchmesser:" / "4,8 mm (…)". Quoted verbatim (German labels as printed).
+_CAT_LABELS = {
+    "drill": re.compile(r"^(?:vorbohrdurchmesser|tiefe der vorbohrung)$", re.I),
+    "depth": re.compile(r"^(?:setztiefe|tiefe der vorbohrung)$", re.I),
+    "quality": re.compile(r"^(?:qualität de[rs] \w+|dicke des befestigungsuntergrunds)$", re.I),
+}
+_CAT_Q = {
+    "drill": re.compile(r"bohr|drill|perç|percer|forat|preforo", re.I),
+    "depth": re.compile(r"setztiefe|setting depth|einschraubtiefe|embedment|profondeur d'ancrage|profondità di posa|"
+                        r"wie tief|how deep", re.I),
+    "quality": re.compile(r"qualität|quality|qualité|qualità|festigkeit|güte|dicke des untergrund", re.I),
+}
+CAT_SPEC = {
+    "de": "Laut Flachdach-Katalog für {p}: {lst}",
+    "en": "Per the flat-roof catalogue for {p}: {lst}",
+    "fr": "Selon le catalogue toiture plate pour {p} : {lst}",
+    "it": "Secondo il catalogo tetti piani per {p}: {lst}",
+}
+
+
+def _cat_pairs(text: str) -> list[tuple[str, str]]:
+    lines = [x.strip() for x in (text or "").split("\n")]
+    out = []
+    for i, x in enumerate(lines[:-1]):
+        if x.endswith(":") and 3 < len(x) < 40 and lines[i + 1] and not lines[i + 1].endswith(":"):
+            out.append((x[:-1].strip(), lines[i + 1]))
+    return out
+
+
+def catalogue_spec_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
+    res = [r for r in pr.resolved if r.family_known]
+    if len(res) != 1 or pr.issues:
+        return None
+    kinds = [k for k, rx in _CAT_Q.items() if rx.search(question)]
+    if not kinds:
+        return None
+    fam = re.sub(r"\s*[x×X]\s?\d+.*$", "", res[0].surface)  # the printed code, without a length
+    if facts._q("SELECT 1 FROM product_application WHERE family_code=? LIMIT 1", (fam,)):
+        return None  # a product sheet exists: applicability_answer owns it
+    best = None
+    for pg in facts._q("SELECT p.doc_id, p.page_printed AS page, p.page_pdf, p.text FROM pages p JOIN docs d "
+                       "ON d.doc_id=p.doc_id WHERE d.role='core' AND d.title LIKE '%Flachdach-Katalog%' "
+                       "AND p.text LIKE ? AND p.text LIKE '%Anwendung%'", (f"%{fam}%",)):
+        pairs = [(lab, v) for lab, v in _cat_pairs(pg["text"]) if any(_CAT_LABELS[k].match(lab) for k in kinds)]
+        if pairs and (best is None or len(pg["text"]) < len(best[0]["text"])):
+            best = (pg, pairs)
+    if best is None:
+        return None
+    pg, pairs = best
+    src = facts.source_for(pg["doc_id"], pg["page"], pg["page_pdf"])
+    from ..core.types import EvidenceItem
+
+    quote = "; ".join(f"{lab}: {v}" for lab, v in pairs)
+    ev = EvidenceItem(id="E1", kind="page", source=src, table=None, score=1.0, row=None, text=f"{fam}: {quote}")
+    txt = CAT_SPEC[lang].format(p=fam, lst=quote)
+    d = Draft(route="template", confidence="Hoch")
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} ({src.label}).")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
     return d

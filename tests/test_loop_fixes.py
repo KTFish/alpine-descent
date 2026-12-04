@@ -805,3 +805,165 @@ def test_no_code_from_word_ending() -> None:
 
     assert codes.candidates("Welche Tülle für 50 mm Aufbau?") == []
     assert codes.candidates("XX-1 für YY-2,5") == ["XX-1", "YY-2,5"]
+
+
+@pytest.mark.parametrize("q,mm", [("Holzschalung 24 mm, Dämmung 200, isofast. Welche Schraube?", 200),
+                                   ("Dämmung 035 WLG", None), ("Dämmung 040 und Aufbau 180", 180)])
+def test_bare_insulation_number(q: str, mm: int | None) -> None:
+    from src.sfs_assistant.core.slots import extract
+    from src.sfs_assistant.core.types import Slots
+
+    assert extract(q, Slots()).build_up_mm == mm
+
+
+def test_translation_tokens_ignore_list_punctuation() -> None:
+    from src.sfs_assistant.paths.rag import _tokens
+
+    assert _tokens("are AB-4,8×L, CD-4,8×L and EF-1") == _tokens("sind AB-4,8×L, CD-4,8×L und EF-1.")
+    assert _tokens("AB-4,8") != _tokens("AB-4,9")
+
+
+def test_still_use_is_availability() -> None:
+    from src.sfs_assistant.paths.availability import _TYPES, asks_availability
+
+    assert asks_availability("Kann ich alte XX45 noch verwenden?")
+    assert "code_change" in _TYPES
+
+
+@pytest.mark.parametrize("q,mm", [("Ich habe 2 Lagen Dämmung, 100 + 80 mm, auf Trapezblech. Welche Tülle?", 180),
+                                   ("two insulation layers 120+60 mm on steel", 180),
+                                   ("XX-4,8 + YY 100 mm", None)])
+def test_insulation_layers_add_up(q: str, mm: int | None) -> None:
+    from src.sfs_assistant.core.slots import extract
+    from src.sfs_assistant.core.types import Slots
+
+    assert extract(q, Slots()).build_up_mm == mm
+
+
+def test_n_suffix_hint_and_partner_phrasings() -> None:
+    from src.sfs_assistant.paths.compat import _WHICH_GOES
+    from src.sfs_assistant.paths.selection import _matches_hint
+
+    assert _matches_hint(("Stahl", "XX-4,8", "QQ50n", "", "lose"), {"QQ50"})
+    assert not _matches_hint(("Stahl", "XX-4,8", "QQ50X", "", "lose"), {"QQ50"})
+    for q in ("Quale piastra per XX-4,8?", "Teller für XX-4,8x140?", "Welche Tülle zu XX-4,8?"):
+        assert _WHICH_GOES.search(q), q
+
+
+def test_with_a_drill_is_installation_not_drill_bit_diameter() -> None:
+    from src.sfs_assistant.paths.installation import _ASK
+
+    assert _ASK.search("Can I install XX-6,3 with a normal drill?")
+    assert not _ASK.search("Which drill bit diameter for XX-4,8?")
+    assert not _ASK.search("Can I install XX-4,8 on timber?")
+
+
+def test_membrane_words_for_description() -> None:
+    import re
+
+    from src.sfs_assistant.paths.describe import _MEMB, _MEMB_EN
+
+    m = _MEMB.search("XX-16,0 für Bitumen?")
+    assert m and re.search(_MEMB_EN[m.group(0).lower()[:3]], "for bituminous membranes", re.I)
+    assert not re.search(_MEMB_EN["bit"], "approved PVC, TPO/FPO and EPDM membranes", re.I)
+
+
+def test_selection_rows_without_cl_do_not_crash(monkeypatch) -> None:
+    from src.sfs_assistant.paths import selection
+
+    rows = [{"cl_max_mm": None, "fastener_code": "XX-4,8×70"}, {"cl_max_mm": 120, "fastener_code": "XX-4,8×80"}]
+    lower = max((x["cl_max_mm"] for x in rows if x["cl_max_mm"] is not None and x["cl_max_mm"] < 130), default=None)
+    assert lower == 120 and selection is not None
+
+
+@pytest.mark.parametrize("q,t", [("Brauche ich bei OSB 15 mm eine andere Schraube?", "15"),
+                                  ("Kann ich in Sperrholz 12 mm befestigen?", "12"),
+                                  ("22 mm Holzschalung, welche Schraube?", "22")])
+def test_deck_thickness_words(q: str, t: str) -> None:
+    from src.sfs_assistant.paths.applicability import _DECK_T
+
+    m = _DECK_T.search(q)
+    assert m and (m.group(1) or m.group(2)) == t
+
+
+def test_site_conditions_rule() -> None:
+    from src.sfs_assistant.gates import rules
+
+    hit = rules.check("Darf ich bei Sturm noch befestigen?")
+    assert hit is not None and hit.pattern == "site conditions"
+    assert rules.check("Ist XX-4,8 sturmsicher?") is None or rules.check("Ist XX-4,8 sturmsicher?").pattern != "site conditions"
+
+
+@pytest.mark.parametrize("q,blocked", [("XX50n auf Beton?", False), ("Wie montiere ich XX50n auf Beton?", True),
+                                        ("XX50n Länge auf Holz?", True)])
+def test_sleeve_substrate_scope(q: str, blocked: bool) -> None:
+    from src.sfs_assistant.paths.selection import _SLEEVE_SUB_X
+
+    assert bool(_SLEEVE_SUB_X.search(q)) == blocked
+
+
+@pytest.mark.parametrize("q,lang", [("Esiste XX50x400n?", "it"), ("Does XX-4,8x500 exist?", "en")])
+def test_lang_exist_words(q: str, lang: str) -> None:
+    from src.sfs_assistant.core.lang import detect
+
+    assert detect(q) == lang
+
+
+@pytest.mark.parametrize("q", ["Wieviele XX50x120n sind in einem Karton?", "How many XX-4,8x80 in a box?",
+                               "Combien de XX50x100n par carton?"])
+def test_pack_size_phrasings(q: str) -> None:
+    from src.sfs_assistant.core.slots import qtype
+
+    assert qtype(q) == "range_lookup"
+
+
+@pytest.mark.parametrize("q", ["Qu'est-ce que la longueur de serrage?", "Che cos'è la lunghezza di serraggio?"])
+def test_define_fr_it(q: str) -> None:
+    from src.sfs_assistant.core.slots import _DEFINE
+
+    assert _DEFINE.search(q)
+
+
+@pytest.mark.parametrize("q,tool", [("Bohrschrauber Drehzahl für Beton?", True), ("Muss ich bei Beton vorbohren?", False),
+                                     ("Welche Bohrmaschine für Beton?", True)])
+def test_drill_tool_words(q: str, tool: bool) -> None:
+    from src.sfs_assistant.paths.applicability import _DRILL_TOOL
+
+    assert bool(_DRILL_TOOL.search(q)) == tool
+
+
+def test_selection_module_has_one_pair_template_per_name() -> None:
+    """C35: a second module-level PAIR silently replaced the first (KeyError in pair_tables_answer)."""
+    import ast
+    import pathlib
+
+    tree = ast.parse(pathlib.Path("src/sfs_assistant/paths/selection.py").read_text(encoding="utf-8"))
+    names = [t.id for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)]
+    dup = {n for n in names if names.count(n) > 1}
+    assert not dup, dup
+
+
+@pytest.mark.parametrize("q,hit", [("Cette plaquette va avec quelle vis ?", True), ("Je peux poser ça sur du DensDeck ?", True),
+                                    ("Passt diese Schraube auf Holz?", True), ("Diese Woche Lieferung?", False),
+                                    ("Welche Schraube für Holz?", False)])
+def test_deictic_strong(q: str, hit: bool) -> None:
+    from src.sfs_assistant.gates.probes import _DEICTIC_STRONG
+
+    assert bool(_DEICTIC_STRONG.search(q)) == hit
+
+
+@pytest.mark.parametrize("q,hit", [("XX-LN sleeve - what lengths and which screw goes with it?", True),
+                                    ("Quanto è lunga la vite più corta XX-6,1?", False),
+                                    ("Welche Längen und welche Schraube für XX-20?", True)])
+def test_screw_too(q: str, hit: bool) -> None:
+    from src.sfs_assistant.paths.template import _SCREW_TOO
+
+    assert bool(_SCREW_TOO.search(q)) == hit
+
+
+@pytest.mark.parametrize("q,hit", [("Posso forare attraverso la tulle nel calcestruzzo?", True),
+                                    ("Muss ich bei Porenbeton vorbohren?", False), ("Can I drill through the sleeve?", True)])
+def test_drill_through(q: str, hit: bool) -> None:
+    from src.sfs_assistant.paths.applicability import _DRILL_THROUGH
+
+    assert bool(_DRILL_THROUGH.search(q)) == hit

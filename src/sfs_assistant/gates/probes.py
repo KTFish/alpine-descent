@@ -176,6 +176,13 @@ _DEICTIC_DE = re.compile(r"\b(?:das|die|der|den|da|dies\w*)\b(?=\s*(?:[?!.,]|$|[
 _DEICTIC_X = re.compile(r"\b(?:this|it|that|ça|cela|questo|questa|quello|quella)\b", re.I)
 
 
+_DEICTIC_STRONG = re.compile(
+    r"\b(?:ça|cela)\b|\b(?:cette|ce|cet)\s+(?:plaquette|vis|douille|fixation|rondelle|produit|pièce)\b|"
+    r"\b(?:diese[rnsm]?|dieses)\s+(?:schraube|tülle|teller|befestiger|scheibe|produkt|teil|ding)\b|"
+    r"\b(?:this|that)\s+(?:screw|sleeve|plate|washer|fastener|product|part|thing)\b|"
+    r"\b(?:quest[oa]|quell[oa])\s+(?:vite|boccola|piastra|rondella|fissaggio|prodotto|pezzo)\b", re.I)
+
+
 def is_vague(question: str, pr: ProbeResult | None, *, known_product: bool, has_context: bool) -> bool:
     """Ask back instead of answering: no product recognised by SQL and the question does not say what it is about.
 
@@ -185,6 +192,10 @@ def is_vague(question: str, pr: ProbeResult | None, *, known_product: bool, has_
         return False
     words = len(re.findall(r"\w+", question))
     if words <= 3 and not has_context:
+        return True
+    if _DEICTIC_STRONG.search(question):
+        # "Je peux poser ça sur du DensDeck ?", "Cette plaquette va avec quelle vis ?" (C35 SY-021/SY-211, standing
+        # FPs), "Passt diese Schraube auf Holz?" (RAG named BS-4,8): an object pointed at, never named
         return True
     if pr is None or pr.vague_p is None:
         return False

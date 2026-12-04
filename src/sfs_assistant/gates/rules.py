@@ -127,6 +127,12 @@ _THIRD_PARTY_OFFER = re.compile(
 
 _FASTENING = re.compile(r"schraub\w*|befestig\w*|tülle|teller|screw|fastener|sleeve|plate|vis\b|douille|plaquette|fixation|vite|boccola|piastr", re.I)
 
+_SITE = re.compile(r"\b(?:sturm|gewitter|unwetter|storm\w*|thunder\w*|orage\w*|tempesta|temporale|"
+                   r"arbeitsschutz|absturzsicherung|fall protection|harness|sicherheitsgurt|helm\b|ppe\b|psa\b)", re.I)
+# a sheet or catalogue value next to the weather word keeps it technical ("Windsog" is wind-load design, handled above)
+_SPEC_WORDS = re.compile(r"temperatur|temperature|température|\buv\b|verarbeit|processing|sturmsicher|windsog", re.I)
+
+
 
 def meta_kind(question: str) -> str | None:
     """i18n key for a small-talk/meta question without any SFS domain term, else None."""
@@ -142,6 +148,9 @@ def check(question: str) -> RuleHit | None:
         m = pat.search(question)
         if m:
             return RuleHit(cat, m.group(0), soft=cat == "commercial" and bool(_SOFT.match(m.group(0).strip())))
+    if _SITE.search(question) and not _SPEC_WORDS.search(question):
+        # weather / site safety ("Darf ich bei Sturm noch befestigen?" asked for two product codes, loop round 110)
+        return RuleHit("off_topic", "site conditions")
     if not _DOMAIN.search(question):
         kind = meta_kind(question)
         if kind:  # answered with a fixed help text (paths/refusal.py), never by a model

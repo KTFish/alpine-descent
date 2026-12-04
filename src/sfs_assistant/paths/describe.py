@@ -19,7 +19,9 @@ from .base import Draft
 _DIFF = re.compile(r"unterschied|unterscheid|difference|differ|différence|differenza|vs\.?\b|versus", re.I)
 _MAT = re.compile(r"edelstahl|rostfrei|nichtrostend|stainless|inox|kohlenstoffstahl|carbon steel|acier carbone|"
                   r"aus welchem (?:material|werkstoff|stahl)|welches? material\b|werkstoff|what material|made of|"
-                  r"quel matériau|en quoi est|di che materiale|quale materiale", re.I)
+                  r"quel matériau|en quoi est|di che materiale|quale materiale|"
+                  # "Ist BS-S-4,8 aus A2 oder A4?" (loop round 71 refused; the sheet's material line names the grade)
+                  r"\bA[24]\b|\bV[24]A\b|1\.4\d{3}|aisi|grade", re.I)
 # a range / number lookup is never a description question ("welche Materialnummer hat die 300 mm?" matched
 # "welche Material" and lost its range answer, C24 FS-003)
 _LOOKUP = re.compile(r"materialnummer|material[- ]?(?:no|nr|number)|art\.?-?nr|artikelnummer|numéro|codice|länge|"
@@ -49,6 +51,18 @@ _STAINLESS_Q = re.compile(r"edelstahl|rostfrei|nichtrostend|stainless|inox|\bA[2
 MAT = {"de": "Material", "en": "material", "fr": "matériau", "it": "materiale"}
 
 
+_MEMB = re.compile(r"\b(?:pvc|tpo|fpo|epdm|bitum\w*)\b", re.I)
+_MEMB_EN = {"pvc": r"\bPVC\b", "tpo": r"\bTPO\b", "fpo": r"\bFPO\b", "epd": r"\bEPDM\b", "bit": r"bitum"}
+
+_MEMB_NAME = {"pvc": "PVC", "tpo": "TPO", "fpo": "FPO", "epd": "EPDM", "bit": "Bitumen"}
+MEMB_NO = {
+    "de": "Nicht dokumentiert: Das Produktdatenblatt nennt {p} für {lst}-Bahnen; {m} wird nicht genannt",
+    "en": "Not documented: the product sheet names {p} for {lst} membranes; {m} is not named",
+    "fr": "Non documenté : la fiche produit indique {p} pour les membranes {lst} ; {m} n'est pas mentionné",
+    "it": "Non documentato: la scheda prodotto indica {p} per membrane {lst}; {m} non è menzionato",
+}
+
+
 def _sheet_page1(fam_key: str) -> dict[str, Any] | None:
     rows = facts.range_rows(fam_key) or [dict(r) for r in facts._q(
         "SELECT * FROM product_application WHERE family_key=? LIMIT 1", (fam_key,))]
@@ -69,7 +83,9 @@ def describe_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | Non
         return None
     diff, mat = bool(_DIFF.search(question)), bool(_MAT.search(question))
     purpose = bool(_PURPOSE.search(question)) and len(res) == 1 and not diff
-    if pr.issues or not ((diff and len(res) == 2) or (mat and len(res) == 1 and not diff) or purpose):
+    # "FI-P-16,0 auf PVC?" was refused (loop round 99): the sheet's description names the membranes it is for
+    memb = _MEMB.search(question) if len(res) == 1 and not diff else None
+    if pr.issues or not ((diff and len(res) == 2) or (mat and len(res) == 1 and not diff) or purpose or memb):
         return None
     d = Draft(route="template", confidence="Hoch")
     d.notes.append("describe")  # a description answers "what is it for": no build-up question appended
@@ -82,6 +98,21 @@ def describe_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | Non
         if not m:
             return None
         q = _sentences(m.group(1))
+        if memb and not (purpose or mat) and not re.search(_MEMB_EN[memb.group(0).lower()[:3]], q, re.I):
+            # the description names other membranes, not the asked one: say exactly that ("FI-P-16,0 für Bitumen?"
+            # got the PVC/TPO/EPDM description at High, round 99); no membrane named at all: nothing documented here
+            named = [w for k, w in _MEMB_NAME.items() if re.search(_MEMB_EN[k], q, re.I)]
+            if not named:
+                return None
+            src = facts.source_for(pg["doc_id"], pg["page_printed"], pg["page_pdf"])
+            ev = EvidenceItem(id="E1", kind="page", source=src, text=text)
+            txt = MEMB_NO[lang].format(p=r.surface, lst=", ".join(named), m=memb.group(0))
+            d = Draft(route="template", confidence="Mittel")
+            d.refusal_category = "not_documented"
+            d.evidence.append(ev)
+            d.sentences.append(f"{txt} ({src.label}).")
+            d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=q))
+            return d
         ml = _MATLINE.search(text)
         if mat and ml:
             line = " ".join(ml.group(1).split())

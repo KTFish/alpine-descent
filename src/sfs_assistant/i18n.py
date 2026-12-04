@@ -124,6 +124,16 @@ T: dict[str, dict[Lang, str]] = {
         "fr": "Avec plaisir ! N'hésitez pas pour toute question sur la fixation de toitures plates SFS.",
         "it": "Prego! Chiedetemi pure qualsiasi cosa sul fissaggio di tetti piani SFS.",
     },
+    "site_conditions": {
+        "de": "Zu Wetter- und Arbeitsschutzbedingungen auf der Baustelle enthalten die SFS-Unterlagen keine Angaben. "
+        "Bitte die geltenden Arbeitsschutzvorschriften und die Bauleitung bzw. den SFS Anwendungstechnik-Support fragen.",
+        "en": "The SFS documents contain no information on weather or site-safety conditions. Please follow the "
+        "applicable safety regulations and ask the site management or SFS technical support.",
+        "fr": "Les documents SFS ne contiennent aucune information sur les conditions météo ou la sécurité du chantier. "
+        "Veuillez suivre les règles de sécurité en vigueur et consulter la direction du chantier ou le support technique SFS.",
+        "it": "I documenti SFS non contengono informazioni su condizioni meteo o sicurezza in cantiere. Seguire le "
+        "norme di sicurezza vigenti e rivolgersi alla direzione lavori o al supporto tecnico SFS.",
+    },
     "off_topic": {
         "de": "Ich beantworte nur Fragen zur SFS Flachdachbefestigung (Befestiger, Tüllen, Lastverteilteller, "
         "Untergründe, Verarbeitung) auf Basis der SFS-Unterlagen.",

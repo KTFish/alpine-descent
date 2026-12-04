@@ -117,7 +117,9 @@ def premise_answer(pr: PremiseResult, lang: Lang) -> Draft | None:
     e1 = _row_evidence("E1", lo, "product_range", L["row"]["en"].format(code=lo["product_code"], L=_fmt_mm(lo["length_mm"]), no=lo["material_no"], pu=lo["pu"]))
     e2 = _row_evidence("E2", hi, "product_range", L["row"]["en"].format(code=hi["product_code"], L=_fmt_mm(hi["length_mm"]), no=hi["material_no"], pu=hi["pu"]))
     asked = codes._TIMES.sub("×", codes.clean(issue.surface))  # "4,8x51" -> "4,8×51": one code token for the whitelist
-    d = Draft(route="template", evidence=[e1, e2])
+    # the asked product is not documented: say so in the result's category too, the facts around it are pointers
+    # (C35: SY-022/047/085/099/103 "R50-LN da 240 mm?" were scored as confident answers, i.e. FPs)
+    d = Draft(route="template", evidence=[e1, e2], refusal_category="not_documented")
     single = lo["length_mm"] == hi["length_mm"]  # one documented length: "only in 38 mm", not "from 38 to 38"
     if issue.kind == "nonexistent":
         s1 = L["nonexistent_single" if single else "nonexistent"][lang].format(asked=asked, fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
@@ -258,7 +260,10 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
         rows = facts.product_rows(r.key)
         if rows:
             add_row(rows[0])
-    asks_range = any(w in question.lower() for w in ("bis zu welcher", "welche längen", "which lengths", "longest", "längste", "range", "longueurs", "lunghezze", "available lengths", "gibt es", "lengths"))
+    asks_range = any(w in question.lower() for w in ("bis zu welcher", "welche längen", "which lengths", "longest", "längste", "range", "longueurs", "lunghezze", "available lengths", "gibt es", "lengths",
+                                                       # "DT-6,3 : quelle est la longueur la plus grande ?" (C35 SY-172)
+                                                       "plus grande", "plus long", "più lung", "più grande", "maximal",
+                                                       "maximum", "max."))
     asked_lengths = {float(x) for x in _re.findall(r"(\d{2,3})\s*mm", question)}
     for r in fams[:2]:
         rows = facts.range_rows(r.family or r.key)
@@ -300,4 +305,27 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
             s2 = L["longest"][lang].format(code=hi["product_code"], no=hi["material_no"])
             d.sentences.append(f"{s2.rstrip('.')} {_cite(e_all)}.")
             d.claims.append(Claim(text=s2, evidence_ids=[e_all.id], quote=e_all.text))
+        if _SCREW_TOO.search(question):
+            # "R50-LN sleeve - what lengths and which screw goes with it?" (C35 SY-194 answered the lengths only)
+            cw = [dict(x) for x in facts._q("SELECT * FROM combine_with WHERE family_key=?", (codes.key(hi["family_code"]),))]
+            fx = list(dict.fromkeys(x["partner_code"] for x in cw if x["partner_type"] in ("fastener", "sleeve")))
+            if fx:
+                n += 1
+                ev = _row_evidence(f"E{n}", cw[0], "combine_with", f"{cw[0]['family_code']} products to combine with: "
+                                   + "; ".join(f"{x['partner_code']} ({x['partner_type']})" for x in cw))
+                d.evidence.append(ev)
+                s3 = SCREWS[lang].format(fam=hi["family_code"], lst=", ".join(fx))
+                d.sentences.append(f"{s3} {_cite(ev)}.")
+                d.claims.append(Claim(text=s3, evidence_ids=[ev.id], quote=ev.text))
     return d if d.claims else None
+
+
+# asks WHICH screw ("…and which screw goes with it?"); a bare "vite" is just the noun ("la vite più corta", L1 diff)
+_SCREW_TOO = re.compile(r"\b(?:welche[rn]?|which|what|quelles?|quels?|quale|quali)\s+(?:\w+\s+)?(?:schraube|befestiger|"
+                        r"screw|fastener|vis\b|fixation|vite\b|fissaggi)", re.I)
+SCREWS = {
+    "de": "Laut Produktdatenblatt ist {fam} kombinierbar mit: {lst}",
+    "en": "Per the product sheet, {fam} combines with: {lst}",
+    "fr": "Selon la fiche produit, {fam} se combine avec : {lst}",
+    "it": "Secondo la scheda prodotto, {fam} si combina con: {lst}",
+}
