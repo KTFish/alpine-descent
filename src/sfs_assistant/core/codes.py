@@ -139,7 +139,24 @@ class CodeIndex:
             if k in self.families or strip_n(k) in self.families:
                 fk = k if k in self.families else strip_n(k)
                 found.setdefault(fk, Resolved(surf, fk, fk, None, False, True))
+                continue
+            fk = self.unique_family(surf)
+            if fk:
+                found.setdefault(fk, Resolved(surf, fk, fk, None, False, True))
+        # bare upper-case family names without a digit ("TIA in Ziegel?", "FI-R-20 Tülle mit TIA?")
+        for m in re.finditer(r"(?<![\w-])[A-Z]{2,4}(?![\w-])", text):
+            fk = self.unique_family(m.group(0))
+            if fk and not any(r.family == fk or r.key.startswith(fk) for r in found.values()):
+                found[fk] = Resolved(m.group(0), fk, fk, None, False, True)
         return list(found.values())
+
+    def unique_family(self, surface: str) -> str | None:
+        """The one family whose display code starts with '<surface>-' (TIA -> TIA-T25-6,3, TI-T25 -> TI-T25-6,3);
+        None when no family or several match (BS, DT, TPR stay unresolved: the user has to say which)."""
+        s = clean(surface).upper()
+        hits = {strip_n(fk) for fk, disp in self.families.items() if disp.upper().startswith(s + "-")}
+        hits = {h for h in hits if h in self.families}
+        return next(iter(hits)) if len(hits) == 1 else None
 
 
 def mat_nos(text: str) -> list[str]:

@@ -1,0 +1,82 @@
+"""DoP path: "DoP of <product>?" answered from the parsed Declaration of Performance row (SQL only).
+
+The writer missed these (loop round 7: "DoP number of BS-4,8?" -> "not documented"; retrieval returned the DoPs
+of other products). Every value comes from the product's own DoP row; nothing is generated.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from ..core import codes
+from ..core.types import Claim, Lang
+from ..gates.premise import PremiseResult
+from ..retrieval import facts
+from .base import Draft
+from .template import _cite, _row_evidence
+
+DOP_Q = re.compile(r"\bdop\b|leistungserkl|declaration of performance|déclaration de(?:s)? performance|"
+                   r"dichiarazione di prestazion", re.I)
+_FIRE = re.compile(r"fire|brand|feu|fuoco|incendi", re.I)
+_LANGS = re.compile(r"sprach|language|langue|lingu", re.I)
+_CERT = re.compile(r"\beta\b|zertifikat|certific|notified|benannte|organisme|organismo|avcp|ead\b", re.I)
+
+HEAD = {
+    "de": "Leistungserklärung (DoP) {p}: Nr. {ref}, ausgestellt {date}, Grundlage {eta}, AVCP-System {avcp}",
+    "en": "Declaration of Performance (DoP) {p}: no. {ref}, issued {date}, based on {eta}, AVCP system {avcp}",
+    "fr": "Déclaration des performances (DoP) {p} : n° {ref}, émise le {date}, base {eta}, système AVCP {avcp}",
+    "it": "Dichiarazione di prestazione (DoP) {p}: n. {ref}, emessa il {date}, base {eta}, sistema AVCP {avcp}",
+}
+ASSESS = {"de": "Bewertung / Zertifikat: {v}", "en": "Assessment / certificate: {v}",
+          "fr": "Évaluation / certificat : {v}", "it": "Valutazione / certificato: {v}"}
+FIRE = {"de": "Brandverhalten laut DoP: {v}", "en": "Fire safety performance according to the DoP: {v}",
+        "fr": "Comportement au feu selon la DoP : {v}", "it": "Comportamento al fuoco secondo la DoP: {v}"}
+LANGS = {"de": "Sprachfassungen: {v}", "en": "Language versions: {v}", "fr": "Versions linguistiques : {v}",
+         "it": "Versioni linguistiche: {v}"}
+CHARS = {"de": "Erklärte Leistungen: {v}", "en": "Declared performance: {v}", "fr": "Performances déclarées : {v}",
+         "it": "Prestazioni dichiarate: {v}"}
+_SKIP = {"intended_use", "avcp", "assessment", "dop_ref"}
+
+
+def dop_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
+    if not DOP_Q.search(question) or len(pr.resolved) != 1:
+        return None
+    r0 = pr.resolved[0]
+    keys = {r0.key, r0.family or r0.key}
+    keys |= {codes.strip_n(k) for k in keys}
+    rows = [dict(r) for r in facts._q(
+        f"SELECT * FROM dop WHERE code_key IN ({','.join('?' * len(keys))}) ORDER BY issue_date DESC", tuple(keys))]
+    if not rows:
+        return None
+    r = rows[0]  # newest DoP wins
+    try:
+        f: dict[str, Any] = json.loads(r.get("fields") or "{}")
+    except ValueError:
+        f = {}
+    p = r["product_code"]
+    ev = _row_evidence("E1", r, "dop", f"DoP {p} {r.get('issue_date')} {r.get('eta_ref')} languages {r.get('languages')} "
+                       + " | ".join(f"{k}: {v}" for k, v in f.items()))
+    d = Draft(route="template", confidence="Hoch")
+    d.evidence.append(ev)
+    sents = [HEAD[lang].format(p=p, ref=f.get("dop_ref") or "–", date=r.get("issue_date") or "–",
+                               eta=r.get("eta_ref") or "–", avcp=f.get("avcp") or "–")]
+    specific = False
+    if _CERT.search(question) and f.get("assessment"):
+        sents.append(ASSESS[lang].format(v=f["assessment"]))
+        specific = True
+    if _FIRE.search(question) and f.get("Fire safety performance"):
+        sents.append(FIRE[lang].format(v=f["Fire safety performance"]))
+        specific = True
+    if _LANGS.search(question) and r.get("languages"):
+        sents.append(LANGS[lang].format(v=r["languages"].replace(",", ", ")))
+        specific = True
+    if not specific:
+        chars = "; ".join(f"{k}: {v}" for k, v in f.items() if k not in _SKIP)
+        if chars:
+            sents.append(CHARS[lang].format(v=chars))
+    for s in sents:
+        d.sentences.append(f"{s} {_cite(ev)}.")
+        d.claims.append(Claim(text=s, evidence_ids=[ev.id], quote=ev.text))
+    return d

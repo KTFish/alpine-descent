@@ -32,7 +32,7 @@ MEMBRANES = ("pvc", "tpo", "fpo", "epdm", "bitumen", "bituminös", "bitume", "bi
 BOARDS = ("aquapanel", "densdeck", "fermacell", "powerpanel", "solarrock")
 
 _BUILDUP = re.compile(
-    r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:d'|di\s+|de\s+)?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|dämmung|insulation|isolant|isolamento|"
+    r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:d'|di\s+|de\s+)?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|dämmung|insulation|isolant|isolamento|eps|xps|pir|pur|mineralwolle|steinwolle|glaswolle|laine|lana|"
     r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore)"
     r"\D{0,15}(\d{2,3})\s*mm"
     # bare number right after the term, no unit: "Aufbau 150", "CL 125" (not part of a code or a longer number)
@@ -113,6 +113,10 @@ def qtype(text: str) -> QType:
         return "installation"
     if _DEFINE.search(text):
         return "general"
+    # "Gibt es für Holz eine vormontierte Kombination?" -> the selection tables (sets are marked there)
+    if re.search(r"vormontiert|pre-?assembled|prémont|premontat", text, re.I) and re.search(
+            r"kombination|combination|combinaison|combinazione|set\b|kit\b", text, re.I):
+        return "selection"
     if _TOOL.search(text) and not _BUILDUP.search(text):
         return "installation"
     # a build-up thickness makes it a selection question ("Tüllenlänge für 250 mm Aufbau"), even if "länge" occurs

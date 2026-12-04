@@ -28,7 +28,7 @@ ROW = {
 # another brand, or "instead of": the question is not about the documented pair (SY-149 "Hilti Dübel statt DT-4,8
 # mit RP50n" would have been answered "DT-4,8 + RP50n combinable")
 _NOT_PAIR = re.compile(r"statt|anstelle|instead|au lieu|invece|al posto|hilti|würth|wuerth|rawl|ejot|fischer|"
-                       r"spit|etanco|faynot|berner|wind|spacing|abstand|calcul|berechn", re.I)
+                       r"spit\b|etanco|faynot|berner|\bwind|spacing|abstand|calcul|berechn", re.I)
 
 
 def _variants(r: codes.Resolved) -> set[str]:

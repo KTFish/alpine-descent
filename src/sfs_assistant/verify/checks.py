@@ -30,7 +30,7 @@ TAU_HIGH = 0.85
 
 # a unit glued to the number counts as a boundary: "300mm" in "welche tülle bei 300mm aufbau" was not a number,
 # so the correct CL-300 answer failed the whitelist and became "not documented"
-_NUM = re.compile(r"(?<![\w])(\d+(?:[.,]\d+)*)(?:(?![\w])|(?=(?:mm|cm|kg|kn|m2|m²|m)\b))")
+_NUM = re.compile(r"(?<![\w])(\d+(?:[.,]\d+)*)(?:(?![\w])|(?=(?:mm|cm|kg|kn|m2|m²|m|er)\b))")
 
 
 def _norm(s: str) -> str:

@@ -194,6 +194,13 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
     """Material number / packaging unit / length range for named products and families."""
     import re as _re
 
+    # "Welche Länge TIA für RP50x150n?": a sized product + another family asks for the documented pairing
+    from .selection import pair_answer
+
+    pair = pair_answer(question, slots, pr, lang)
+    if pair is not None:
+        return pair
+
     exist = [r for r in pr.resolved if r.exists and r.length is not None]
     fams = [r for r in pr.resolved if r.length is None and (r.family_known or r.exists)]
     d = Draft(route="template")

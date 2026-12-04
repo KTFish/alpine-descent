@@ -22,7 +22,7 @@ from .core import slots as slotmod
 from .core.types import Lang, Result, Slots, StageTrace
 from .gates import llm_gate, premise, probes, rules
 from .i18n import conf_line, t
-from .paths import availability, hardboard, rag, refusal, selection, template, warranty
+from .paths import applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, warranty
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -197,7 +197,30 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and sl.mat_nos and FLAGS.use_template_path:
         draft = template.matno_answer(sl.mat_nos, lang)
         deterministic = draft is not None
-    if draft is None and qt == "compatibility" and len(pr.resolved) < 2 and not sl.substrate and not sl.board:
+    if draft is None and FLAGS.use_template_path:
+        # "DoP number of BS-4,8?": the product's own parsed Declaration of Performance (loop round 7)
+        draft = _safe(dop.dop_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "TIA-T25-6,3x120 with RP50 150 mm sleeve, what CL?": the sheet's combination table row (C12 SY-208)
+        draft = _safe(tia.tia_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and qt == "compatibility" and FLAGS.use_template_path:
+        # two named products -> the product sheets' "products to combine with" rows (positive answers only)
+        draft = _safe(compat.compat_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path and (
+        qt in ("compatibility", "general", "installation", "matno_lookup")
+        or (qt == "selection" and sl.build_up_mm is None)  # "DT-4,8 into timber deck ok?" (no build-up to select by)
+    ):
+        # "DT-4,8 in Holz ok?": the product sheet's Application table (substrate listed or not + alternatives)
+        draft = _safe(applicability.applicability_answer, q, sl, pr, lang)
+        deterministic = draft is not None
+    if (
+        draft is None and qt == "compatibility" and len(pr.resolved) < 2
+        and not sl.substrate and not sl.board and not (pr.resolved and sl.membrane)
+    ):
+        # "FI-R-20 für Bitumenbahn geeignet?" names the product and a membrane: retrieval, not "which product?"
         draft = refusal.clarify(lang, "ask_both_codes" if not pr.resolved else "ask_product")
         deterministic = True
     if draft is None and qt == "range_lookup" and pr.resolved and FLAGS.use_template_path:
@@ -312,7 +335,11 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     # Also "TPR rivet length for my roof?" (SY-014): a length asked for the user's own roof is a sizing question even
     # when typed as a length lookup; the general rule (e.g. L = CL + t + 25 mm) is fine, but the length needs the CL.
     sizing = qt == "selection" or (qt == "range_lookup" and bool(_FOR_MY_ROOF.search(q)))
-    if sizing and sl.build_up_mm is None and draft.route in ("rag", "template") and not draft.clarifying_question:
+    # (not after "not documented: <product> is not for <substrate>" - a length for an unsuitable product is moot)
+    if (
+        sizing and sl.build_up_mm is None and draft.route in ("rag", "template") and not draft.clarifying_question
+        and draft.refusal_category != "not_documented"
+    ):
         draft.clarifying_question = t("ask_buildup", lang)
         if qt != "selection" and draft.confidence == "Hoch":
             draft.confidence = "Mittel"  # the documented rule is certain, the user's length is not yet

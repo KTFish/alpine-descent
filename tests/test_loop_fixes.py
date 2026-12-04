@@ -94,3 +94,69 @@ def test_qtype(question: str, qtype: str) -> None:
 )
 def test_board_thickness(question: str, thickness: str | None) -> None:
     assert _thickness(question) == thickness
+
+
+def test_no_control_characters_in_sources() -> None:
+    """Shell heredocs turned regex "\b" into a backspace character three times (the pattern then never matches)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "src"
+    bad = [
+        str(p.relative_to(root))
+        for p in root.rglob("*.py")
+        if any(ord(ch) < 32 and ch not in "\n\r\t" for ch in p.read_text(encoding="utf-8"))
+    ]
+    assert not bad, bad
+
+
+@pytest.mark.parametrize(
+    ("question", "thickness"),
+    [
+        ("Welche Schraube für Trapezblech 0,63 mm?", "0,63"),
+        ("Welche Schraube für 0,63er Trapezblech?", "0,63"),
+        ("Which screw for 0.5 mm steel deck?", "0.5"),
+        ("Welche Tülle für 250 mm Aufbau auf Beton?", None),
+    ],
+)
+def test_steel_sheet_thickness(question: str, thickness: str | None) -> None:
+    from src.sfs_assistant.paths.selection import _SHEET
+
+    m = _SHEET.search(question)
+    assert (m and (m.group(1) or m.group(2))) == thickness
+
+
+@pytest.mark.parametrize(
+    ("question", "hit"),
+    [
+        ("DoP number of BS-4,8?", True),
+        ("In welchen Sprachen gibt es die Leistungserklärung BS-6,1?", True),
+        ("DoP du TPR-6,3 : quelle ETA ?", True),
+        ("Welche Länge BS-6,1 für 140 mm?", False),
+    ],
+)
+def test_dop_intent(question: str, hit: bool) -> None:
+    from src.sfs_assistant.paths.dop import DOP_Q
+
+    assert bool(DOP_Q.search(question)) == hit
+
+
+def test_applicability_skips_tool_questions() -> None:
+    from src.sfs_assistant.paths.applicability import _NOT_APPLIC
+
+    assert _NOT_APPLIC.search("Welche Drehzahl und welches Gerät für BS-6,1 in Holz?")
+    assert not _NOT_APPLIC.search("DT-4,8 into timber deck ok?")
+
+
+@pytest.mark.parametrize(
+    ("question", "sleeve"),
+    [
+        ("TIA-T25-6,3x120 with RP50 150 mm sleeve, what clamping range?", 150),
+        ("Klemmbereich TIA-T25-6,3x90 mit RP50x210n?", 210),
+        ("TIA-T25-6,3×70 Tülle 120 mm", 120),
+    ],
+)
+def test_tia_sleeve_length(question: str, sleeve: int) -> None:
+    from src.sfs_assistant.paths.tia import _SLEEVE
+
+    m = _SLEEVE.search(question)
+    assert m and int(next(g for g in m.groups() if g)) == sleeve
