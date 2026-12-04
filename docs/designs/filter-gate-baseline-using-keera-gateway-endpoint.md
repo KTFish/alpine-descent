@@ -1,7 +1,7 @@
 # Filter Gate: Two-Stage Taxonomy and Resource Routing (V2)
 
 *   **Author:** Jan Karaś
-*   **Status:** Draft
+*   **Status:** Implemented
 *   **Date:** 2026-12-04
 
 --------------------------------------------------------------------------------
@@ -391,6 +391,34 @@ Shared tag schemas (`ProductTag`, `MaterialTag`, `DocClassTag`, `Identifiers`, `
 *   **Static Analysis & Linting**: `uv run ruff check src tests scripts resources.py` and `uv run mypy src tests scripts resources.py`.
 *   **Unit Tests**: `uv run pytest tests/test_gate.py` (all mocked tests pass with zero network calls).
 *   **Baseline Evaluation**: `uv run python scripts/eval_gate.py --refresh` against `practice_set/SFS_training_set_10.jsonl`, verifying 0% false rejections on `FS-003`, `FS-004`, `FS-006`, `FS-009`, `FS-032` (`handle`), `clarify` on `FS-036`, `reject` on `FS-017`, `FS-024`, `FS-027`, `FS-030`, and verifying printed `mapped_paths` / `resolved_files` against `Source of truth`.
+
+--------------------------------------------------------------------------------
+
+## Baseline Evaluation Results
+
+Executed on `2026-12-04` against [practice_set/SFS_training_set_10.jsonl](../../practice_set/SFS_training_set_10.jsonl) via [scripts/eval_gate.py](../../scripts/eval_gate.py) (`uv run python scripts/eval_gate.py --refresh`, `gate=v2`, raw cache persisted at [.cache/eval_gate_cache.json](../../.cache/eval_gate_cache.json)):
+
+*   **3-Way Accuracy:** `9/10` (`90.0%`)
+*   **False Rejections:** `1/5` (`20.0%`) — `FS-009` (*"Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?"*) was misclassified as `reject` (`commercial`), likely triggered by *"empfiehlt"* (recommends).
+*   **Exact Early Exits (`reject` + `clarify`):** `5/5` (`100.0%`)
+*   **Fallbacks Triggered:** `0/10`
+*   **Latency (avg / max):** `268.2ms / 547.2ms` (within `< 2s` SLA)
+
+| ID | Expected | Predicted | Category | Latency | Files | Mapped Paths |
+| :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| `FS-003` | `handle` | `handle` | `in_domain` | `547.2ms` | 1 | `Product Sheets/02 Fasteners` |
+| `FS-004` | `handle` | `handle` | `in_domain` | `363.1ms` | 21 | `Product Sheets/02 Fasteners` |
+| `FS-006` | `handle` | `handle` | `in_domain` | `392.1ms` | 6 | `Product Sheets/03 Sleeves`, `Hardboard recommendations`, `isoweld Pull-through Values`, `Partial safety factors Ym` |
+| `FS-009` | `handle` | `reject` | `commercial` | `155.0ms` | 0 | `[]` |
+| `FS-017` | `reject` | `reject` | `commercial` | `156.4ms` | 0 | `[]` |
+| `FS-024` | `reject` | `reject` | `commercial` | `191.2ms` | 0 | `[]` |
+| `FS-027` | `reject` | `reject` | `wind_calc` | `161.1ms` | 0 | `[]` |
+| `FS-030` | `reject` | `reject` | `out_of_portfolio` | `167.9ms` | 0 | `[]` |
+| `FS-032` | `handle` | `handle` | `in_domain` | `376.4ms` | 2 | `Product Sheets/02 Fasteners`, `Product Sheets/01 System & Product Overview` |
+| `FS-036` | `clarify` | `clarify` | `underspecified` | `172.1ms` | 0 | `[]` |
+
+> [!NOTE]
+> Two prompt-tuning follow-ups surfaced by the baseline run: (1) explicitly instruct Stage 1 that German *"empfiehlt"* in installation/tool questions (`FS-009`) is technical (`handle`), not commercial; and (2) steer Stage 2 toward `overview` (`01 System & Product Overview`) for system-comparison queries like `FS-004`.
 
 --------------------------------------------------------------------------------
 
