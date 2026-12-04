@@ -81,7 +81,7 @@ flowchart LR
         direction TB
         Q1["Q1 classify_scope<br/>Technical SFS docs vs commercial, wind calc, or out-of-portfolio?"]
         Q2["Q2 check_sufficiency<br/>Are product codes, substrate, or board brand named?"]
-        Q3["Q3 detect_component<br/>Screw, sleeve, plate, system, tool, or board?"]
+        Q3["Q3 detect_product<br/>What are the available products?"]
         Q4["Q4 detect_material<br/>Steel, wood, concrete, or hardboard?"]
         Q5["Q5 route_doc_class<br/>Specs, rules, DoPs/ETA, FM, warranty, or FR Infos?"]
         Q6["Q6 extract_identifiers<br/>Language and exact product codes / brands?"]
@@ -97,16 +97,27 @@ flowchart LR
     Q1 -->|"out of scope"| Exit1["Early Exit: Guided Redirect<br/>(Webshop, Roof Calc, Scope)"]
     Q2 -->|"missing codes"| Exit2["Early Exit: Clarifying Question<br/>(Ask for Product Codes)"]
 
+    subgraph Products["Products (Product Sheets — 57 Files)"]
+        direction TB
+        P1["01 System and Product Overview (1)"]
+        P2["02 Fasteners (21)"]
+        P3["03 Sleeves (8)"]
+        P4["04 Stress Plates (17)"]
+        P5["05 Tools and Accessories (1)"]
+        P6["06 Sika Private Label (9)"]
+    end
+
     subgraph Docs["Routed Document Subsets (from 819 Files)"]
         direction TB
-        D1["Product Sheets (57), Catalogues (3), Tools (4)"]
+        D1["Catalogues (3), Tools (4)"]
         D2["Hardboard Rules (4)"]
         D3["System Overview (1) and Product Sheets (57)"]
         D4["DoPs/ETA (103), FM (26), Warranties (227), FR Infos (321)"]
         D5["Exact File Filter (1 to 3 Files)"]
     end
 
-    Q3 -->|"component"| D1
+    Q3 -->|"product"| Products
+    Q3 -->|"catalogue / tool"| D1
     Q4 -->|"hardboard"| D2
     Q4 -->|"substrate"| D3
     Q5 -->|"doc class"| D4
@@ -114,6 +125,7 @@ flowchart LR
 
     style LegendGate fill:#ffffff,stroke:#111827,color:#111827
     style Keera fill:#f9fafb,stroke:#374151,color:#111827
+    style Products fill:#f9fafb,stroke:#374151,color:#111827
     style Docs fill:#f9fafb,stroke:#374151,color:#111827
 
     style LG1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
@@ -132,6 +144,12 @@ flowchart LR
     style D3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style D4 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
     style D5 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style P1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style P2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style P3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style P4 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style P5 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
+    style P6 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
 
     style UQ fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
 ```
