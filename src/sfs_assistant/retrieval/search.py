@@ -56,16 +56,26 @@ def _fts(terms: list[str], limit: int = 40, where: str = "", args: tuple[Any, ..
 
 
 def _entity_pages(keys: list[str], limit: int = 30) -> list[int]:
+    """Pages mentioning a resolved code. The product's OWN documents (sheet, DoP...) come first, then core/memo
+    pages, then everything else; within a group the catalogue/sheet order is kept by page number."""
     if not keys:
         return []
     conds = " OR ".join(["(' ' || codes || ' ') LIKE ?"] * len(keys))
     args = tuple(f"% {k}%" for k in keys)
     rows = facts._q(
-        f"SELECT p.page_uid FROM pages p JOIN docs d ON d.doc_id=p.doc_id WHERE ({conds}) "
-        "ORDER BY CASE d.role WHEN 'core' THEN 0 WHEN 'memo' THEN 1 ELSE 2 END, p.n_chars DESC LIMIT ?",
-        (*args, limit),
+        f"SELECT p.page_uid, p.page_pdf, p.n_chars, d.title, d.role FROM pages p JOIN docs d ON d.doc_id=p.doc_id "
+        f"WHERE ({conds}) LIMIT 400",
+        args,
     )
-    return [r["page_uid"] for r in rows]
+    fams = {codes.split(k)[0] or k for k in keys}
+
+    def own(title: str | None) -> bool:
+        tk = codes.key(title or "")
+        return any(f and f in tk for f in fams)
+
+    role_rank = {"core": 1, "memo": 2}
+    rows.sort(key=lambda r: (0 if own(r["title"]) and r["role"] == "core" else role_rank.get(r["role"], 3), r["page_pdf"]))
+    return [r["page_uid"] for r in rows[:limit]]
 
 
 def _dense(query: str, limit: int = 40) -> list[int]:
@@ -109,7 +119,7 @@ def search(
         lists["bm25_en"] = _fts(_terms(en_query))
     if FLAGS.use_dense:
         lists["dense"] = _dense(en_query or question)
-    weights = {"entity": 1.5, "bm25_q": 1.0, "bm25_en": 1.0, "dense": 1.0}
+    weights = {"entity": 3.0, "bm25_q": 1.0, "bm25_en": 1.0, "dense": 1.0}
     fused: dict[int, float] = defaultdict(float)
     for name, uids in lists.items():
         for rank, uid in enumerate(uids):

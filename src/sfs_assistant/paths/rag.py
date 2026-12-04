@@ -36,8 +36,11 @@ Rules:
    still give the documented part and add ONE short clarifying question.
 7. Newer documents override older ones. Ignore evidence marked "superseded" when newer evidence covers the topic.
 8. Prices, stock, EAN codes and wind-load design calculations are never in the evidence: do not answer them.
-9. Write claims in {lang}, concise and technical, like an SFS application engineer. One fact per claim.
-10. For each claim give "quote": a short verbatim excerpt (max 100 characters) copied from the cited evidence
+9. Keep every condition, restriction and the exact strength of statements as in the evidence: "required/must"
+   stays required, "recommended" stays recommended, "if installed correctly" stays in the claim. Never turn a
+   conditional statement into an unconditional one.
+10. Write claims in {lang}, concise and technical, like an SFS application engineer. One fact per claim.
+11. For each claim give "quote": a short verbatim excerpt (max 100 characters) copied from the cited evidence
     that supports it. At most 6 claims. Keep the JSON compact.
 
 Return ONLY a JSON object:
@@ -121,10 +124,8 @@ def generate(question: str, lang: Lang, slots: Slots, evidence: list[EvidenceIte
 
 
 REWRITE_SYSTEM = (
-    "Rewrite the user's question as a short English search query for technical documents about SFS flat-roof "
-    "fastening (fasteners, sleeves, stress plates, substrates). Keep product codes exactly. Translate German/French/"
-    "Italian terms (Tülle/douille/boccola=sleeve, Lastverteilteller=stress plate, Beton=concrete, Holz=timber, "
-    "vorbohren=pre-drilling, Aufbau=build-up). Output only the query."
+    "Translate the user's question into English. Keep product codes, numbers and units exactly as written. "
+    "Do not add, explain or expand anything. Output only the translated question."
 )
 
 

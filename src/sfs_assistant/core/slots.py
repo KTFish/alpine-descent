@@ -32,7 +32,7 @@ MEMBRANES = ("pvc", "tpo", "fpo", "epdm", "bitumen", "bituminös", "bitume", "bi
 BOARDS = ("aquapanel", "densdeck", "fermacell", "powerpanel", "solarrock")
 
 _BUILDUP = re.compile(
-    r"(\d{2,3})\s*mm\s*(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|dämmung|insulation|isolant|isolamento|"
+    r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|dämmung|insulation|isolant|isolamento|"
     r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore)"
     r"\D{0,15}(\d{2,3})\s*mm",
     re.IGNORECASE,
@@ -58,8 +58,9 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
 
 def extract(text: str, slots: Slots) -> Slots:
     low = text.lower()
-    for name, words in SUBSTRATES.items():
-        if any(w in low for w in words):
+    # aerated concrete first: "porenbeton" contains "beton"
+    for name in ("aerated", *[n for n in SUBSTRATES if n != "aerated"]):
+        if any(w in low for w in SUBSTRATES[name]):
             slots.substrate = slots.substrate or name
     for k, v in SYSTEMS.items():
         if k in low:
@@ -77,6 +78,9 @@ def extract(text: str, slots: Slots) -> Slots:
 
 
 def qtype(text: str) -> QType:
+    # a build-up thickness makes it a selection question ("Tüllenlänge für 250 mm Aufbau"), even if "länge" occurs
+    if _BUILDUP.search(text) and not _QTYPE_PATTERNS[0][1].search(text):
+        return "selection"
     for name, pat in _QTYPE_PATTERNS:
         if pat.search(text):
             return name

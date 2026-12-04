@@ -21,7 +21,7 @@ from .core import slots as slotmod
 from .core.types import Lang, Result, Slots, StageTrace
 from .gates import llm_gate, premise, rules
 from .i18n import conf_line, t
-from .paths import rag, refusal, template
+from .paths import hardboard, rag, refusal, selection, template
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -50,8 +50,14 @@ class _Tracer:
 
 def _supersession_notes(sups: list[dict[str, Any]], lang: Lang) -> list[str]:
     out = []
-    for s in sups[:2]:
+    seen = set()
+    for s in sups:
         old, new = s.get("old_code"), s.get("new_code")
+        if old and new and codes.key(old) == codes.key(new):
+            continue  # same code (material/spec change): a bare "X replaced by X" note would be meaningless
+        if (old, new) in seen or len(out) >= 2:
+            continue
+        seen.add((old, new))
         src = facts.source_for(s["doc_id"], s.get("page")) if s.get("doc_id") else None
         cite = f" ({src.label})" if src else ""
         if old and new:
@@ -69,6 +75,15 @@ def _supersession_notes(sups: list[dict[str, Any]], lang: Lang) -> list[str]:
                 "it": f"Nota: {old} non è più a catalogo{cite}.",
             }[lang])
     return out
+
+
+def _safe(fn: Callable[..., Draft | None], *args: Any) -> Draft | None:
+    """Deterministic paths must never crash the answer: on a bug, log it and fall through to the next path."""
+    try:
+        return fn(*args)
+    except Exception:
+        log.exception("deterministic path %s failed", getattr(fn, "__name__", fn))
+        return None
 
 
 def _slot_question(qt: str, sl: Slots, pr: premise.PremiseResult, lang: Lang) -> str | None:
@@ -96,7 +111,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
 
     # ---- gates in parallel
     t0 = time.perf_counter()
-    f_rewrite = _POOL.submit(rag.rewrite_en, q) if FLAGS.use_en_rewrite else None
+    f_rewrite = _POOL.submit(rag.rewrite_en, q) if FLAGS.use_en_rewrite and lang != "en" else None
     f_ab = _POOL.submit(llm_gate.ab_scope_gate, q) if FLAGS.use_llm_gate else None
     f_jan = _POOL.submit(llm_gate.jan_gate, q) if FLAGS.use_llm_gate else None
     rule = rules.check(q)
@@ -105,7 +120,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     sl.families = [r.family for r in pr.resolved if r.family]
     sl.mat_nos = codes.mat_nos(q)
     ab = f_ab.result() if f_ab else None
-    jan = f_jan.result() if f_jan else None
+    try:
+        jan = f_jan.result(timeout=max(0.0, 1.5 - (time.perf_counter() - t0))) if f_jan else None
+    except cf.TimeoutError:
+        jan = None  # logged-only gate: never block the answer on it
     tr.add(
         "gates", t0,
         rule=(rule.category if rule else None),
@@ -136,6 +154,15 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and qt == "range_lookup" and pr.resolved and FLAGS.use_template_path:
         draft = template.range_answer(pr, q, sl, lang)
         deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path and hardboard.is_predrill_question(q, sl):
+        draft = _safe(hardboard.hardboard_answer, q, sl, lang)
+        deterministic = draft is not None
+    if draft is None and qt == "selection" and sl.substrate and FLAGS.use_template_path:
+        # selection tables are read by SQL only; no LLM row picking (eval: 8B picked wrong rows -> FP)
+        draft = _safe(selection.selection_answer, q, sl, pr, lang)
+        if draft is None and sl.build_up_mm is not None:
+            draft = refusal.not_documented(lang)
+        deterministic = draft is not None
     if draft is None and not known_product and ab is not None and ab.p_in_scope < 0.15 and (jan is None or not jan.in_scope):
         draft = refusal.refusal("off_topic", q, lang, pr)
         deterministic = True
@@ -145,7 +172,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None:
         # ---- RAG path
         t0 = time.perf_counter()
-        en_q = f_rewrite.result() if f_rewrite else None
+        en_q = f_rewrite.result() if f_rewrite else (q if lang == "en" else None)
         evidence, sinfo = search.search(q, en_q, pr.resolved, k=8)
         tr.add(
             "retrieve", t0, en_query=en_q, lists=sinfo, top=[e.source.label for e in evidence[:5]],

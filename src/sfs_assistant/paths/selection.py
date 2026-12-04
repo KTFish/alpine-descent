@@ -1,0 +1,259 @@
+"""Selection path: clamping length (CL = build-up thickness) + substrate -> sleeve + fastener, from the catalogue
+selection tables (SQL). The LLM never reads selection tables: in eval, the 8B writer picked wrong rows.
+
+Table semantics (checked on the source pages): rows are "CL max"; the matching row is the smallest CL max >= CL
+within one table. Pre-assembled sets carry their own "CL min" per row -> match only if CL min <= CL <= CL max.
+A table can continue over several pages, so tables are grouped by header, not by page.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from typing import Any
+
+from ..core import codes
+from ..core.types import Claim, Lang, Slots
+from ..gates.premise import PremiseResult
+from ..retrieval import facts
+from .base import Draft
+from .template import _cite, _fmt_int, _row_evidence
+
+SUBSTRATE_DE = {
+    "concrete": ("Beton",),
+    "timber": ("Holz",),
+    "steel": ("Stahlprofiltafeln", "Stahlprofiltaflen"),
+    "aerated": ("Porenbeton",),
+}
+SUB_NAME = {
+    "concrete": {"de": "Beton", "en": "concrete", "fr": "béton", "it": "calcestruzzo"},
+    "timber": {"de": "Holz", "en": "timber", "fr": "bois", "it": "legno"},
+    "steel": {"de": "Stahltrapezblech", "en": "steel deck", "fr": "tôle d'acier", "it": "lamiera grecata"},
+    "aerated": {"de": "Porenbeton", "en": "aerated concrete", "fr": "béton cellulaire", "it": "calcestruzzo cellulare"},
+}
+T = {
+    "row": {
+        "de": "Für CL {cl} mm auf {sub}: {combo} (Auswahltabelle bis CL {clmax} mm)",
+        "en": "For CL {cl} mm on {sub}: {combo} (selection table up to CL {clmax} mm)",
+        "fr": "Pour CL {cl} mm sur {sub} : {combo} (tableau de sélection jusqu'à CL {clmax} mm)",
+        "it": "Per CL {cl} mm su {sub}: {combo} (tabella di selezione fino a CL {clmax} mm)",
+    },
+    "sleeve": {"de": "Tülle {c} (Art.-Nr. {a}, VPE {pu})", "en": "sleeve {c} (art. no. {a}, PU {pu})",
+               "fr": "douille {c} (n° art. {a}, UE {pu})", "it": "boccola {c} (n. art. {a}, conf. {pu})"},
+    "fastener": {"de": "Befestiger {c} (Art.-Nr. {a}, VPE {pu})", "en": "fastener {c} (art. no. {a}, PU {pu})",
+                 "fr": "fixation {c} (n° art. {a}, UE {pu})", "it": "fissaggio {c} (n. art. {a}, conf. {pu})"},
+    "with": {"de": " mit ", "en": " with ", "fr": " avec ", "it": " con "},
+    "plate": {"de": ", Lastverteilteller {p}", "en": ", stress plate {p}", "fr": ", plaquette {p}", "it": ", rondella {p}"},
+    "options": {
+        "de": "Auf {sub} sind in den Auswahltabellen u. a. diese Kombinationen dokumentiert: {lst}",
+        "en": "For {sub}, the selection tables document these combinations, among others: {lst}",
+        "fr": "Sur {sub}, les tableaux de sélection documentent notamment ces combinaisons : {lst}",
+        "it": "Su {sub}, le tabelle di selezione documentano tra l'altro queste combinazioni: {lst}",
+    },
+    "which": {
+        "de": "Welcher Befestiger bzw. welches System (isotak® Tülle, isofast® Teller, isoweld®) soll verwendet werden?",
+        "en": "Which fastener or system (isotak® sleeve, isofast® plate, isoweld®) do you want to use?",
+        "fr": "Quelle fixation ou quel système (douille isotak®, plaquette isofast®, isoweld®) souhaitez-vous utiliser ?",
+        "it": "Quale fissaggio o sistema (boccola isotak®, rondella isofast®, isoweld®) desidera utilizzare?",
+    },
+}
+
+
+def _hints(question: str, pr: PremiseResult) -> set[str]:
+    """Fastener/sleeve family prefixes named in the question (TIA, TI, DT, DTS, RP, FIR...)."""
+    hints = {codes.key(r.family or r.key) for r in pr.resolved}
+    for tok in re.findall(r"\b[A-Za-z]{2,4}(?:-[A-Za-z])?\b", question):
+        hints.add(codes.key(tok))
+    return {h for h in hints if h}
+
+
+def _group_key(r: dict[str, Any]) -> tuple[Any, ...]:
+    var = re.sub(r";?\s*CL min \d+ mm", "", r.get("variant") or "").strip()
+    return (r["substrate"], r["fastener_family"], r["sleeve_family"], r["stress_plate"], var)
+
+
+def _matches_hint(g: tuple[Any, ...], hints: set[str]) -> bool:
+    fam_keys = [codes.key(x) for x in (g[1] or "", g[2] or "", g[3] or "") if x]
+    for h in hints:
+        for fk in fam_keys:
+            if fk == h or fk.startswith(h) and (len(fk) == len(h) or not fk[len(h)].isalpha() or fk[len(h)] == "T" and h in ("TI", "TIA")):
+                return True
+    return False
+
+
+def _system_ok(g: tuple[Any, ...], system: str | None) -> bool:
+    if not system:
+        return True
+    sleeve, plate = g[2], g[3]
+    if system == "isotak":
+        return bool(sleeve) and not plate
+    if system == "isoweld":
+        return bool(plate) and "FI-P" in (plate or "")
+    if system == "isofast":
+        return bool(plate) and not sleeve and "FI-P" not in (plate or "")
+    return True
+
+
+def selection_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
+    subs = SUBSTRATE_DE.get(sl.substrate or "")
+    if not subs:
+        return None
+    rows = [
+        dict(r)
+        for r in facts._q(
+            f"SELECT * FROM cat_selection WHERE catalogue='de' AND substrate IN ({','.join('?' * len(subs))}) "
+            "ORDER BY page, cl_max_mm",
+            subs,
+        )
+    ]
+    if not rows:
+        return None
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        groups[_group_key(r)].append(r)
+    hints = _hints(question, pr)
+    # prefer tables matching the MOST named products (fastener AND sleeve named -> only that table)
+    score = {g: sum(1 for h in hints if _matches_hint(g, {h})) for g in groups}
+    top = max(score.values(), default=0)
+    named = [g for g in groups if top and score[g] == top]
+    if any(_matches_hint(g, hints) for g in groups) or _hint_is_family(hints):
+        cand = [g for g in named if _system_ok(g, sl.system)]
+        if not cand:
+            return None  # a family was named but no parsed table covers it -> caller points to the documents
+    else:
+        cand = [g for g in groups if _system_ok(g, sl.system)]
+    sub_name = SUB_NAME[sl.substrate or "concrete"][lang]
+    d = Draft(route="template")
+    n = 0
+
+    if sl.build_up_mm is None:
+        # no CL: list the documented combinations (headers) and ask for the build-up thickness
+        if not cand:
+            return None
+        if len(cand) > 6:
+            d = Draft(route="clarify", confidence="Mittel")
+            d.clarifying_question = T["which"][lang] + " " + {
+                "de": "Und wie dick ist der Dachaufbau (Klemmlänge CL in mm)?",
+                "en": "And how thick is the roof build-up (clamping length CL in mm)?",
+                "fr": "Et quelle est l'épaisseur du complexe (longueur de serrage CL en mm) ?",
+                "it": "E qual è lo spessore del pacchetto (lunghezza di serraggio CL in mm)?",
+            }[lang]
+            return d
+        parts = []
+        for g in cand[:6]:
+            r0 = groups[g][0]
+            n += 1
+            ev = _row_evidence(f"E{n}", r0, "cat_selection", _header_text(g))
+            d.evidence.append(ev)
+            parts.append(f"{_combo_header(g, lang)} {_cite(ev)}")
+        txt = T["options"][lang].format(sub=sub_name, lst="; ".join(parts)) + "."
+        d.sentences.append(txt)
+        d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in d.evidence], quote=" | ".join(e.text for e in d.evidence)))
+        d.confidence = "Mittel"
+        return d
+
+    cl = sl.build_up_mm
+    hits = []
+    for g in cand:
+        best = None
+        for r in sorted(groups[g], key=lambda x: x["cl_max_mm"] or 0):
+            cmax = r["cl_max_mm"]
+            if cmax is None or cmax < cl:
+                continue
+            m = re.search(r"CL min (\d+) mm", r.get("variant") or "")
+            if m and int(m.group(1)) > cl:
+                continue
+            best = r
+            break
+        if best:
+            hits.append((g, best))
+    if not hits:
+        return None
+    if len(hits) > 4:
+        # too many documented options: do not dump tables, ask which fastener/system
+        d = Draft(route="clarify", confidence="Mittel")
+        d.clarifying_question = T["which"][lang]
+        return d
+    for g, r in hits:
+        n += 1
+        combo = _combo_row(r, lang)
+        txt = T["row"][lang].format(cl=cl, sub=sub_name, combo=combo, clmax=r["cl_max_mm"])
+        if "/" in (r.get("fastener_code") or ""):
+            txt = re.sub(r"\s\([^()]*CL[^()]*\d+ mm\)$", "", txt)
+        ev = _row_evidence(f"E{n}", r, "cat_selection", _row_text(r))
+        d.evidence.append(ev)
+        d.sentences.append(f"{txt} {_cite(ev)}.")
+        d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    if all("/" in (r.get("fastener_code") or "") for _, r in hits):
+        fam = hits[0][0][1] or ""
+        pg = facts._q(
+            "SELECT p.doc_id, p.page_printed AS page, p.page_pdf FROM pages p JOIN docs d ON d.doc_id=p.doc_id WHERE d.role='core' "
+            "AND d.title LIKE ? AND p.text LIKE '%Combination table%Clamping length%' "
+            "ORDER BY length(p.text) - length(replace(p.text, 'Clamping length', '')) DESC LIMIT 1",
+            (f"%{fam}%",),
+        )
+        if pg:
+            src = facts.source_for(pg[0]["doc_id"], pg[0]["page"], pg[0]["page_pdf"])
+            d.sentences.append(POINTER[lang].format(cite=f"({src.label})"))
+    d.confidence = "Hoch" if len(hits) == 1 else "Mittel"
+    if len(hits) > 1:
+        d.clarifying_question = T["which"][lang]
+    return d
+
+
+def _hint_is_family(hints: set[str]) -> bool:
+    """True if a hint looks like a fastener/sleeve family prefix the user named (e.g. 'TIA')."""
+    known = {"TIA", "TI", "DT", "DTS", "BS", "IR", "RP", "FIR", "SBT", "SFT", "TPA", "IT", "TS", "IG", "IF", "ID", "IRD"}
+    return any(h in known for h in hints)
+
+
+SET = {
+    "de": "vormontiertes Set {c} (Art.-Nr. {a}, VPE {pu}) für CL {lo}–{hi} mm",
+    "en": "pre-assembled set {c} (art. no. {a}, PU {pu}) for CL {lo}–{hi} mm",
+    "fr": "kit prémonté {c} (n° art. {a}, UE {pu}) pour CL {lo}–{hi} mm",
+    "it": "set premontato {c} (n. art. {a}, conf. {pu}) per CL {lo}–{hi} mm",
+}
+POINTER = {
+    "de": "Weitere (lose) Kombinationen enthält die Kombinationstabelle {cite}.",
+    "en": "Further (loose) combinations are listed in the combination table {cite}.",
+    "fr": "D'autres combinaisons (non prémontées) figurent dans le tableau de combinaison {cite}.",
+    "it": "Ulteriori combinazioni (non premontate) sono riportate nella tabella di combinazione {cite}.",
+}
+
+
+def _combo_row(r: dict[str, Any], lang: Lang) -> str:
+    if "/" in (r.get("fastener_code") or ""):
+        m = re.search(r"CL min (\d+) mm", r.get("variant") or "")
+        return SET[lang].format(c=r["fastener_code"], a=r.get("fastener_art") or "–", pu=_fmt_int(r.get("fastener_pu"), lang),
+                                lo=m.group(1) if m else "?", hi=r["cl_max_mm"])
+    parts = []
+    if r.get("sleeve_code"):
+        parts.append(T["sleeve"][lang].format(c=r["sleeve_code"], a=r.get("sleeve_art") or "–", pu=_fmt_int(r.get("sleeve_pu"), lang)))
+    if r.get("fastener_code"):
+        parts.append(T["fastener"][lang].format(c=r["fastener_code"], a=r.get("fastener_art") or "–", pu=_fmt_int(r.get("fastener_pu"), lang)))
+    s = T["with"][lang].join(parts)
+    if r.get("stress_plate"):
+        s += T["plate"][lang].format(p=r["stress_plate"])
+    return s
+
+
+def _row_text(r: dict[str, Any]) -> str:
+    return (
+        f"{r['substrate']} | {r.get('fastener_family')} | {r.get('stress_plate') or ''} | {r.get('sleeve_family') or ''} | "
+        f"{r.get('variant') or ''} | CL max {r['cl_max_mm']} mm | sleeve {r.get('sleeve_code') or ''} PU {r.get('sleeve_pu') or ''} "
+        f"art {r.get('sleeve_art') or ''} | fastener {r.get('fastener_code') or ''} PU {r.get('fastener_pu') or ''} "
+        f"art {r.get('fastener_art') or ''}"
+    )
+
+
+def _header_text(g: tuple[Any, ...]) -> str:
+    return f"{g[0]} | fastener {g[1]} | sleeve {g[2] or '-'} | stress plate {g[3] or '-'} | {g[4]}"
+
+
+def _combo_header(g: tuple[Any, ...], lang: Lang) -> str:
+    bits = [g[1]]
+    if g[2]:
+        bits.append(g[2])
+    if g[3]:
+        bits.append(g[3])
+    return " + ".join(b for b in bits if b)

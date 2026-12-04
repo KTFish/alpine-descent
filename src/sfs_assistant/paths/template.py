@@ -140,39 +140,49 @@ def matno_answer(mat_nos: list[str], lang: Lang) -> Draft | None:
 
 
 def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> Draft | None:
-    """Material number / packaging unit / length range for named products."""
-    exist = [r for r in pr.resolved if r.exists]
-    fam_only = [r for r in pr.resolved if not r.exists and r.length is None and r.family_known]
+    """Material number / packaging unit / length range for named products and families."""
+    import re as _re
+
+    exist = [r for r in pr.resolved if r.exists and r.length is not None]
+    fams = [r for r in pr.resolved if r.length is None and (r.family_known or r.exists)]
     d = Draft(route="template")
     n = 0
-    for r in exist[:3]:
-        rows = facts.product_rows(r.key)
-        if not rows:
-            continue
-        row = rows[0]
+
+    def row_text(row: dict[str, Any]) -> str:
+        return L["row"]["en"].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=row["pu"])
+
+    def add_row(row: dict[str, Any]) -> None:
+        nonlocal n
         n += 1
         txt = L["row"][lang].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=_fmt_int(row["pu"], lang))
-        ev = _row_evidence(f"E{n}", row, "product_range", L["row"]["en"].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=row["pu"]))
+        ev = _row_evidence(f"E{n}", row, "product_range", row_text(row))
         d.evidence.append(ev)
         d.sentences.append(f"{txt} {_cite(ev)}.")
         d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
-    asks_range = any(w in question.lower() for w in ("bis zu welcher", "welche längen", "which lengths", "longest", "längste", "range", "longueurs", "lunghezze", "available lengths", "gibt es"))
-    for r in fam_only[:2]:
-        if not (asks_range or not exist):
-            continue
+
+    for r in exist[:3]:
+        rows = facts.product_rows(r.key)
+        if rows:
+            add_row(rows[0])
+    asks_range = any(w in question.lower() for w in ("bis zu welcher", "welche längen", "which lengths", "longest", "längste", "range", "longueurs", "lunghezze", "available lengths", "gibt es", "lengths"))
+    asked_lengths = {float(x) for x in _re.findall(r"(\d{2,3})\s*mm", question)}
+    for r in fams[:2]:
         rows = facts.range_rows(r.family or r.key)
         if not rows:
             continue
+        # a length named in the question ("die 300 mm") -> that exact row
+        for row in rows:
+            if row["length_mm"] in asked_lengths and not any(row["product_code"] == c.text.split(":")[0] for c in d.claims):
+                add_row(row)
+        if not (asks_range or not asked_lengths):
+            continue
         lo, hi = rows[0], rows[-1]
         n += 1
-        e_lo = _row_evidence(f"E{n}", lo, "product_range", L["row"]["en"].format(code=lo["product_code"], L=_fmt_mm(lo["length_mm"]), no=lo["material_no"], pu=lo["pu"]))
-        n += 1
-        e_hi = _row_evidence(f"E{n}", hi, "product_range", L["row"]["en"].format(code=hi["product_code"], L=_fmt_mm(hi["length_mm"]), no=hi["material_no"], pu=hi["pu"]))
-        s = L["range"][lang].format(fam=hi["family_code"], lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
-        pus = sorted({(row["pu"]) for row in rows if row.get("pu")})
+        # one evidence item holding the whole range table (all rows), so every number is whitelisted against it
+        e_all = _row_evidence(f"E{n}", hi, "product_range", "\n".join(row_text(row) for row in rows))
+        s_ = L["range"][lang].format(fam=hi["family_code"], lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
         pu_note = ""
-        if len(pus) > 1:
-            # packaging unit changes along the range: state each break point
+        if len({row["pu"] for row in rows if row.get("pu")}) > 1:
             parts = []
             prev = None
             for row in rows:
@@ -183,12 +193,11 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
                 f"{_fmt_int(pu, lang)} {'St.' if lang == 'de' else 'pcs' if lang == 'en' else 'pces' if lang == 'fr' else 'pz'} ({'ab' if lang == 'de' else 'from' if lang == 'en' else 'dès' if lang == 'fr' else 'da'} {_fmt_mm(lm)} mm)"
                 for lm, pu in parts
             ) + "."
-        d.evidence += [e_lo, e_hi]
-        d.sentences.append(f"{s}{pu_note} {_cite(e_hi)}")
-        d.claims.append(Claim(text=s + pu_note, evidence_ids=[e_lo.id, e_hi.id], quote=" | ".join(
-            L["row"]["en"].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=row["pu"]) for row in rows)))
+        d.evidence.append(e_all)
+        d.sentences.append(f"{(s_ + pu_note).rstrip('.')} {_cite(e_all)}.")
+        d.claims.append(Claim(text=s_ + pu_note, evidence_ids=[e_all.id], quote=e_all.text))
         if asks_range:
             s2 = L["longest"][lang].format(code=hi["product_code"], no=hi["material_no"])
-            d.sentences.append(s2)
-            d.claims.append(Claim(text=s2, evidence_ids=[e_hi.id], quote=e_hi.text))
+            d.sentences.append(f"{s2.rstrip('.')} {_cite(e_all)}.")
+            d.claims.append(Claim(text=s2, evidence_ids=[e_all.id], quote=e_all.text))
     return d if d.claims else None

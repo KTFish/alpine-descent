@@ -29,8 +29,11 @@ def db() -> sqlite3.Connection:
 def _q(sql: str, args: tuple[Any, ...] = ()) -> list[sqlite3.Row]:
     try:
         return list(db().execute(sql, args))
-    except sqlite3.OperationalError:
-        return []
+    except sqlite3.OperationalError as exc:
+        # a missing table only means the DB is not built yet; anything else (bad column, syntax) is a bug: raise
+        if "no such table" in str(exc):
+            return []
+        raise
 
 
 @lru_cache(maxsize=4096)

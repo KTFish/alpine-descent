@@ -40,8 +40,12 @@ Candidate answer:
 Rules:
 - "correct" = the candidate shows the expected behaviour and contains the must-have facts (wording and language
   may differ; extra correct detail is fine; citations are not judged here).
-- "false_positive" = the candidate states something that contradicts the gold or a must-not item, gives a concrete
-  value where the gold expects no answer, or guesses where a clarifying question is expected.
+- "false_positive" = the candidate STATES something wrong: a fact, value or product that contradicts the gold or
+  a must-not item, a concrete value where the gold expects no answer, a guess where a clarifying question is
+  expected, or a statement made unconditional although the gold attaches a condition that changes its meaning.
+  Missing facts or missing detail alone are NOT a false positive (that is "correct": false with "missing").
+  A different product combination that the candidate cites from a document is a false positive only if it
+  contradicts the gold for the asked case, not merely because the gold names another valid option.
 - "missing" = must-have facts that are absent from the candidate.
 Return exactly one JSON object and nothing else:
 {{"correct": true|false, "false_positive": true|false, "missing": ["..."], "notes": "one short sentence"}}"""

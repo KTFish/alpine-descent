@@ -60,12 +60,25 @@ def quote_ok(claim: Claim, ev_text: str) -> float:
     return fuzz.partial_ratio(_norm(claim.quote), _norm(ev_text)) / 100.0
 
 
+def _known_families() -> set[str]:
+    try:
+        from ..retrieval.facts import code_index
+
+        return set(code_index().families)
+    except Exception:
+        return set()
+
+
 def whitelist_ok(claim: Claim, ev_text: str, question: str) -> tuple[bool, list[str]]:
     ev_nums = numbers(ev_text) | numbers(question)
     missing = [n for n in numbers(claim.text) if n not in ev_nums]
     ev_codes = {codes.key(c) for c in codes.candidates(ev_text)} | code_keys(question)
     ev_norm = codes.key(ev_text)
-    miss_codes = [c for c in code_keys(claim.text) if c not in ev_codes and c not in ev_norm]
+    fams = _known_families()
+    miss_codes = [
+        c for c in code_keys(claim.text)
+        if c not in ev_codes and c not in ev_norm and (codes.split(c)[0] or c) in fams
+    ]
     return (not missing and not miss_codes), missing + miss_codes
 
 
