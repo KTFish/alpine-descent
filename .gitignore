@@ -40,3 +40,17 @@ build/
 .DS_Store
 .idea/
 .vscode/
+
+# APM
+apm_modules/
+
+# Per harness primitives
+.agents/
+.gemini/
+.github/agents/
+.github/instructions/
+.claude/
+.cursor/
+
+AGENTS.md
+CLAUDE.md
