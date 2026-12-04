@@ -60,7 +60,9 @@ def _join(items: list[str], lang: Lang) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + f" {TEXT['and'][lang]} {items[-1]}"
 
 
-_FASTENER_RULE = "The basis for our warranties is always the fastening element."
+# Finds the FR Info statement that sleeve and plate warranties follow the fastener (FR Info 2021_003 p. 2).
+# Key words only: the sentence itself is read from the database at runtime, so no SFS text lives in the repo.
+_FASTENER_RULE = re.compile(r"[^.]*\bbasis\b[^.]*\bwarrant[^.]*\bfastening element\b[^.]*\.", re.I)
 
 
 def _warranty_docs() -> list[dict[str, Any]]:
@@ -78,14 +80,18 @@ def _warranty_docs() -> list[dict[str, Any]]:
     return out
 
 
-def _fastener_rule_page() -> dict[str, Any] | None:
-    """FR Info 2021_003 p. 2: sleeves and plates get the warranty of the fastener they are used with."""
+def _fastener_rule_page() -> tuple[dict[str, Any], str] | None:
+    """The newest memo page saying sleeves and plates get the warranty of the fastener, and that sentence."""
     rows = facts._q(
         "SELECT p.doc_id, p.page_printed, p.page_pdf, p.text FROM pages p JOIN docs d ON d.doc_id = p.doc_id "
-        "WHERE d.role = 'memo' AND instr(p.text, ?) > 0 ORDER BY d.doc_date DESC LIMIT 1",
-        (_FASTENER_RULE,),
+        "WHERE d.role = 'memo' AND instr(lower(p.text), 'fastening element') > 0 "
+        "AND instr(lower(p.text), 'sleeves') > 0 ORDER BY d.doc_date DESC"
     )
-    return rows[0] if rows else None
+    for r in rows:
+        m = _FASTENER_RULE.search(r["text"] or "")
+        if m:
+            return r, " ".join(m.group(0).split())
+    return None
 
 
 def warranty_answer(question: str, lang: Lang) -> Draft | None:
@@ -120,11 +126,10 @@ def warranty_answer(question: str, lang: Lang) -> Draft | None:
         d.claims.append(Claim(text=s, evidence_ids=[e.id for e in evs], quote=" | ".join(e.text for e in evs)))
         d.sentences.append(f"{s} ({'; '.join(e.source.label for e in evs)}).")
     if any(g["category"] in ("sleeve", "stress plate") for g in docs):
-        page = _fastener_rule_page()
-        if page:
+        found = _fastener_rule_page()
+        if found:
+            page, quote = found
             src = facts.source_for(page["doc_id"], page["page_printed"], page["page_pdf"])
-            quote = _FASTENER_RULE + " We have to handle the plates and sleeves flexible and add the warranty " \
-                "document corresponding to the fastening element in each single case."
             ev = EvidenceItem(id=f"E{len(d.evidence) + 1}", kind="page", source=src, text=page["text"])
             d.evidence.append(ev)
             s = TEXT["follows_fastener"][lang]
