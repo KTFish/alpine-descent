@@ -10,6 +10,21 @@
 *.ckpt
 *.pt
 
+# SFS documents, extracted text and embeddings — never commit (SFS terms of use).
+# Keep the dataset outside the repo and point SFS_DATA_DIR at it.
+data/
+SFS_HackApertus_Basel_2026/
+*.zip
+index/
+indexes/
+vectorstore/
+chroma/
+qdrant_storage/
+*.faiss
+*.lance
+*.npy
+*.parquet
+
 # Python
 __pycache__/
 *.py[cod]
