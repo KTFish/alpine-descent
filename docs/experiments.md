@@ -25,6 +25,7 @@ Score: FP −3, correct answer or correct refusal +1, needless refusal or clarif
 
 | Date | Tag | Commit | Sets | Score | FP | Answer ok | Refusal ok | Clarify ok | Citation acc. | p50 / p95 s | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| 12-04 | c4-all | 946368d | train+extra+synth (231), judge v2, no dense | +8.0 | 27 | 26 (+7 partial) | 84 | 4 | 0.87 / 0.73 | 0.93 / 3.15 | First run on the full set: n-suffix fix, neighbouring lengths for traps, SQL selection + hardboard paths. FP analysis pending |
 | 12-04 | c0-no-tables | uncommitted | train+extra (20), no lang hint, judge on | −4.5 | **2** | 1/11 | 5/5 | 1/1 | 3/3 doc+page | 1.53 / 3.26 | No fact tables yet → codes unresolved → 11 needless refusals. FP 1: the 8B writer distorted a paraphrase ("magnets" → "magnetic heaters"); the lenient support check let it through (p=0.99). FP 2: incomplete answer at High confidence. → strict element-wise support prompt (v2) |
 
 ## Gate prompt probe (4 Dec, 20 practice questions, 8B A/B logprob)
@@ -35,6 +36,36 @@ Score: FP −3, correct answer or correct refusal +1, needless refusal or clarif
 | v3 = v2 with letters swapped | worse (position bias) | 0.00 |
 
 Shipped: v2 plus an explicit "article/material number lookup" in scope. Logprob gates are very sensitive to the prompt wording. Each wording change needs a measured run.
+
+## G3 v2: probe swarm vs multiple-choice router (4 Dec, 33 labelled practice-style questions, not test_5)
+Idea (team): instead of one scope yes/no, ask several small questions about the kind of question.
+
+| Variant | Result | p50 |
+|---|---|---|
+| 8B yes/no probes ("is this commercial / a calculation / third-party?"), 4 prompt formats | **chance level on positives**: the 8B answers "no" almost always, in every format; only the scope probe works (9/10) | 0.1 s |
+| 8B one multiple-choice question (5 categories), zero-shot / few-shot | 27/33 / 28/33 | 0.10–0.14 s |
+| **70B one multiple-choice question, zero-shot** | **32/33** | **0.17 s** |
+
+Finding: with 1 output token (prefill only), the 70B is as fast as the 8B. The swarm idea survives as a parallel
+**permutation ensemble** (same multiple-choice question, letters reversed, averaged against position bias) plus a
+parallel question-type classifier. Shipped as G3 v2 (`gates/probes.py`): refuses only at p ≥ 0.90; the G1
+off-topic rule ("no domain word") now refuses only if G3 does not see a technical question.
+
+### Gate eval, 231 questions (train + extra + synth; traps count as in scope, the SQL premise check handles them)
+| Gate | In-scope wrongly rejected | Out-of-scope caught (of 55) | Reject F1 | mean ms |
+|---|---|---|---|---|
+| G1 rules only | 44 | 29 | 0.45 | 0 |
+| Jan's gate (8B tool call) | 48 | 37 | 0.53 | 383 |
+| A/B logprob 8B (prompt v2) | 18 | 41 | 0.72 | 116 |
+| G3 v2 router on 8B | 1 | 12 | 0.35 | 123 |
+| **G3 v2 router on 70B** | **0** | 33 | **0.75** | 299 |
+| G3 v2 70B + G1 rules (hard/soft split) | **0** | 33 | **0.75** | 390* |
+
+\* measured while a full eval ran on the gateway. Before the hard/soft split, the rules added 3 wrong rejections
+("DT-4,8 in 200 mm lieferbar?", "can I still order it?", "bestellen möglich?" are existence questions). Now
+ambiguous words (lieferbar, order, bestellen, stock) refuse only if G3 agrees; price/EAN/currency refuse directly.
+Shipped: G1 (hard) → G3 70B router → G1 soft/off-topic only with G3 agreement. The 22 out-of-scope questions the
+gate lets through still reach the grounded answer paths (mostly "not documented").
 
 ## Planned ablations (in order)
 1. Template path vs RAG-only 70B.

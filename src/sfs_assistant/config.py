@@ -29,6 +29,7 @@ class Flags:
     use_reranker: bool = False  # on once a GPU reranker service is measured (CPU too slow for 20 pairs)
     use_en_rewrite: bool = True
     use_llm_gate: bool = True  # Jan's classify_query + logprob A/B gate
+    g3_router: bool = True  # G3 v2: 70B multiple-choice router + question-type classifier (gates/probes.py)
     verify_8b_support: bool = True
     verify_70b_downgrade: bool = True
     support_prompt_v1: bool = False  # ablation: old lenient support prompt

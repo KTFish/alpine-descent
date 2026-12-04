@@ -19,6 +19,14 @@ from ..core.types import RefusalCategory
 class RuleHit:
     category: RefusalCategory
     pattern: str
+    # soft = ambiguous wording ("lieferbar?", "can I still order it?") that often asks whether a product exists:
+    # the pipeline refuses on a soft hit only if the G3 router agrees. Hard hits (price, EAN, currency) refuse.
+    soft: bool = False
+
+
+_SOFT = re.compile(
+    r"^(lieferbar|vorrätig|bestell\w*|order(ing)?|commander|ordinare|in stock|disponibilit\w+ a magazzino)$", re.I
+)
 
 
 _RULES: list[tuple[RefusalCategory, re.Pattern[str]]] = [
@@ -67,7 +75,7 @@ def check(question: str) -> RuleHit | None:
     for cat, pat in _RULES:
         m = pat.search(question)
         if m:
-            return RuleHit(cat, m.group(0))
+            return RuleHit(cat, m.group(0), soft=cat == "commercial" and bool(_SOFT.match(m.group(0).strip())))
     if not _DOMAIN.search(question):
         return RuleHit("off_topic", "no domain term")
     return None

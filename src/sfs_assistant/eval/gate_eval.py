@@ -1,7 +1,7 @@
 """Filter-gate eval: does the gate reject exactly the out-of-scope questions?
 
 A gate is `Callable[[str], tuple[str, float]]` returning (decision in {'handle', 'reject'}, p). Gold: items with
-expected_result 'No answer' should be rejected; 'Answer' and 'Clarifying question' items should be handled.
+expected_result 'No answer' (except traps, which the SQL premise check handles) should be rejected; 'Answer' and 'Clarifying question' items should be handled.
 Note that some 'No answer' items deserve an informative reply (e.g. alternatives), so a gate that handles them is
 not necessarily wrong end-to-end; this eval measures the gate in isolation.
 
@@ -32,7 +32,9 @@ def evaluate_gate(gate: GateFn, items: list[EvalItem]) -> dict[str, Any]:
         except Exception as exc:
             decision, p, err = "handle", float("nan"), f"{type(exc).__name__}: {exc}"
         ms = (time.perf_counter() - t0) * 1000
-        gold = "reject" if it.expected_result == "No answer" else "handle"
+        # traps (nonexistent lengths/codes, product/substrate mismatches) are in scope: the SQL premise check
+        # handles them, not the scope gate
+        gold = "reject" if it.expected_result == "No answer" and "trap" not in (it.category or "").lower() else "handle"
         rows.append({"id": it.id, "lang": it.lang, "gold": gold, "decision": decision, "p": p, "ms": ms, "error": err})
     tp = sum(r["gold"] == "reject" and r["decision"] == "reject" for r in rows)
     fp = sum(r["gold"] == "handle" and r["decision"] == "reject" for r in rows)

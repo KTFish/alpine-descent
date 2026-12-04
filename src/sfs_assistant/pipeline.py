@@ -19,7 +19,7 @@ from .core import codes
 from .core import lang as langmod
 from .core import slots as slotmod
 from .core.types import Lang, Result, Slots, StageTrace
-from .gates import llm_gate, premise, rules
+from .gates import llm_gate, premise, probes, rules
 from .i18n import conf_line, t
 from .paths import hardboard, rag, refusal, selection, template
 from .paths.base import Draft
@@ -114,12 +114,21 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     f_rewrite = _POOL.submit(rag.rewrite_en, q) if FLAGS.use_en_rewrite and lang != "en" else None
     f_ab = _POOL.submit(llm_gate.ab_scope_gate, q) if FLAGS.use_llm_gate else None
     f_jan = _POOL.submit(llm_gate.jan_gate, q) if FLAGS.use_llm_gate else None
+    f_probe = _POOL.submit(probes.run, q) if FLAGS.g3_router else None
     rule = rules.check(q)
     pr = premise.check(q)
     sl.products = [r.key for r in pr.resolved if r.exists]
     sl.families = [r.family for r in pr.resolved if r.family]
     sl.mat_nos = codes.mat_nos(q)
     ab = f_ab.result() if f_ab else None
+    probe = f_probe.result() if f_probe else None
+    if probe is not None and probe.errors and not probe.category_probs:
+        probe = None  # router unavailable -> deterministic gates + AB gate decide
+    g3_cat, g3_p = probes.refusal_category(probe) if probe else (None, 0.0)
+    g3_technical = probe is not None and probe.category[0] == "technical"
+    # rule-based question type wins when it fires; the router fills in the fuzzy "general" fallback
+    if qt == "general" and probe is not None and probe.qtype[1] >= 0.7:
+        qt = probe.qtype[0]  # type: ignore[assignment]
     try:
         jan = f_jan.result(timeout=max(0.0, 1.5 - (time.perf_counter() - t0))) if f_jan else None
     except cf.TimeoutError:
@@ -131,6 +140,9 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         premise=[(i.surface, i.kind) for i in pr.issues],
         ab_p_in_scope=(round(ab.p_in_scope, 3) if ab else None),
         jan=(jan.detail if jan else None),
+        g3=({k: round(v, 3) for k, v in probe.category_probs.items()} if probe else None),
+        g3_qtype=(probe.qtype if probe else None),
+        qtype=qt,
     )
 
     draft: Draft | None = None
@@ -139,10 +151,20 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
 
     # ---- route
     t0 = time.perf_counter()
-    if rule and not (rule.category == "off_topic" and known_product):
+    if rule and rule.category != "off_topic" and not (rule.soft and probe is not None and g3_cat != rule.category):
+        # hard rule hit, or a soft hit the G3 router confirms (or the router is unavailable)
         draft = refusal.refusal(rule.category, q, lang, pr)
         deterministic = True
-    elif pr.issues and FLAGS.use_template_path:
+    elif rule and not known_product and not g3_technical:
+        # the off-topic rule only fires on "no domain word"; it refuses only if the G3 router does not
+        # see a technical question
+        draft = refusal.refusal("off_topic", q, lang, pr)
+        deterministic = True
+    elif g3_cat and not (g3_cat == "off_topic" and known_product):
+        # G3 router: very confident commercial / calculation / third-party (refusal templates attach SQL facts)
+        draft = refusal.refusal(g3_cat, q, lang, pr)  # type: ignore[arg-type]
+        deterministic = True
+    if draft is None and pr.issues and FLAGS.use_template_path:
         draft = template.premise_answer(pr, lang)
         deterministic = draft is not None
     if draft is None and sl.mat_nos and FLAGS.use_template_path:
@@ -167,7 +189,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         draft = refusal.clarify(lang, "ask_substrate")
         draft.clarifying_question = (draft.clarifying_question or "") + " " + t("ask_buildup", lang)
         deterministic = True
-    if draft is None and not known_product and ab is not None and ab.p_in_scope < 0.15 and (jan is None or not jan.in_scope):
+    if draft is None and probe is None and not known_product and ab is not None and ab.p_in_scope < 0.15 and (jan is None or not jan.in_scope):
         draft = refusal.refusal("off_topic", q, lang, pr)
         deterministic = True
     tr.add("route", t0, route=(draft.route if draft else "rag"))
