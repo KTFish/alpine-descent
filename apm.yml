@@ -6,12 +6,14 @@ author: Jan Karaś
 # Resolution order: --target flag > this field > auto-detect from filesystem.
 # Accepted values: agent-skills, antigravity, claude, codex, copilot, cursor, gemini, grok-bot, grok-build, hermes, kiro, opencode, vscode, windsurf
 targets:
-- antigravity
-- claude
-- copilot
-- gemini
+  - antigravity
+  - claude
+  - copilot
+  - gemini
 dependencies:
-  apm: []
+  apm:
+    - KTFish/mermaid-skills
+    - KTFish/resource-path-skill
   mcp: []
 includes: auto
 scripts: {}

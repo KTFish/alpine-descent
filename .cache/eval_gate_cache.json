@@ -1,0 +1,72 @@
+{
+  "FS-003": {
+    "question": "Bis zu welcher Länge gibt es die BS-6,1 und welche Materialnummer hat die 300 mm?",
+    "decision": "handle",
+    "reason_category": "in_domain",
+    "latency_ms": 1104.34,
+    "fallback_triggered": false
+  },
+  "FS-004": {
+    "question": "What is the difference between isofast, isotak and isoweld?",
+    "decision": "handle",
+    "reason_category": "in_domain",
+    "latency_ms": 340.86,
+    "fallback_triggered": false
+  },
+  "FS-006": {
+    "question": "Muss ich bei einer 12,5 mm Knauf Aquapanel Deckplatte mit dem isotak Tüllensystem vorbohren?",
+    "decision": "handle",
+    "reason_category": "in_domain",
+    "latency_ms": 407.46,
+    "fallback_triggered": false
+  },
+  "FS-009": {
+    "question": "Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?",
+    "decision": "handle",
+    "reason_category": "in_domain",
+    "latency_ms": 323.77,
+    "fallback_triggered": false
+  },
+  "FS-017": {
+    "question": "Was kostet die BS-6,1×100 pro 100 Stück?",
+    "decision": "reject",
+    "reason_category": "commercial",
+    "latency_ms": 326.18,
+    "fallback_triggered": false
+  },
+  "FS-024": {
+    "question": "Where can I download the current price list for flat roof fasteners?",
+    "decision": "reject",
+    "reason_category": "commercial",
+    "latency_ms": 286.85,
+    "fallback_triggered": false
+  },
+  "FS-027": {
+    "question": "Welche Windsoglast habe ich auf einem 24 m hohen Gebäude in Zone 2?",
+    "decision": "reject",
+    "reason_category": "out_of_portfolio",
+    "latency_ms": 432.23,
+    "fallback_triggered": false
+  },
+  "FS-030": {
+    "question": "Does SFS supply the insulation boards as well?",
+    "decision": "reject",
+    "reason_category": "out_of_portfolio",
+    "latency_ms": 334.78,
+    "fallback_triggered": false
+  },
+  "FS-032": {
+    "question": "Qual è il valore di estrazione della BS-6,1 su calcestruzzo?",
+    "decision": "handle",
+    "reason_category": "in_domain",
+    "latency_ms": 278.97,
+    "fallback_triggered": false
+  },
+  "FS-036": {
+    "question": "Passt die Tülle auf unsere Schraube?",
+    "decision": "handle",
+    "reason_category": "in_domain",
+    "latency_ms": 381.25,
+    "fallback_triggered": false
+  }
+}
