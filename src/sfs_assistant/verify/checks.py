@@ -42,6 +42,9 @@ def _norm(s: str) -> str:
 def numbers(text: str) -> set[str]:
     """Numbers normalised: thousands separators removed, decimal comma -> dot."""
     out = set()
+    # French thousands "1 000" (narrow / no-break space): one number, not "1" and "000" (loop round 21: every French
+    # selection answer with a PU of 1 000 lost its claim and became a refusal)
+    text = re.sub(r"(?<=\d)[   ](?=\d{3}\b)", "", text)
     for raw in _NUM.findall(_norm(text)):
         v = raw
         if re.fullmatch(r"\d{1,3}([.,]\d{3})+", v):  # 1.500 / 2,000 thousands

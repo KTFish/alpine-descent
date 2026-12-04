@@ -228,6 +228,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         draft = _safe(systems.systems_answer, q, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path:
+        # "Was ist eine Klemmlänge?": the sheets' formula (loop round 24: the writer inverted it)
+        draft = _safe(applicability.cl_definition, q, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
         # "valeur d'arrachement PVC 2,0 mm isoweld ?": the isoweld pull-through table (user review, round 11)
         draft = _safe(pullthrough.pullthrough_answer, q, sl, lang)
         deterministic = draft is not None
@@ -276,8 +280,8 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and FLAGS.use_template_path and hardboard.is_predrill_question(q, sl):
         draft = _safe(hardboard.hardboard_answer, q, sl, lang)
         deterministic = draft is not None
-    if (draft is None and qt == "selection" and not sl.substrate and not sl.board and sl.build_up_mm is not None
-            and FLAGS.use_template_path):
+    if (draft is None and qt == "selection" and not sl.substrate and not sl.board and pr.resolved
+            and FLAGS.use_template_path):  # also without a build-up: "Welche Tülle passt zu TI-T25-6,3?" (round 18)
         # "Welche Länge DT-S-4,8 für 100 mm Aufbau mit RP50n?" (loop round 16): the named fastener's sheet lists one
         # substrate only, so it is the substrate (the answer says "auf Beton" in every row)
         only = applicability.only_substrate(pr)

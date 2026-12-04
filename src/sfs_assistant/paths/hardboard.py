@@ -15,6 +15,12 @@ from .base import Draft
 from .template import _cite, _row_evidence
 
 PREDRILL_WORDS = re.compile(r"vorbohr|pre-?drill|predrill|percer|pré-?perç|preforo|forare|prefor", re.I)
+_MATERIAL = re.compile(r"carbon|carbone|carbonio|kohlenstoff|inox|stainless|edelstahl|rostfrei|verzinkt|galvani", re.I)
+# table words in the answer language (loop round 22: "Carbon steel: kein Vorbohren erforderlich" in German answers)
+MATERIAL = {
+    "Carbon steel": {"de": "Kohlenstoffstahl", "en": "carbon steel", "fr": "acier au carbone", "it": "acciaio al carbonio"},
+    "Stainless steel": {"de": "Edelstahl", "en": "stainless steel", "fr": "acier inoxydable", "it": "acciaio inossidabile"},
+}
 SYSTEM_KEY = {"isotak": "isotak", "isofast": "isofast", "isoweld": "isoweld"}
 
 VALUE = {
@@ -49,7 +55,9 @@ ASK_S = {
 
 
 def is_predrill_question(text: str, sl: Slots) -> bool:
-    return bool(sl.board) and bool(PREDRILL_WORDS.search(text))
+    # a board + system + screw material question reads the same table ("Fermacell ... isotak avec vis acier carbone,
+    # ça va ?" went to the writer and got a confident generic answer, C19 SY-086)
+    return bool(sl.board) and bool(PREDRILL_WORDS.search(text) or (sl.system and _MATERIAL.search(text)))
 
 
 def _thickness(text: str) -> str | None:
@@ -111,7 +119,8 @@ def hardboard_answer(question: str, sl: Slots, lang: Lang) -> Draft | None:
             # value differs by material (carbon / stainless): state per material
             parts = []
             for r in rs:
-                parts.append(f"{r['material']}: {VALUE.get(r['value'], {}).get(lang, r['value'])}")
+                mat = MATERIAL.get(r["material"], {}).get(lang, r["material"])
+                parts.append(f"{mat}: {VALUE.get(r['value'], {}).get(lang, r['value'])}")
             val = "; ".join(dict.fromkeys(parts))
         else:
             v = vals.pop()

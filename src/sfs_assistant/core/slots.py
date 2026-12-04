@@ -38,14 +38,21 @@ _BUILDUP = re.compile(
     # bare number right after the term, no unit: "Aufbau 150", "CL 125" (not part of a code or a longer number)
     r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore)\s*(?:von|of|de|di|=|:)?\s*(\d{2,3})(?![\d×x]|[,.]\d)"
     # site German: "140er Dämmung", "200er Aufbau"
-    r"|\b(\d{2,3})er\s*(?:[a-zäöüß]*dämmung|aufbau|dachaufbau|isolierung|platte)",
+    r"|\b(\d{2,3})er\s*(?:[a-zäöüß]*dämmung|aufbau|dachaufbau|isolierung|platte)"
+    # "Welche Länge IR2-4,8 für 200 mm auf Holz?": a thickness followed by the substrate is the build-up (loop round
+    # 23: the writer answered "200 mm"); the substrate word must follow, "für 15 mm Schalung" stays a deck thickness
+    r"|\b(?:für|for|pour|per)\s+(\d{2,3})\s*mm\s+(?:auf|on|sur|su)\s+(?:dem\s+|der\s+|the\s+|le\s+|la\s+|du\s+)?"
+    r"(?:holz|beton|stahl|trapez|porenbeton|timber|wood|concrete|steel|bois|béton|tôle|bac|legno|calcestruzzo|lamiera)",
     re.IGNORECASE,
 )
 
 # definitional questions are general, even when they name CL ("Was heißt CL in der Tabelle?" got a CL clarify)
 _DEFINE = re.compile(
     r"was (?:heißt|heisst|bedeutet)|was ist (?:mit )?.{0,25}gemeint|what (?:does|is meant by) .{0,30}(?:mean|stand for)|"
-    r"\bmeaning of\b|que (?:signifie|veut dire)|cosa (?:significa|vuol dire)|che cosa si intende",
+    r"\bmeaning of\b|que (?:signifie|veut dire)|cosa (?:significa|vuol dire)|che cosa si intende|"
+    # "Was ist eine Klemmlänge?" got the sizing clarify (loop round 24)
+    r"^\W*(?:was ist (?:eine?|die|der|das)|what is (?:a|an|the)|qu'est-ce qu'une?|cos'è (?:una?|la|il|lo))\s+"
+    r"(?:klemmlänge|clamping length|longueur de serrage|lunghezza di serraggio|cl|setztiefe|setting depth)\W*$",
     re.I,
 )
 # tools and bits are installation questions, not selection ("Welche Bits brauche ich für die BS-4,8?")
@@ -64,8 +71,13 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
                                 r"pieces per (?:box|pack)|pcs per|par carton|combien de pi|pezzi per|quanti pezzi|"
                                 r"codice|länge|lengths?|longueur|lunghezz|verpackungseinheit|\bve\b|\bpu\b|"
                                 r"packaging|bis zu welcher", re.I)),
-    ("selection", re.compile(r"welche[rnms]? (?:tülle|schraube|befestiger|tia|länge)|which (?:sleeve|screw|fastener|length)|"
-                             r"quelle (?:douille|vis|longueur)|quale (?:boccola|vite|lunghezza)|brauche ich|"
+    # plates/washers too ("Welche Unterlegscheibe für isofast auf Holz mit 120 mm?" refused, loop round 20)
+    ("selection", re.compile(r"welche[rnms]? (?:tülle|schraube|befestiger|tia|länge|teller|unterlegscheibe|scheibe)|"
+                             r"which (?:sleeve|screw|fastener|length|plate|stress plate|washer)|"
+                             r"quelle (?:douille|vis|longueur|plaquette|rondelle)|"
+                             r"quale (?:boccola|vite|lunghezza|piastra|rondella)|brauche ich|"
+                             # "Je cherche une vis pour tôle d'acier 0,63 mm" was general (loop round 21)
+                             r"(?:une|des) vis pour|una vite per|(?:a|any) screw for|"
                              r"aufbau|build[- ]?up|stress plate|lastverteilteller", re.I)),
     ("compatibility", re.compile(r"passt|fits?\b|compatib|kombinier|verwenden auf|use (?:it |this )?on|"
                                  r"geeignet|suitable|convient|adatt|va bene|darf ich|can i use", re.I)),

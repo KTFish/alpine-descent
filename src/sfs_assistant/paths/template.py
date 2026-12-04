@@ -201,8 +201,11 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
     if pair is not None:
         return pair
 
-    exist = [r for r in pr.resolved if r.exists and r.length is not None]
-    fams = [r for r in pr.resolved if r.length is None and (r.family_known or r.exists)]
+    # an exact code without a length (a plate variant "FI-P-16,0-EPDM") is its own row too: the writer otherwise
+    # read the packing unit as a length (loop round 19: "Welche Länge hat FI-P-16,0-EPDM?" -> "200 mm")
+    exact_nolen = [r for r in pr.resolved if r.exists and r.length is None and facts.product_rows(r.key)]
+    exist = [r for r in pr.resolved if r.exists and r.length is not None] + exact_nolen
+    fams = [r for r in pr.resolved if r.length is None and (r.family_known or r.exists) and r not in exact_nolen]
     d = Draft(route="template")
     n = 0
 

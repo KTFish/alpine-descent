@@ -127,7 +127,8 @@ def _matrix_answer(res: list[codes.Resolved], lang: Lang) -> Draft | None:
                       text=f"{fa.surface} marked: {' | '.join(fl)} || {ca.surface} marked: {' | '.join(cl)}",
                       row=on[0])
     more = ", …" if len(cl) > 6 else ""
-    txt = MX_NO[lang].format(f=fa.surface, c=ca.surface, fl=", ".join(fl), cl=", ".join(cl[:6]) + more)
+    fmore = ", …" if len(fl) > 6 else ""  # loop round 22: 15 partners listed for DT-4,8
+    txt = MX_NO[lang].format(f=fa.surface, c=ca.surface, fl=", ".join(fl[:6]) + fmore, cl=", ".join(cl[:6]) + more).replace("….", "…")
     d = Draft(route="template", confidence="Hoch", refusal_category="not_documented")
     d.evidence.append(ev)
     d.sentences.append(f"{txt} ({src.label}).")

@@ -107,6 +107,26 @@ def _named_in(g: tuple[Any, ...], r: Any) -> bool:
     return False
 
 
+WHICH_FASTENER = {
+    "de": "Welcher Befestiger soll verwendet werden? Für {sys} dokumentiert: {lst}.",
+    "en": "Which fastener do you want to use? Documented for {sys}: {lst}.",
+    "fr": "Quelle fixation souhaitez-vous utiliser ? Documentées pour {sys} : {lst}.",
+    "it": "Quale fissaggio desidera utilizzare? Documentati per {sys}: {lst}.",
+}
+
+
+def _which(system: str | None, groups: list[tuple[Any, ...]], lang: Lang) -> str:
+    """The clarify question: the system is already named -> ask for the fastener among the documented ones
+    ("Which plate for isofast on steel deck?" was asked which system, loop round 20)."""
+    if not system:
+        return T["which"][lang]
+    fams = list(dict.fromkeys(f.strip() for g in groups if g[1] for f in re.split(r",\s+", g[1]) if f.strip()))
+    if not fams:
+        return T["which"][lang]
+    more = ", …" if len(fams) > 6 else ""
+    return WHICH_FASTENER[lang].format(sys=f"{system}®", lst=", ".join(fams[:6]) + more)
+
+
 def _system_ok(g: tuple[Any, ...], system: str | None) -> bool:
     if not system:
         return True
@@ -123,7 +143,9 @@ def _system_ok(g: tuple[Any, ...], system: str | None) -> bool:
 _SHEET = re.compile(
     r"(?<![\d,.])([01][.,]\d{1,2})\s*(?:mm)?\s*(?:er\s*)?(?:dick\w*\s*)?(?:stahl|steel\s*)?(?:blech|trapez|sheet|deck|tôle|lamiera|bac)"
     # unit optional after the sheet word: a 0,xx number there is the sheet thickness ("lamiera grecata 0,75 con 140 mm")
-    r"|(?:blech|trapez\w*|sheet|deck|tôle|lamiera|bac acier)\D{0,15}?([01][.,]\d{1,2})(?!\d)(?:\s*mm)?",
+    r"|(?:blech|trapez\w*|sheet|deck|tôle|lamiera|bac acier)\D{0,15}?([01][.,]\d{1,2})(?!\d)(?:\s*mm)?"
+    # whole millimetres need the unit: "IR3-4,8 for 1 mm steel deck?" read as suitable (loop round 18)
+    r"|(?<![\d,.])([12])\s*mm\s*(?:dick\w*\s*)?(?:stahl\w*|steel\s*)?(?:blech|trapez|sheet|deck|tôle|lamiera|bac)",
     re.I,
 )
 SHEET = {
@@ -142,7 +164,7 @@ def _sheet_info(question: str, sl: Slots, lang: Lang) -> tuple[set[str], Draft] 
     m = _SHEET.search(question)
     if not m:
         return None
-    t = float((m.group(1) or m.group(2)).replace(",", "."))
+    t = float(next(g for g in m.groups() if g).replace(",", "."))
     ok, no, d = [], [], Draft(route="template", confidence="Hoch")
     allowed: set[str] = set()
     # only the fasteners of the steel selection tables (the answer is about choosing from them)
@@ -273,6 +295,13 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     # not when a product is named: "FI-R-20n Tülle mit welcher Schraube für Beton?" is an isoweld sleeve (loop round 14)
     system = sl.system or ("isotak" if SLEEVE_WORD.search(question.lower())
                            and not any(r.family_known for r in pr.resolved) else None)
+    # two named products that no table combines: the tables say nothing about the pair (C19 SY-040 "TIA-T25-6,3 with
+    # IRD-82x40 plate, fine?" got the TIA + sleeve table as if it answered)
+    # (_named_in, not _matches_hint: bare "IRD" / "IF" resolve to IRD82 / IF70 and must still match "IRD-82×40" /
+    # "IF/IG-C-82×40", C20 SY-061 / SY-097)
+    named_r = [r for r in pr.resolved if r.family_known and r.family]
+    if len({r.family for r in named_r}) >= 2 and not any(all(_named_in(g, r) for r in named_r) for g in groups):
+        return None
     # prefer tables matching the MOST named products (fastener AND sleeve named -> only that table)
     score = {g: sum(1 for h in hints if _matches_hint(g, {h})) for g in groups}
     top = max(score.values(), default=0)
@@ -304,7 +333,7 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
             return None
         if len(cand) > 6:
             d = Draft(route="clarify", confidence="Mittel")
-            d.clarifying_question = T["which"][lang] + " " + {
+            d.clarifying_question = _which(system, [g for g in cand], lang) + " " + {
                 "de": "Und wie dick ist der Dachaufbau (Klemmlänge CL in mm)?",
                 "en": "And how thick is the roof build-up (clamping length CL in mm)?",
                 "fr": "Et quelle est l'épaisseur du complexe (longueur de serrage CL en mm) ?",
@@ -358,7 +387,7 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
     if len(hits) > 4:
         # too many documented options: do not dump tables, ask which fastener/system
         d = Draft(route="clarify", confidence="Mittel")
-        d.clarifying_question = T["which"][lang]
+        d.clarifying_question = _which(system, [g for g, _ in hits], lang)
         return d
     for g, r in hits:
         n += 1

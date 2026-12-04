@@ -100,7 +100,15 @@ def load(con: sqlite3.Connection, write_back: bool = False) -> dict[str, Any]:
     for row in rows:
         mid = doc_rules.norm_memo_id(row["memo_id"]) or row["memo_id"]
         row["memo_id"] = mid
-        memo = memos.get(mid)
+        memo = memos.get(mid) if mid else None
+        if memo is None and not mid and row["doc_id"]:
+            # a change marked in a product sheet, not in a memo ("*Discontinued" next to a successor): the row
+            # names its own doc; no memo date (the sheet's date is not the change date)
+            doc = con.execute("SELECT * FROM docs WHERE doc_id=? AND role!='excluded'", (row["doc_id"],)).fetchone()
+            if doc is None:
+                log.append(("supersession", row["doc_id"], None, "error", "doc not found", row["old_code"]))
+                continue
+            memo = {"doc_id": doc["doc_id"], "effective_date": None}
         if memo is None:
             log.append(("supersession", None, None, "error", f"memo {mid} not found", row["old_code"]))
             continue

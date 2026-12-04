@@ -370,3 +370,64 @@ def test_screw_material_is_not_substrate(q: str) -> None:
 
 def test_steel_deck_still_steel() -> None:
     assert slots.extract("vis pour bac acier 200 mm", Slots()).substrate == "steel"
+
+
+@pytest.mark.parametrize(("q", "t"), [("Is XX-1 suitable for 1 mm steel deck?", "1"), ("Trapezblech 0,75 mm", "0,75"),
+                                      ("lamiera grecata 0,63 con 140 mm", "0,63")])
+def test_sheet_thickness(q: str, t: str) -> None:
+    from src.sfs_assistant.paths.selection import _SHEET
+
+    m = _SHEET.search(q)
+    assert m and next(g for g in m.groups() if g) == t
+
+
+@pytest.mark.parametrize(("q", "lang"), [("XX-1 in Beton C20/25 ok?", "de"), ("XX-1 in Beton C20/25, 80 mm dick, ok?", "de"),
+                                         ("Can I use XX-1 in concrete?", "en")])
+def test_lang_round19(q: str, lang: str) -> None:
+    from src.sfs_assistant.core.lang import detect
+
+    assert detect(q) == lang
+
+
+def test_below_concrete_class() -> None:
+    from src.sfs_assistant.paths.applicability import _below_class
+
+    assert _below_class("XX in béton C8/10 ?", {"quality": "min. C30/37"}) == ("C8/10", "C30/37")
+    assert _below_class("XX in Beton C40/50?", {"quality": "min. C30/37"}) is None
+
+
+def test_which_fastener_when_system_named() -> None:
+    from src.sfs_assistant.paths.selection import _which
+
+    groups = [("S", "AA-1, AA-S-1", None, "P-1", ""), ("S", "BB-2", None, "P-1", "")]
+    assert _which("isofast", groups, "en") == "Which fastener do you want to use? Documented for isofast®: AA-1, AA-S-1, BB-2."
+    assert "isotak" in _which(None, groups, "en")
+
+
+def test_french_thousands_one_number() -> None:
+    assert numbers("UE 1 000 pces") == {"1000"} == numbers("VPE 1.000")
+
+
+def test_hardboard_material_question_reads_board_table() -> None:
+    from src.sfs_assistant.paths.hardboard import is_predrill_question
+
+    assert is_predrill_question("Board X, isotak avec vis acier carbone, ça va ?", Slots(board="fermacell", system="isotak"))
+    assert not is_predrill_question("Board X with isotak, ok?", Slots(board="fermacell", system="isotak"))
+
+
+@pytest.mark.parametrize(("q", "b"), [("Welche Länge XX-1 für 200 mm auf Holz?", 200),
+                                      ("XX-1 in Holz mit 15 mm Schalung ok?", None)])
+def test_buildup_before_substrate(q: str, b: int | None) -> None:
+    assert slots.extract(q, Slots()).build_up_mm == b
+
+
+@pytest.mark.parametrize("q", ["Was ist eine Klemmlänge?", "What is the clamping length?", "Was heißt CL in der Tabelle?"])
+def test_cl_definition_is_general(q: str) -> None:
+    assert slots.qtype(q) == "general"
+
+
+@pytest.mark.parametrize(("q", "lg"), [("Que signifie CL ?", "fr"), ("Cosa significa CL?", "it")])
+def test_short_definition_question_language(q: str, lg: str) -> None:
+    from src.sfs_assistant.core import lang
+
+    assert lang.detect(q) == lg

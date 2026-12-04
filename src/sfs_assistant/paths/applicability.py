@@ -12,7 +12,7 @@ import json
 import re
 from typing import Any
 
-from ..core.types import Claim, Lang, Slots
+from ..core.types import Claim, EvidenceItem, Lang, Slots
 from ..gates.premise import PremiseResult
 from ..retrieval import facts
 from .base import Draft
@@ -60,7 +60,7 @@ _INTENT = re.compile(
     r"verwend|einsetz|nehmen|benutz|geeignet|möglich|\bok\b|okay|\bgeht\b|hält|halten|setzen in|\bin (?:holz|beton|porenbeton)|"
     r"\buse\b|usable|suitable|possible|\binto\b|\bwork|convient|utilis|possible|adatt|usare|utilizz|va bene|"
     r"marche|fonctionne|funziona|klappt|passt|taugt|\bfit|\bok\?|"
-    r"wie tief|how deep|setztiefe|setting depth|profondeur|profondit|qualität|quality|qualité|qualità|"
+    r"wie tief|how deep|setztiefe|setting depth|profond|qualität|quality|qualité|qualità|"
     r"dicke|thickness|épaisseur|spessore|mindest|minimum|\bmin\b|bohr|drill|perç|forat|forar|preforo|punta|"
     # "TPR-L-6,3 auf Holz zulässig?" (loop round 13); the answer only reports what is listed, never "forbidden"
     r"zulässig|zugelassen|erlaubt|\bdarf|allowed|permitted|approved|admissible|autoris|admis|ammess|consentit",
@@ -75,7 +75,7 @@ _EXTRA = {
 
 
 _HOLE_DEPTH = re.compile(r"bohrloch|lochtiefe|hole depth|depth of (?:the )?(?:pilot )?hole|profondeur du trou|"
-                         r"profondità del foro|wie tief", re.I)
+                         r"profondità del foro|wie tief|profond\w* (?:il |le |du |del )?(?:foro|trou)", re.I)
 _DEEPER = re.compile(r"deeper than (?:the )?(?:actual )?setting depth", re.I)
 _DEEPER_T = {"de": "tiefer als die Setztiefe", "en": "deeper than the setting depth",
              "fr": "plus profond que la profondeur d'ancrage", "it": "più profondo della profondità di posa"}
@@ -120,6 +120,29 @@ BELOW = {
     "it": "Non documentato: la scheda prodotto {p} richiede per {sub}: {det} – {t} mm è inferiore allo spessore minimo "
           "di {m} mm",
 }
+BELOW_CLASS = {
+    "de": "Nicht dokumentiert: Laut Produktdatenblatt gilt für {p} in {sub}: {det} – {c} liegt unter der "
+          "Mindestfestigkeitsklasse {m}",
+    "en": "Not documented: the {p} product sheet requires for {sub}: {det} – {c} is below the minimum strength class {m}",
+    "fr": "Non documenté : la fiche produit {p} exige pour {sub} : {det} – {c} est inférieur à la classe de résistance "
+          "minimale {m}",
+    "it": "Non documentato: la scheda prodotto {p} richiede per {sub}: {det} – {c} è inferiore alla classe di "
+          "resistenza minima {m}",
+}
+_CLASS = re.compile(r"\bC\s?(\d{1,2})\s?/\s?(\d{1,2})\b")
+
+
+def _below_class(question: str, r: dict[str, Any]) -> tuple[str, str] | None:
+    """(asked class, documented minimum class) when the question names a concrete class under the row's minimum."""
+    m_min = re.search(r"min\.\s*" + _CLASS.pattern, r.get("quality") or "")
+    m_q = _CLASS.search(question)
+    if not m_min or not m_q:
+        return None
+    if int(m_q.group(1)) < int(m_min.group(1)):
+        return f"C{m_q.group(1)}/{m_q.group(2)}", f"C{m_min.group(1)}/{m_min.group(2)}"
+    return None
+
+
 _MIN_MM = re.compile(r"min\.\s*(\d+(?:[.,]\d+)?)\s*mm")
 _ASKED_MM = re.compile(r"(?<![\d,.×xX-])(\d{1,3}(?:[.,]\d{1,2})?)\s*mm", re.I)
 
@@ -144,7 +167,7 @@ def _below_min(question: str, sl: Slots, r: dict[str, Any]) -> tuple[float, floa
 
         ms = _SHEET.search(question)
         if ms:
-            asked.append(float((ms.group(1) or ms.group(2)).replace(",", ".")))
+            asked.append(float(next(g for g in ms.groups() if g).replace(",", ".")))
     else:
         for x in _ASKED_MM.findall(question):
             v = float(x.replace(",", "."))
@@ -161,8 +184,59 @@ _OTHER_SUB = re.compile(r"\b(?:ziegel\w*|mauerwerk|backstein|klinker|kalksandste
                         r"naturstein|natural stone|pierre naturelle|pietra naturale|glas|glass|verre|vetro)\b", re.I)
 
 
-_VALUE = re.compile(r"durchmesser|diameter|diamètre|diametro|setztiefe|setting depth|wie tief|how deep|profondeur|"
-                    r"profondit|bohrloch|pilot hole|bohrlochtiefe|einschraubtiefe|embedment", re.I)
+_VALUE = re.compile(r"durchmesser|diameter|diamètre|diametro|setztiefe|setting depth|wie tief|how deep|profond|"
+                    r"bohrloch|pilot hole|bohrlochtiefe|einschraubtiefe|embedment", re.I)
+
+
+CL_MEANS = {
+    "de": "Die Klemmlänge (CL) ist die Gesamtdicke des zu befestigenden Dachaufbaus: von der Oberkante der "
+          "Unterkonstruktion bis zur Oberkante der Abdichtung",
+    "en": "The clamping length (CL) is the thickness of the whole roof build-up to be fastened, from the top of the "
+          "substructure to the top of the waterproofing",
+    "fr": "La longueur de serrage (CL) est l'épaisseur de tout le complexe de toiture à fixer, du dessus du support "
+          "jusqu'au dessus de l'étanchéité",
+    "it": "La lunghezza di serraggio (CL) è lo spessore dell'intero pacchetto di copertura da fissare, dal bordo "
+          "superiore della struttura portante fino al bordo superiore dell'impermeabilizzazione",
+}
+_CL_MEANS_PAGE = re.compile(r"Klemml.nge[^.]{0,60}entspricht[^.]{0,20}Dicke[^.]{0,200}", re.S)
+CL_DEF = {
+    "de": "Laut Produktdatenblatt gilt: Befestigerlänge (L) = Klemmlänge (CL) + Setztiefe (SD)",
+    "en": "Per the product sheet: fastener length (L) = clamping length (CL) + setting depth (SD)",
+    "fr": "Selon la fiche produit : longueur de la fixation (L) = longueur de serrage (CL) + profondeur d'ancrage (SD)",
+    "it": "Secondo la scheda prodotto: lunghezza del fissaggio (L) = lunghezza di serraggio (CL) + profondità di posa (SD)",
+}
+_CL_WORD = re.compile(r"klemmlänge|clamping length|longueur de serrage|lunghezza di serraggio|\bcl\b", re.I)
+
+
+def cl_definition(question: str, lang: Lang) -> Draft | None:
+    """"Was ist eine Klemmlänge?": the sheet's own formula. The writer inverted it ("CL = L + SD", loop round 24)."""
+    from ..core.slots import _DEFINE
+
+    if not (_DEFINE.search(question) and _CL_WORD.search(question)):
+        return None
+    rows = [dict(r) for r in facts._q("SELECT * FROM product_application WHERE extra LIKE ? ORDER BY id LIMIT 1",
+                                      ("%Fastener length (L)%Clamping length (CL) + Setting depth (SD)%",))]
+    if not rows:
+        return None
+    r = rows[0]
+    d = Draft(route="template", confidence="Hoch")
+    # the definition itself (C21 SY-064: the formula alone was judged a wrong definition); found by pattern, not by id
+    for pg in facts._q("SELECT * FROM pages WHERE text LIKE ? AND text LIKE ? ORDER BY page_pdf LIMIT 5",
+                       ("%Klemml%nge%entspricht%", "%Oberkante%")):
+        m = _CL_MEANS_PAGE.search(pg["text"] or "")
+        if m:
+            src = facts.source_for(pg["doc_id"], pg["page_printed"], pg["page_pdf"])
+            pev = EvidenceItem(id="E2", kind="page", source=src, text=pg["text"])
+            d.evidence.append(pev)
+            d.sentences.append(f"{CL_MEANS[lang]} ({src.label}).")
+            d.claims.append(Claim(text=CL_MEANS[lang], evidence_ids=[pev.id], quote=m.group(0)))
+            break
+    ev = _row_evidence("E1", r, "product_application",
+                       f"{r['family_code']}: Fastener length (L) = Clamping length (CL) + Setting depth (SD)")
+    d.evidence.append(ev)
+    d.sentences.append(f"{CL_DEF[lang]} {_cite(ev)}.")
+    d.claims.append(Claim(text=CL_DEF[lang], evidence_ids=[ev.id], quote=ev.text))
+    return d
 
 
 def only_substrate(pr: PremiseResult) -> str | None:
@@ -235,6 +309,14 @@ def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang
         r = hit[0]
         t_asked, t_min = below
         txt = BELOW[lang].format(p=p, sub=sub, det=_det(r, lang, question), t=_num(t_asked, lang), m=_num(t_min, lang))
+        d.confidence = "Hoch"
+        d.refusal_category = "not_documented"
+        used = [r]
+    elif hit and _below_class(question, hit[0]):
+        # "TI-T25-6,3 dans du béton C8/10 ?" (loop round 19): concrete class under the sheet's minimum class
+        r = hit[0]
+        c_asked, c_min = _below_class(question, r)  # type: ignore[misc]
+        txt = BELOW_CLASS[lang].format(p=p, sub=sub, det=_det(r, lang, question), c=c_asked, m=c_min)
         d.confidence = "Hoch"
         d.refusal_category = "not_documented"
         used = [r]

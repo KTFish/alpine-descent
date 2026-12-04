@@ -14,6 +14,7 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
         "bei", "kann", "muss", "gibt", "es", "wie", "was", "wo", "bis", "zu", "einer", "einem", "eine", "den",
         "dem", "auch", "sind", "habe", "brauche", "bitte", "unsere", "passt", "tülle", "tüllen", "schraube",
         "befestiger", "holz", "beton", "vorbohren", "länge", "materialnummer", "kostet",
+        "dick", "dicke", "tief", "lang", "breit", "zulässig", "geeignet", "verwenden", "schrauben",  # loop round 19
     ),
     "en": (
         "yo", "yoo", "hey", "hi", "hello", "wassup", "sup", "thanks", "thank", "you", "your", "who", "me", "help", "remember", "history", "conversation",
@@ -28,12 +29,14 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
         "le", "la", "les", "est", "quelle", "quel", "quels", "pour", "avec", "une", "un", "des", "du", "de",
         "sur", "dans", "peut", "je", "valeur", "d'arrachement", "membrane", "vis", "douille", "béton", "bois",
         "épaisseur", "prix",
+        "que", "signifie", "veut", "voulez", "comment",  # "Que signifie CL ?" scored 0 everywhere -> German
     ),
     "it": (
         "ciao", "buongiorno", "grazie", "come", "stai", "sei", "chi", "puoi", "fare", "aiuto",
         "da", "numero", "materiale", "lunghezze", "lunghezza", "quante", "quanti", "scatole", "scatola", "pezzi", "nella", "avete", "magazzino", "devo", "preforare", "supporti", "vale", "dei", "fissaggi", "piastra", "trasparente", "ancora", "c'è", "va", "bene", "tulle", "si", "rovinano", "fiamma", "quando", "saldo", "guaina", "quanto", "costa", "può", "usare", "tassello", "cemento", "lamiera", "spessore",
         "il", "lo", "gli", "è", "qual", "quale", "per", "con", "della", "del", "di", "su", "una", "un", "che",
         "valore", "estrazione", "calcestruzzo", "legno", "vite", "boccola", "prezzo", "posso", "sono",
+        "cosa", "significa", "vuol", "dove", "perché",  # "Cosa significa CL?" scored 0 -> German
     ),
 }
 _DE_COMPOUND = re.compile(r"(?:decke|blech|schalung|dämmung|daemmung|platte|tülle|schraube|aufbau|beton|holz|"
@@ -54,6 +57,8 @@ def detect(text: str, default: Lang = "de") -> Lang:
     # (loop round 11: "DT-4,8 in 50 mm Betondecke ok?" scored English on "in" + "ok")
     scores["de"] += sum(2.0 for w in words if len(w) > 6 and _DE_COMPOUND.search(w))
     low = text.lower()
+    # capitalised German substrate nouns ("XX in Beton C20/25 ok?" scored English on "in" + "ok", loop round 19)
+    scores["de"] += 1.0 * len(re.findall(r"\b(?:Beton|Holz|Stahl|Porenbeton|Bimsbeton|Dämmung|Tülle|Schraube)\b", text))
     if re.search(r"[äöüß]", low):
         scores["de"] += 1.5
     if re.search(r"[éèêç]|qu'|d'", low):

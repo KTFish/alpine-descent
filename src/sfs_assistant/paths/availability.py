@@ -49,6 +49,14 @@ TEXT = {
         "fr": "Non. {old} n'est plus proposé ; il est remplacé par {new} (depuis le {date})",
         "it": "No. {old} non è più offerto; è stato sostituito da {new} (dal {date})",
     },
+    # marked in a product sheet ("*Discontinued, availability depending on stock"), no memo and no date
+    "replace_sheet": {
+        "de": "{old} ist laut Produktdatenblatt ausgelaufen (Verfügbarkeit je nach Lagerbestand); Nachfolger: {new}",
+        "en": "{old} is marked as discontinued in the product sheet (availability depending on stock); successor: {new}",
+        "fr": "{old} est indiqué comme abandonné dans la fiche produit (disponibilité selon stock) ; successeur : {new}",
+        "it": "{old} è indicato come fuori produzione nella scheda prodotto (disponibilità secondo scorte); "
+              "successore: {new}",
+    },
     "prune": {
         "de": "Nein. {old} wurde aus dem Sortiment gestrichen (seit {date})",
         "en": "No. {old} was discontinued (from {date})",
@@ -122,6 +130,14 @@ def _usable(row: dict[str, Any]) -> bool:
     return not (new and codes.key(row["old_code"]) == codes.key(new))  # same code: a spec change, not availability
 
 
+def _current(key: str) -> bool:
+    """A code or family listed in a product sheet's range table or a catalogue article table."""
+    k2 = codes.strip_n(key)
+    return bool(facts._q(
+        "SELECT 1 FROM product_range WHERE code_key IN (?,?) OR family_key IN (?,?) UNION ALL "
+        "SELECT 1 FROM cat_article WHERE code_key IN (?,?) OR family_key IN (?,?) LIMIT 1", (key, k2) * 4))
+
+
 def _name_matches(question: str) -> list[tuple[dict[str, Any], bool]]:
     """Rows whose old name appears in the question but is not a code we resolve (IF80 -> IF80-S/-L, SPIKE twister).
 
@@ -144,7 +160,9 @@ def _name_matches(question: str) -> list[tuple[dict[str, Any], bool]]:
                 out.append((row, True))
                 break
             kp = codes.key(p)
-            if any(kp.startswith(codes.key(t)) and kp != codes.key(t) for t in qtokens):
+            # prefix only for a token that is not itself a current product ("IF80" -> IF80-S); "FI-P-6,8 still
+            # available?" must not hit a discontinued "FI-P-6,8-<variant>" row
+            if any(kp.startswith(codes.key(t)) and kp != codes.key(t) and not _current(codes.key(t)) for t in qtokens):
                 out.append((row, False))
                 break
     return out
@@ -184,7 +202,8 @@ def availability_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft |
         new = r.get("new_code") or ""
         ev_text = f"{old} | {r['change_type']} | {new} | {date} | \"{r.get('quote') or ''}\""
         ev = EvidenceItem(id=f"E{i}", kind="row", source=src, text=ev_text, table="supersession", row=r)
-        s = TEXT[r["change_type"]][lang].format(old=old, new=new, date=date)
+        kind = "replace_sheet" if r["change_type"] == "replace" and not r.get("memo_id") else r["change_type"]
+        s = TEXT[kind][lang].format(old=old, new=new, date=date)
         d.evidence.append(ev)
         d.claims.append(Claim(text=s, evidence_ids=[ev.id], quote=ev_text))
         d.sentences.append(f"{s} ({src.label}).")
