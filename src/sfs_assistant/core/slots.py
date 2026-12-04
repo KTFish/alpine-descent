@@ -34,7 +34,9 @@ BOARDS = ("aquapanel", "densdeck", "fermacell", "powerpanel", "solarrock")
 _BUILDUP = re.compile(
     r"(\d{2,3})\s*mm\s*(?:[\w']+\s+){0,2}?(?:aufbau|dachaufbau|build[- ]?up|aufbaudicke|dämmung|insulation|isolant|isolamento|"
     r"épaisseur|spessore|klemmlänge|cl\b)|(?:aufbau|build[- ]?up|cl|klemmlänge|dämmstärke|épaisseur|spessore)"
-    r"\D{0,15}(\d{2,3})\s*mm",
+    r"\D{0,15}(\d{2,3})\s*mm"
+    # bare number right after the term, no unit: "Aufbau 150", "CL 125" (not part of a code or a longer number)
+    r"|\b(?:aufbau|dachaufbau|build[- ]?up|klemmlänge|cl|épaisseur|spessore)\s*(?:von|of|de|di|=|:)?\s*(\d{2,3})(?![\d×x]|[,.]\d)",
     re.IGNORECASE,
 )
 
@@ -75,7 +77,7 @@ def extract(text: str, slots: Slots) -> Slots:
             slots.board = slots.board or b
     m = _BUILDUP.search(text)
     if m:
-        slots.build_up_mm = int(m.group(1) or m.group(2))
+        slots.build_up_mm = int(m.group(1) or m.group(2) or m.group(3))
     return slots
 
 
@@ -84,7 +86,7 @@ def qtype(text: str) -> QType:
     if _BUILDUP.search(text) and not _QTYPE_PATTERNS[0][1].search(text):
         return "selection"
     # "what clamping length?" asks for a combination's CL range -> selection (needs both lengths)
-    if re.search(r"clamping length|klemmlänge|longueur de serrage|lunghezza di serraggio|cl", text, re.I):
+    if re.search(r"clamping length|klemmlänge|longueur de serrage|lunghezza di serraggio|\bcl\b", text, re.I):
         return "selection"
     for name, pat in _QTYPE_PATTERNS:
         if pat.search(text):

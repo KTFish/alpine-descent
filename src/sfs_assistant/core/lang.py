@@ -8,22 +8,26 @@ from .types import Lang
 
 _MARKERS: dict[Lang, tuple[str, ...]] = {
     "de": (
+        "habt", "ihr", "hab", "lager", "gibts", "noch", "wir", "haben", "man", "oder", "nur", "brauch", "welches", "wieviel", "viele", "edelstahl", "stahl", "aufbau", "dämmung", "teller", "setzen", "geht", "soll", "lieferbar", "auszugswert", "bimsbeton", "porenbeton", "trapezblech", "bestellen", "stück", "im", "vom", "zum", "ein", "dachaufbau", "klemmlänge", "zugelassen",
         "der", "die", "das", "und", "ich", "ist", "welche", "welcher", "welchen", "für", "mit", "nicht", "auf",
         "bei", "kann", "muss", "gibt", "es", "wie", "was", "wo", "bis", "zu", "einer", "einem", "eine", "den",
         "dem", "auch", "sind", "habe", "brauche", "bitte", "unsere", "passt", "tülle", "tüllen", "schraube",
         "befestiger", "holz", "beton", "vorbohren", "länge", "materialnummer", "kostet",
     ),
     "en": (
+        "into", "ok", "still", "sold", "timber", "deck", "setting", "depth", "cover", "board", "sleeves", "yet", "pieces", "box", "much", "many", "my", "roof", "plate", "need", "it", "this", "there", "any", "lengths",
         "the", "what", "which", "is", "for", "with", "can", "i", "use", "on", "does", "do", "of", "and", "to",
         "how", "where", "are", "in", "available", "difference", "between", "sleeve", "screw", "fastener",
         "wood", "concrete", "price", "length",
     ),
     "fr": (
+        "en", "dispo", "existe", "quoi", "c'est", "exactement", "rivet", "ça", "combien", "faut", "il", "mon", "ma", "panneau", "toiture", "isolation", "longueur", "plaquette", "pose", "poser", "fixation", "fixations",
         "le", "la", "les", "est", "quelle", "quel", "quels", "pour", "avec", "une", "un", "des", "du", "de",
         "sur", "dans", "peut", "je", "valeur", "d'arrachement", "membrane", "vis", "douille", "béton", "bois",
         "épaisseur", "prix",
     ),
     "it": (
+        "da", "numero", "materiale", "lunghezze", "lunghezza", "quante", "quanti", "scatole", "scatola", "pezzi", "nella", "avete", "magazzino", "devo", "preforare", "supporti", "vale", "dei", "fissaggi", "piastra", "trasparente", "ancora", "c'è", "va", "bene", "tulle", "si", "rovinano", "fiamma", "quando", "saldo", "guaina", "quanto", "costa", "può", "usare", "tassello", "cemento", "lamiera", "spessore",
         "il", "lo", "gli", "è", "qual", "quale", "per", "con", "della", "del", "di", "su", "una", "un", "che",
         "valore", "estrazione", "calcestruzzo", "legno", "vite", "boccola", "prezzo", "posso", "sono",
     ),
@@ -43,7 +47,7 @@ def detect(text: str, default: Lang = "de") -> Lang:
     low = text.lower()
     if re.search(r"[äöüß]", low):
         scores["de"] += 1.5
-    if re.search(r"[éèêç]|qu'|d'|l'", low):
+    if re.search(r"[éèêç]|qu'|d'", low):
         scores["fr"] += 1.0
     if re.search(r"\b(è|perché|qual è)\b", low):
         scores["it"] += 1.0

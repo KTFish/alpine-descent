@@ -142,6 +142,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         jan=(jan.detail if jan else None),
         g3=({k: round(v, 3) for k, v in probe.category_probs.items()} if probe else None),
         g3_qtype=(probe.qtype if probe else None),
+        g3_vague=(round(probe.vague_p, 3) if probe and probe.vague_p is not None else None),
         qtype=qt,
     )
 
@@ -188,6 +189,13 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and qt == "selection" and not sl.substrate and sl.build_up_mm is None and not sl.board:
         draft = refusal.clarify(lang, "ask_substrate")
         draft.clarifying_question = (draft.clarifying_question or "") + " " + t("ask_buildup", lang)
+        deterministic = True
+    if draft is None and probe is not None and probes.is_vague(
+        q, probe, known_product=known_product,
+        has_context=bool(sl.substrate or sl.board or sl.system or sl.membrane or sl.families),
+    ):
+        # "Ist das zugelassen?", "can I use this on wood?": nothing names the product -> ask instead of guessing
+        draft = refusal.clarify(lang, "ask_product")
         deterministic = True
     if draft is None and probe is None and not known_product and ab is not None and ab.p_in_scope < 0.15 and (jan is None or not jan.in_scope):
         draft = refusal.refusal("off_topic", q, lang, pr)

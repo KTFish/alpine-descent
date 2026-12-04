@@ -36,7 +36,7 @@ _RULES: list[tuple[RefusalCategory, re.Pattern[str]]] = [
             r"\b(preis\w*|kostet|kosten|price\w*|cost(s|ing)?|how much|prix|co[uû]te?|tarif\w*|prezz\w*|costa\b|"
             r"listino|rabatt|discount|remise|sconto|angebot|quote|offerta|devis|"
             r"ean|gtin|barcode|strichcode|code[- ]barre|codice a barre|"
-            r"lagerbestand|vorrätig|lieferbar|lieferzeit|stock level|in stock|delivery time|lead time|"
+            r"lagerbestand|(?:an|auf|am) lager|lagernd|vorrätig|lieferbar|lieferzeit|stock level|in stock|delivery time|lead time|"
             r"délai de livraison|tempi di consegna|disponibilit\w+ a magazzino|bestell\w*|order(ing)?\b|commander|ordinare|"
             r"web ?shop|online[- ]?shop|e-?shop)\b|[€$]|\bchf\b|\beur\b",
             re.IGNORECASE,

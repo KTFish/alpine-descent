@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -54,11 +55,18 @@ QTYPES = [
 ]
 LETTERS = "ABCDEFG"
 
+# does the question say WHAT it is about? (only consulted when SQL resolved no product code)
+SPECIFICITY = [
+    ("specific", "names the product, code, system, board or material it is about, or is a general question that needs no specific product"),
+    ("vague", "refers to an unnamed product or situation (this, it, that, das, die, ça, questo) or is too short to know which product or case is meant"),
+]
+
 
 @dataclass
 class ProbeResult:
     category_probs: dict[str, float] = field(default_factory=dict)
     qtype_probs: dict[str, float] = field(default_factory=dict)
+    vague_p: float | None = None
     ms: float = 0.0
     errors: list[str] = field(default_factory=list)
 
@@ -93,7 +101,10 @@ def run(question: str, *, model: str | None = None) -> ProbeResult:
         "cat_fwd": _POOL.submit(_mc, question, CATEGORIES, False, model),
         "cat_rev": _POOL.submit(_mc, question, CATEGORIES, True, model),
         "qtype": _POOL.submit(_mc, question, QTYPES, False, model),
+        "spec_fwd": _POOL.submit(_mc, question, SPECIFICITY, False, model),
+        "spec_rev": _POOL.submit(_mc, question, SPECIFICITY, True, model),
     }
+    spec: list[float] = []
     res = ProbeResult()
     cat: list[dict[str, float]] = []
     for name, f in jobs.items():
@@ -105,8 +116,12 @@ def run(question: str, *, model: str | None = None) -> ProbeResult:
             continue
         if name == "qtype":
             res.qtype_probs = out
+        elif name.startswith("spec"):
+            spec.append(out.get("vague", 0.0))
         else:
             cat.append(out)
+    if spec:
+        res.vague_p = sum(spec) / len(spec)
     if cat:
         res.category_probs = {k: sum(c.get(k, 0.0) for c in cat) / len(cat) for k, _ in CATEGORIES}
     res.ms = (time.perf_counter() - t0) * 1000
@@ -153,3 +168,26 @@ def rules_gate_fn(question: str) -> tuple[str, float]:
     from . import rules
 
     return ("reject", 1.0) if rules.check(question) is not None else ("handle", 1.0)
+
+
+# pronoun use, not article use: German nouns are capitalised, so "die Kombi" is an article and "die in Edelstahl" a pronoun
+_DEICTIC_DE = re.compile(r"\b(?:das|die|der|den|da|dies\w*)\b(?=\s*(?:[?!.,]|$|[a-zäöü]))")
+_DEICTIC_X = re.compile(r"\b(?:this|it|that|ça|cela|questo|questa|quello|quella)\b", re.I)
+
+
+def is_vague(question: str, pr: ProbeResult | None, *, known_product: bool, has_context: bool) -> bool:
+    """Ask back instead of answering: no product recognised by SQL and the question does not say what it is about.
+
+    has_context: a substrate, board, system or family was recognised (then a short question can still be answered).
+    """
+    if known_product:
+        return False
+    words = len(re.findall(r"\w+", question))
+    if words <= 3 and not has_context:
+        return True
+    if pr is None or pr.vague_p is None:
+        return False
+    if has_context:
+        return pr.vague_p >= 0.8
+    deictic = bool(_DEICTIC_DE.search(question) or _DEICTIC_X.search(question))
+    return pr.vague_p >= 0.6 or (pr.vague_p >= 0.4 and deictic)

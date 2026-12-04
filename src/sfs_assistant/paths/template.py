@@ -51,6 +51,12 @@ L = {
         "fr": "{code} : longueur {L} mm, n° matériel {no}, UE {pu} pces",
         "it": "{code}: lunghezza {L} mm, n. materiale {no}, confezione {pu} pz",
     },
+    "row_nolen": {  # plates, tools: no length column
+        "de": "{code}: Materialnummer {no}, VPE {pu} St.",
+        "en": "{code}: material no. {no}, PU {pu} pcs",
+        "fr": "{code} : n° matériel {no}, UE {pu} pces",
+        "it": "{code}: n. materiale {no}, confezione {pu} pz",
+    },
     "range": {
         "de": "Die {fam} gibt es von {lmin} mm bis {lmax} mm.",
         "en": "The {fam} is available from {lmin} mm to {lmax} mm.",
@@ -177,13 +183,16 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
     d = Draft(route="template")
     n = 0
 
+    def _key(row: dict[str, Any]) -> str:
+        return "row" if row.get("length_mm") is not None else "row_nolen"
+
     def row_text(row: dict[str, Any]) -> str:
-        return L["row"]["en"].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=row["pu"])
+        return L[_key(row)]["en"].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=row["pu"])
 
     def add_row(row: dict[str, Any]) -> None:
         nonlocal n
         n += 1
-        txt = L["row"][lang].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=_fmt_int(row["pu"], lang))
+        txt = L[_key(row)][lang].format(code=row["product_code"], L=_fmt_mm(row["length_mm"]), no=row["material_no"], pu=_fmt_int(row["pu"], lang))
         ev = _row_evidence(f"E{n}", row, "product_range", row_text(row))
         d.evidence.append(ev)
         d.sentences.append(f"{txt} {_cite(ev)}.")
@@ -205,6 +214,12 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
                 add_row(row)
         if not (asks_range or not asked_lengths):
             continue
+        if all(row.get("length_mm") is None for row in rows):
+            # no length dimension (stress plates, tools): list the variants instead of a length range
+            for row in rows[:4]:
+                add_row(row)
+            continue
+        rows = [row for row in rows if row.get("length_mm") is not None]
         lo, hi = rows[0], rows[-1]
         n += 1
         # one evidence item holding the whole range table (all rows), so every number is whitelisted against it
