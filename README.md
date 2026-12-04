@@ -26,8 +26,8 @@ flowchart LR
     subgraph Gate["Filter Gate"]
         direction TB
         G1["Keera Gateway<br/>(Current Approach)"]
-        G2["Kev + Apertus Base<br/>(Alternative — To Validate)"]
-        G3["Cloudflare clef<br/>(Alternative — To Validate)"]
+        G2["Kev + Apertus Base ↗<br/>(Alternative — To Validate)"]
+        G3["Cloudflare clef ↗<br/>(Alternative — To Validate)"]
     end
 
     Gate --> Retrieval
@@ -41,6 +41,7 @@ flowchart LR
 
     Retrieval --> D["Generation with Citations"]
 
+    click G2 "https://github.com/prakash-aryan/parlamentsthemen/blob/aea17bce503eac75d19a5b8b30f3c2e1bbe17ac5/third_party/kev/apertus.patch" "Kev + Apertus patch on GitHub"
     click G3 "https://huggingface.co/Cloudflare/clef" "Cloudflare clef on Hugging Face"
 
     style Legend1 fill:#ffffff,stroke:#111827,color:#111827
@@ -60,7 +61,7 @@ flowchart LR
     style R3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
 ```
 
-*Filter Gate: **Keera Gateway** (current approach) vs. **Kev + Apertus Base** or **[Cloudflare clef](https://huggingface.co/Cloudflare/clef)** (alternative ideas to validate). Retrieval modules are placeholders.*
+*Filter Gate: **Keera Gateway** (current approach) vs. **[Kev + Apertus Base](https://github.com/prakash-aryan/parlamentsthemen/blob/aea17bce503eac75d19a5b8b30f3c2e1bbe17ac5/third_party/kev/apertus.patch)** or **[Cloudflare clef](https://huggingface.co/Cloudflare/clef)** (alternative ideas to validate). Retrieval modules are placeholders.*
 
 ### Evaluation & Performance
 
