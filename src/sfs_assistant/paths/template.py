@@ -104,13 +104,42 @@ def premise_answer(pr: PremiseResult, lang: Lang) -> Draft | None:
             fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"])
         )
         d.confidence = "Mittel"
-    s2 = L["longest"][lang].format(code=hi["product_code"], no=hi["material_no"])
-    d.sentences = [f"{s1} {s2} {_cite(e2)}"]
+    # neighbouring documented lengths (below/above the asked length), like the SFS experts answer;
+    # without an asked length: the longest version
+    asked_len = issue.length if hasattr(issue, "length") else None
+    if asked_len is None:
+        _f, asked_len = codes.split(codes.key(issue.surface))
+    below = [r for r in rows if asked_len is not None and r["length_mm"] < asked_len]
+    above = [r for r in rows if asked_len is not None and r["length_mm"] > asked_len]
+    neigh = ([below[-1]] if below else []) + ([above[0]] if above else [])
+    if neigh:
+        e3 = _row_evidence("E3", neigh[0], "product_range", "\n".join(
+            L["row"]["en"].format(code=r["product_code"], L=_fmt_mm(r["length_mm"]), no=r["material_no"], pu=r["pu"]) for r in neigh))
+        d.evidence.append(e3)
+        items = ", ".join(
+            f"{r['product_code']} ({NO_WORD[lang]} {r['material_no']}, {PU_WORD[lang]} {_fmt_int(r['pu'], lang)})" for r in neigh
+        )
+        s2 = NEIGH[lang].format(items=items)
+        s2_ev = ["E3"]
+    else:
+        s2 = L["longest"][lang].format(code=hi["product_code"], no=hi["material_no"])
+        s2_ev = ["E2"]
+    d.sentences = [f"{s1} {s2.rstrip('.')} {_cite(e2)}."]
     d.claims = [
         Claim(text=s1, evidence_ids=["E1", "E2"], quote=e1.text + " | " + e2.text),
-        Claim(text=s2, evidence_ids=["E2"], quote=e2.text),
+        Claim(text=s2, evidence_ids=s2_ev, quote=d.evidence[-1].text),
     ]
     return d
+
+
+NEIGH = {
+    "de": "Nächste dokumentierte Längen: {items}.",
+    "en": "Nearest documented lengths: {items}.",
+    "fr": "Longueurs documentées les plus proches : {items}.",
+    "it": "Lunghezze documentate più vicine: {items}.",
+}
+NO_WORD = {"de": "Mat.-Nr.", "en": "material no.", "fr": "n° matériel", "it": "n. materiale"}
+PU_WORD = {"de": "VPE", "en": "PU", "fr": "UE", "it": "conf."}
 
 
 def matno_answer(mat_nos: list[str], lang: Lang) -> Draft | None:

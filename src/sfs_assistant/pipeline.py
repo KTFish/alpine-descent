@@ -163,6 +163,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         if draft is None and sl.build_up_mm is not None:
             draft = refusal.not_documented(lang)
         deterministic = draft is not None
+    if draft is None and qt == "selection" and not sl.substrate and sl.build_up_mm is None and not sl.board:
+        draft = refusal.clarify(lang, "ask_substrate")
+        draft.clarifying_question = (draft.clarifying_question or "") + " " + t("ask_buildup", lang)
+        deterministic = True
     if draft is None and not known_product and ab is not None and ab.p_in_scope < 0.15 and (jan is None or not jan.in_scope):
         draft = refusal.refusal("off_topic", q, lang, pr)
         deterministic = True

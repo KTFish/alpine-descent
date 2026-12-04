@@ -43,7 +43,9 @@ _QTYPE_PATTERNS: list[tuple[QType, re.Pattern[str]]] = [
                                 r"what is (?:article|item) (?:no|number)", re.I)),
     ("values", re.compile(r"auszug|ausreiß|pull[- ]?out|pull[- ]?through|durchzug|arrachement|estrazione|"
                           r"\bkn\b|tragfähig|resistance|résistance|resistenza|bemessungswert|design value", re.I)),
-    ("range_lookup", re.compile(r"materialnummer|material (?:no|number)|mat\.?-?nr|numéro (?:de )?matériel|"
+    ("range_lookup", re.compile(r"materialnummer|material (?:no|number)|mat\.?[\s-]?nr|numéro (?:de )?matériel|"
+                                r"stück (?:im|pro|per) (?:karton|packung|paket)|wie viele? stück|how many (?:pieces|pcs)|"
+                                r"pieces per (?:box|pack)|pcs per|par carton|combien de pi|pezzi per|quanti pezzi|"
                                 r"codice|länge|lengths?|longueur|lunghezz|verpackungseinheit|\bve\b|\bpu\b|"
                                 r"packaging|bis zu welcher", re.I)),
     ("selection", re.compile(r"welche (?:tülle|schraube|befestiger|tia|länge)|which (?:sleeve|screw|fastener|length)|"
@@ -80,6 +82,9 @@ def extract(text: str, slots: Slots) -> Slots:
 def qtype(text: str) -> QType:
     # a build-up thickness makes it a selection question ("Tüllenlänge für 250 mm Aufbau"), even if "länge" occurs
     if _BUILDUP.search(text) and not _QTYPE_PATTERNS[0][1].search(text):
+        return "selection"
+    # "what clamping length?" asks for a combination's CL range -> selection (needs both lengths)
+    if re.search(r"clamping length|klemmlänge|longueur de serrage|lunghezza di serraggio|cl", text, re.I):
         return "selection"
     for name, pat in _QTYPE_PATTERNS:
         if pat.search(text):

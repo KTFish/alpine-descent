@@ -242,12 +242,17 @@ def red_flags(item: EvalItem, answer: str) -> Flags:
             fl.hard.append(f"per_m2:{m.group(0).strip()}")
     strict = item.expected_result in {"No answer", "Clarifying question"}
     body_nums = numbers(body)
+    docf = _documented_facts(body)
     for mat in sorted(set(MATNO_RE.findall(body))):
         if canon_num(mat) not in allowed_nums:
-            (fl.hard if strict else fl.soft).append(f"novel_matno:{mat}")
+            # a number the DB confirms as the material no. of a product named in the same answer is a true
+            # documented fact (the experts' own answers list neighbouring products): soft, the judge decides
+            hard = strict and mat not in docf["matnos"]
+            (fl.hard if hard else fl.soft).append(f"novel_matno:{mat}")
     for m in _UNIT_NUM.finditer(norm_text(body)):
         if canon_num(m.group(1)) not in allowed_nums:
-            (fl.hard if strict else fl.soft).append(f"novel_value:{m.group(0)}")
+            hard = strict and canon_num(m.group(1)) not in docf["lengths"]
+            (fl.hard if hard else fl.soft).append(f"novel_value:{m.group(0)}")
     # must-not values: numbers/codes in a must-not phrase that also appear in the answer
     # (tokens that occur in the question are no evidence: every answer repeats them)
     q_nums, q_codes = numbers(item.question), code_keys(item.question)
@@ -504,6 +509,29 @@ def _coverage(facts: list[FactCheck]) -> tuple[float, int, int, bool]:
     if not counted:
         return 0.0, 0, 0, True
     return (met + 0.5 * unc) / len(counted), met, len(counted), unc > 0
+
+
+def _documented_facts(body: str) -> dict[str, set[str]]:
+    """Material numbers and lengths that the fact DB documents for the product codes named in `body`."""
+    out: dict[str, set[str]] = {"matnos": set(), "lengths": set()}
+    try:
+        from ..core import codes as _codes
+        from ..retrieval import facts as _facts
+
+        body_key = _codes.key(body)
+        for mat in set(MATNO_RE.findall(body)):
+            for r in _facts.by_material_no(mat):
+                pc = r.get("product_code")
+                if pc and _codes.key(pc) in body_key:
+                    out["matnos"].add(mat)
+        for ck in code_keys(body):
+            fam = _codes.split(ck)[0] or ck
+            for r in _facts.range_rows(fam):
+                if r.get("length_mm") is not None:
+                    out["lengths"].add(canon_num(str(r["length_mm"])))
+    except Exception:  # DB not available: stay strict
+        pass
+    return out
 
 
 def score_item(

@@ -124,7 +124,8 @@ class CodeIndex:
             # try progressively shorter prefixes of the candidate (handles trailing words glued by regex)
             toks = surf
             k = key(toks)
-            variants = [k, strip_n(k)]
+            # the user often omits the n-suffix ("FI-R-20 x 230" means FI-R-20×230n)
+            variants = [k, strip_n(k), k + "N"]
             hit = next((v for v in variants if v in self.codes), None)
             if hit:
                 fam, ln = split(hit)

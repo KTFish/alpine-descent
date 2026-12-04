@@ -94,3 +94,10 @@ def test_post_render_detects_invented_number() -> None:
     assert not ok and "9999999" in extra
     ok, _ = checks.post_render_ok("Die Mat.-Nr. ist 1111111 (Doc, p. 2).", "Doc row: 1111111 | p. 2")
     assert ok
+
+
+def test_resolve_missing_n_suffix() -> None:
+    ci = codes.CodeIndex()
+    ci.extend([("QS-R-20×230n", "QS-R-20n"), ("QS-R-20×270n", "QS-R-20n")])
+    res = ci.resolve("Tülle QS-R-20 x 230, wie viel Stück?")
+    assert len(res) == 1 and res[0].exists is True and res[0].key == "QSR20X230N"

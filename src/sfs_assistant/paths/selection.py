@@ -167,6 +167,15 @@ def selection_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) ->
             break
         if best:
             hits.append((g, best))
+    # loose vs pre-assembled: honour the user's wording; by default prefer loose combinations
+    ql = question.lower()
+    want_set = bool(re.search(r"vormontiert|pre-?assembled|prémont|premontat|set", ql))
+    want_loose = bool(re.search(r"lose|loose|non prémont|sciolt", ql))
+    is_set = lambda r: "/" in (r.get("fastener_code") or "")  # noqa: E731
+    if want_set:
+        hits = [h for h in hits if is_set(h[1])] or hits
+    elif want_loose or any(not is_set(r) for _, r in hits):
+        hits = [h for h in hits if not is_set(h[1])] or hits
     if not hits:
         return None
     if len(hits) > 4:
@@ -224,6 +233,9 @@ POINTER = {
 def _combo_row(r: dict[str, Any], lang: Lang) -> str:
     if "/" in (r.get("fastener_code") or ""):
         m = re.search(r"CL min (\d+) mm", r.get("variant") or "")
+        if not m:  # CL min unknown: never print a placeholder
+            return SET[lang].split(" für ")[0].split(" for ")[0].split(" pour ")[0].split(" per ")[0].format(
+                c=r["fastener_code"], a=r.get("fastener_art") or "–", pu=_fmt_int(r.get("fastener_pu"), lang))
         return SET[lang].format(c=r["fastener_code"], a=r.get("fastener_art") or "–", pu=_fmt_int(r.get("fastener_pu"), lang),
                                 lo=m.group(1) if m else "?", hi=r["cl_max_mm"])
     parts = []
