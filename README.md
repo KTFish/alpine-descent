@@ -76,7 +76,7 @@ flowchart LR
 
 ### Keera Gateway: Granular Gate Questions
 
-Instead of a single binary pass/fail check, the **Keera Gateway** answers six standardized diagnostic questions in one structured tool call to short-circuit out-of-scope or underspecified queries and narrow retrieval from 819 files down to the exact matching document subset.
+Instead of a single binary pass/fail check, the **Keera Gateway** runs a two-stage gate (`Stage 1: Q1+Q2` -> `Stage 2: Q3–Q5` + deterministic `Q6`) to short-circuit out-of-scope (`reject`) or underspecified (`clarify`) queries and narrow retrieval from 819 files down to candidate directories and files.
 
 ```mermaid
 flowchart LR
@@ -88,10 +88,10 @@ flowchart LR
 
     UQ["User Query<br/>(DE / EN / FR / IT)"]
 
-    subgraph Keera["Keera Gateway (Single Tool Call)"]
+    subgraph Keera["Keera Gateway (Two-Stage: Q1+Q2 -> Q3-Q5 + Deterministic Q6)"]
         direction TB
         Q1["Q1 classify_scope<br/>Technical SFS docs vs commercial, wind calc, or out-of-portfolio?"]
-        Q2["Q2 check_sufficiency<br/>Are product codes, substrate, or board brand named?"]
+        Q2["Q2 check_sufficiency<br/>Generic missing-ID pairing (clarify) vs valid product/system?"]
         Q3["Q3 detect_product<br/>What are the available products?"]
         Q4["Q4 detect_material<br/>Steel, wood, concrete, or hardboard?"]
         Q5["Q5 route_doc_class<br/>Specs, rules, DoPs/ETA, FM, warranty, or FR Infos?"]
