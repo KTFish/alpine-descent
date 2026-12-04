@@ -579,3 +579,50 @@ def test_isoweld_tool_question_needs_a_welding_word() -> None:
     assert not _WELD.search(strip("Welches Setzgerät für isoweld?"))
     assert _WELD.search(strip("Brauche ich für isoweld eine Induktionsmaschine?"))
     assert _WELD.search(strip("Which welding machine for isoweld?"))
+
+
+@pytest.mark.parametrize("q", ["XX-1 in Ziegel?", "XX-1 in Mauerwerk ok?", "XX-1 auf Blech?"])
+def test_short_german_substrate_questions(q: str) -> None:
+    from src.sfs_assistant.core.lang import detect
+
+    assert detect(q) == "de"
+
+
+@pytest.mark.parametrize(("q", "word"), [("XX-1 in Ziegel?", "Ziegel"), ("XX-1 auch für Aluminium-Trapezblech?", "Aluminium"),
+                                         ("XX-1 on copper deck?", "copper")])
+def test_other_substrate_words(q: str, word: str) -> None:
+    from src.sfs_assistant.paths.applicability import _OTHER_SUB, _PREP_SUB
+
+    m = _OTHER_SUB.search(q)
+    assert m and m.group(0) == word
+    assert _PREP_SUB.search(q[:m.start()])
+
+
+@pytest.mark.parametrize(("q", "n"), [("Welche Länge XX-1 für 95 mm?", 95), ("What length XX-1 for 140 mm?", 140)])
+def test_length_for_thickness_is_buildup(q: str, n: int) -> None:
+    from src.sfs_assistant.core.slots import extract
+    from src.sfs_assistant.core.types import Slots
+
+    assert extract(q, Slots()).build_up_mm == n
+
+
+def test_membrane_guard_words() -> None:
+    from src.sfs_assistant.pipeline import _membrane_rx
+
+    assert _membrane_rx("bitumen").search("can be used on torched membranes")
+    assert not _membrane_rx("bitumen").search("sleeve for the securement of waterproof membranes")
+    assert _membrane_rx("tpo").search("approved for FPO membranes")
+
+
+def test_edge_distance_is_not_an_applicability_question() -> None:
+    from src.sfs_assistant.paths.applicability import _NOT_APPLIC
+
+    assert _NOT_APPLIC.search("Mindestrandabstand für XX-1 im Beton?")
+    assert not _NOT_APPLIC.search("XX-1 Mindestdicke Beton?")
+
+
+def test_brand_guard_names_other_makers() -> None:
+    from src.sfs_assistant.pipeline import _BRAND
+
+    assert _BRAND.search("Ist die XX-1 mit Hilti-Setzgerät kompatibel?")
+    assert not _BRAND.search("Ist die XX-1 mit dem Setzgerät kompatibel? sikaflex")

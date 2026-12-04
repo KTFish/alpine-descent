@@ -46,7 +46,10 @@ _BUILDUP = re.compile(
     r"(?:holz|beton|stahl|trapez|porenbeton|timber|wood|concrete|steel|bois|béton|tôle|bac|legno|calcestruzzo|lamiera)"
     # "isofast auf Holz 22 mm Schalung, welche Schraube bei 160 mm?": a bare "bei N mm" closing the question
     # (loop round 26); a deck/board thickness names its noun ("22 mm Schalung") and does not end the question
-    r"|\b(?:bei|at|à|con|with|avec)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$",
+    r"|\b(?:bei|at|à|con|with|avec)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$"
+    # "Welche Länge FI-R-20n für 95 mm?": a length asked FOR a thickness closing the question (loop round 41 refused)
+    r"|(?:welche länge|what length|which length|quelle longueur|quale lunghezza)\b.{0,40}?"
+    r"\b(?:für|for|pour|per)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$",
     re.IGNORECASE,
 )
 

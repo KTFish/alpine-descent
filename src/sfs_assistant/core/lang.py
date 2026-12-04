@@ -41,7 +41,7 @@ _MARKERS: dict[Lang, tuple[str, ...]] = {
     ),
 }
 _DE_COMPOUND = re.compile(r"(?:decke|blech|schalung|dämmung|daemmung|platte|tülle|schraube|aufbau|beton|holz|"
-                          r"stärke|dicke|bahn|teller|länge|tiefe|bohrer)$")
+                          r"stärke|dicke|bahn|teller|länge|tiefe|bohrer|werk|ziegel)$")
 _WORD = re.compile(r"[a-zàâçéèêëîïôûùüÿñæœäöüß']+", re.IGNORECASE)
 
 
@@ -59,7 +59,7 @@ def detect(text: str, default: Lang = "de") -> Lang:
     scores["de"] += sum(2.0 for w in words if len(w) > 6 and _DE_COMPOUND.search(w))
     low = text.lower()
     # capitalised German substrate nouns ("XX in Beton C20/25 ok?" scored English on "in" + "ok", loop round 19)
-    scores["de"] += 1.0 * len(re.findall(r"\b(?:Beton|Holz|Stahl|Porenbeton|Bimsbeton|Dämmung|Tülle|Schraube)\b", text))
+    scores["de"] += 1.0 * len(re.findall(r"\b(?:Beton|Holz|Stahl|Porenbeton|Bimsbeton|Dämmung|Tülle|Schraube|Ziegel|Glas|Mauerwerk|Blech|Trapezblech|Schalung|Decke|Dach|Platte)\b", text))
     if re.search(r"[äöüß]", low):
         scores["de"] += 1.5
     if re.search(r"[éèêç]|qu'|d'", low):

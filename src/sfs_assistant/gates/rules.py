@@ -38,7 +38,10 @@ _RULES: list[tuple[RefusalCategory, re.Pattern[str]]] = [
             r"ean|gtin|barcode|strichcode|code[- ]barre|codice a barre|"
             r"lagerbestand|(?:an|auf|am) lager|lagernd|vorrätig|lieferbar|lieferzeit|stock level|in stock|delivery time|lead time|"
             r"délai de livraison|tempi di consegna|disponibilit\w+ a magazzino|bestell\w*|order(ing)?\b|commander|ordinare|"
-            r"web ?shop|online[- ]?shop|e-?shop)\b|[€$]|\bchf\b|\beur\b",
+            r"web ?shop|online[- ]?shop|e-?shop|"
+            # delivery logistics ("Liefert ihr bis Montag nach Zürich?" was off-topic, loop round 44)
+            r"liefert ihr|liefern sie|lieferung (?:bis|nach|an)|versand\w*|shipping|ship to|livraison|spedizion\w*|consegna)\b"
+            r"|[€$]|\bchf\b|\beur\b",
             re.IGNORECASE,
         ),
     ),

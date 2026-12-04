@@ -41,6 +41,18 @@ _WARRANTY_DURATION = re.compile(
     re.I,
 )
 # "for my roof / unser Dach / mon toit / il mio tetto": the user wants a length for their own build-up
+# other makers (paths/guards.py FOREIGN names them for the template paths; this one checks RAG claims)
+_BRAND = re.compile(r"hilti|würth|wuerth|rawlplug|ejot|fischer|etanco|faynot|berner|bostik|soprema|bauder|sika\b|"
+                    r"makita|dewalt|festool|metabo|bosch|milwaukee", re.I)
+
+
+def _membrane_rx(m: str) -> re.Pattern[str]:
+    """The asked membrane's own words (generic "waterproof membranes" in a description does not count)."""
+    if m.startswith("bitum"):
+        return re.compile(r"bitum|torch|flam|brenn|chalumeau|fiamma|schweißbahn", re.I)
+    return re.compile(re.escape(m) + ("|fpo" if m == "tpo" else "|tpo" if m == "fpo" else ""), re.I)
+
+
 _PAIRING = re.compile(r"\bmit\b|\bwith\b|\bavec\b|\bcon\b|kombin|combin|zusammen|together|ensemble|insieme|passt zu|"
                       r"\bfits?\b|va avec|va con|tülle|sleeve|douille|boccola|befestiger|fastener|schraube|screw|vis\b|vite",
                       re.I)
@@ -312,6 +324,12 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         if draft is None and sl.build_up_mm is not None:
             draft = refusal.not_documented(lang)
         deterministic = draft is not None
+    if (draft is None and qt in ("selection", "range_lookup") and sl.build_up_mm is not None and not sl.substrate
+            and not sl.board and pr.resolved and not pr.issues):
+        # "Welche Länge FI-R-20n für 95 mm?": the build-up is known, the substrate decides the row (loop round 41
+        # refused it via RAG)
+        draft = refusal.clarify(lang, "ask_substrate")
+        deterministic = True
     if draft is None and qt == "selection" and not sl.substrate and sl.build_up_mm is None and not sl.board:
         draft = refusal.clarify(lang, "ask_substrate")
         draft.clarifying_question = (draft.clarifying_question or "") + " " + t("ask_buildup", lang)
@@ -390,7 +408,19 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         if draft.route == "rag":
             core_dropped = any(c.core for c in rep.dropped)
             draft.claims = rep.kept
-            if not rep.kept:
+            if sl.membrane and qt == "compatibility" and rep.kept and not any(
+                    _membrane_rx(sl.membrane).search(c.text) for c in rep.kept):
+                # "Is TPA50n suitable for torch-applied bitumen?" got the sleeve's description at High (loop round
+                # 42): a suitability answer that never mentions the asked membrane does not answer it
+                tr.add("membrane_guard", time.perf_counter(), dropped=len(rep.kept))
+                draft.claims = []
+            brand = _BRAND.search(q)
+            if brand and draft.claims and not any(brand.group(0).lower() in c.text.lower() for c in draft.claims):
+                # "Ist die BS-4,8 mit Hilti-Setzgerät kompatibel?" got the SFS tool at High (loop round 44): an answer
+                # that never names the other maker says nothing about its product
+                tr.add("brand_guard", time.perf_counter(), brand=brand.group(0), dropped=len(draft.claims))
+                draft.claims = []
+            if not draft.claims:
                 cq = draft.clarifying_question
                 draft = refusal.not_documented(lang)
                 draft.clarifying_question = cq  # slot template only (see above)

@@ -45,7 +45,12 @@ ALT = {
     "it": "Previsti per {sub} secondo le loro schede prodotto, tra gli altri: {lst}",
 }
 # tool / speed questions are not about the substrate ("Welche Drehzahl und welches Gerät … BS-6,1 in Holz?")
-_NOT_APPLIC = re.compile(r"drehzahl|rpm|u/min|gerät|werkzeug|\btools?\b|setzger|outil|attrezz|avvitatore|\bbits?\b|embout",
+_NOT_APPLIC = re.compile(r"drehzahl|rpm|u/min|gerät|werkzeug|\btools?\b|setzger|outil|attrezz|avvitatore|\bbits?\b|embout|"
+                         # edge distance, spacing, loads are not in the Application table: answering with its values
+                         # replies to a different question at High confidence (loop round 42)
+                         r"randabstand|achsabstand|\babstand|edge distance|spacing|distance (?:au|du) bord|entraxe|"
+                         r"interasse|distanza dal bordo|auszug|ausreiß|pull[- ]?out|tragfähigkeit|load capacity|"
+                         r"\bkn\b|charge admissible|carico",
                          re.I)
 DET = {
     "quality": {"de": "Qualität", "en": "quality", "fr": "qualité", "it": "qualità"},
@@ -200,7 +205,11 @@ def _below_min(question: str, sl: Slots, r: dict[str, Any]) -> tuple[float, floa
 # round 15): the answer is the sheet's own substrate list, said as "not documented", never "forbidden"
 _OTHER_SUB = re.compile(r"\b(?:ziegel\w*|mauerwerk|backstein|klinker|kalksandstein|brick\w*|masonry|brique\w*|"
                         r"maçonnerie|mattone|mattoni|muratura|laterizio|gips\w*|plaster\w*|plâtre|gesso|"
-                        r"naturstein|natural stone|pierre naturelle|pietra naturale|glas|glass|verre|vetro)\b", re.I)
+                        r"naturstein|natural stone|pierre naturelle|pietra naturale|glas|glass|verre|vetro|"
+                        # metals other than steel ("BS-4,8 auch für Aluminium-Trapezblech?", loop round 40)
+                        r"alu\w*|kupfer\w*|copper|cuivre|rame|zink\w*|zinc)\b", re.I)
+# "DT-4,8 in Ziegel?": a preposition right before the substrate is intent enough (loop round 40 refused)
+_PREP_SUB = re.compile(r"\b(?:in|auf|für|on|into|for|dans|sur|pour|en|su|nel|nella|per)\s+(?:\w+\s+)?$", re.I)
 
 
 _VALUE = re.compile(r"durchmesser|diameter|diamètre|diametro|setztiefe|setting depth|wie tief|how deep|profond|"
@@ -299,9 +308,13 @@ def applicability_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang
         only = only_substrate(pr)
         if only:
             sl = dataclasses.replace(sl, substrate=only)
-    if sl.substrate is None and not sl.board and not pr.issues and _INTENT.search(question):
-        m = _OTHER_SUB.search(question)
-        if m and not foreign(question):
+    m = _OTHER_SUB.search(question)
+    # "Aluminium-Trapezblech" reads as steel deck to the slot rules; the metal word decides
+    metal_deck = bool(m) and sl.substrate == "steel" and bool(re.match(r"alu|kupfer|copper|cuivre|rame|zink|zinc",
+                                                                        m.group(0) if m else "", re.I))
+    if (sl.substrate is None or metal_deck) and not sl.board and not pr.issues:
+        if m and not foreign(question) and (_INTENT.search(question) or _PREP_SUB.search(question[:m.start()])
+                                            or metal_deck):
             return _other_substrate(m.group(0), pr, lang)
     from .selection import _SHEET
 
