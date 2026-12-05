@@ -1,6 +1,6 @@
 # Cross-pipeline results: all four team pipelines on all benchmarks
 
-**As of 5 Dec 2026, about 11:30.** Every team pipeline ran **untouched** from its own pushed branch, on the same machine, against
+**As of 5 Dec 2026, 11:20.** Every team pipeline ran **untouched** from its own pushed branch, on the same machine, against
 the same Apertus gateway, on three benchmarks. This page has every number, compares the four approaches stage by stage,
 and ends with the plan for the one pipeline we ship.
 No SFS document text is on this page: only question IDs, counts and short descriptions of the question constraints.
@@ -31,8 +31,15 @@ No SFS document text is on this page: only question IDs, counts and short descri
 4. **Jakob's benchmark found 3 real false positives in our template paths** that our own 231 never exercised: an undocumented
    board thickness (8 mm), an undocumented membrane thickness (2.5 mm), and a variant suffix (`×50-B`) answered with the
    plain `×50` row. They are the same class as the night-push fixes: a constraint in the question is ignored.
-5. **A simple router between pipelines does not beat ours.** Offline simulation: sending our RAG answers to Ghassen
-   gives +145.0 / 8 FP on the 231 (ours alone: +153.0 / 6). Also sending him our "not documented" refusals gives +127.5 / 16 FP.
+5. **A simple router between pipelines does not beat ours.** Offline simulation on the 231 (ours alone: +153.0 / 6 FP):
+
+   | Route to Ghassen | 8B writer | 70B writer |
+   |---|---|---|
+   | our RAG answers only | +145.0 / 8 FP | +145.0 / 8 FP |
+   | everything except our templates | +91.5 / 27 FP | +67.5 / 34 FP |
+   | our RAG answers and our "not documented" refusals | +127.5 / 16 FP | +97.0 / 25 FP |
+
+   On the 108, "templates ours, rest Ghassen 70B" raises outcome 71 → 87, but it keeps our 10 wrong facts and 13 answered traps.
    Gains have to come from **components** (retrieval list, fixes), not from switching whole pipelines.
 
 **Recommendation:** ship our pipeline as the single final system. Before the freeze, fix the 3 constraint FPs and narrow the
@@ -101,7 +108,7 @@ paraphrases. Same scorer and judge for all engines.
 | **Ours** | **+153.0** | **6** | **62** | 86 | 25 | 17 | 0.33 / 1.75 s |
 | Jakob typed-facts kit | +41.5 | 0 | 3 | 89 | 2 | 98 | 0.24 / 0.43 s |
 | Ghassen 8B | −54.5 | 58 | 31 | 78 | 17 | 23 | 1.44 / 3.19 s |
-| Ghassen 70B | _(running, see §2.6)_ | | | | | | |
+| Ghassen 70B | −77.0 | 64 (≈48 real) | 33 | 73 | 17 | 24 | 5.43 / 17.94 s |
 | Jakob Clef + retry | −131.5 | 75 | 31 | 73 | 0 | 32 | 1.01 / 1.66 s |
 | Jakob Standard 8B | −156.5 | 77 | 24 | 67 | 0 | 42 | 0.65 / 1.19 s |
 | Jan (Ghassen's index) | −213.5 | 95 (≈56 real) | 15 | 71 | 0 | 36 | 1.95 / 3.33 s |
@@ -109,7 +116,7 @@ paraphrases. Same scorer and judge for all engines.
 **How real are the other engines' FPs?** Our 6 were checked by hand before (scorer artifacts). For the others I read samples.
 - **Jan:** 39 of his 95 are abstentions ("not in the excerpts", "aucune information") that his service returned on the
   answer route, so the scorer counted them as answers. About 56 remain.
-- **Ghassen 8B:** only 1 of 58 is a worded abstention. The ones I read are real. He gives screw lengths for "160 mm insulation"
+- **Ghassen:** 70B: 16 of 64 are worded abstentions, so about 48 remain. 8B: only 1 of 58 is a worded abstention. The ones I read are real. He gives screw lengths for "160 mm insulation"
   without asking for the substrate. He answers "200 mm clamping length" with the wrong `DT-6,3` length. He claims "approved per
   EN 15804 for fire", which no source says. He describes `IWF-5,2` instead of saying the `×80` length doesn't exist.
 - **Jakob:** the Clef and Standard 8B runtimes return no ask-backs at all (0 correct ask-backs).
@@ -159,10 +166,6 @@ only his finds 26 of Jakob's cases. Most of our answers don't use this search pa
 | Structured tables | **≈ 5,600 rows** (selection 1,563, articles 876, system 759, combinations 668, range 541, warranty 227, hardboard 172, isoweld 119, DoP 101) | ≈ 4,900 rows (articles 1,962, selection 807, range 334, …) | 98 typed facts |
 | Images / OCR | no JPG indexed (OCR only for box-label photos in the chat) | docling OCR on 1,479 chunks, 42 JPGs | Tesseract on sparse pages; 273 files flagged for OCR review |
 | XLSX | 9 | 10 (718 row chunks) | 10 (797 sheet passages) |
-
-### 2.6 Still to add
-
-- Ghassen 70B on the 231: the run started at 10:49. Its row goes into §2.2 when it finishes.
 
 ---
 
