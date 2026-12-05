@@ -59,9 +59,16 @@
   .tagline { color:var(--sub); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
   header.top .right { margin-left:auto; display:flex; gap:10px; align-items:center; }
   #sitesBtn { display:none; }
+  .menu-wrap { position:relative; }
+  .menu { position:absolute; right:0; top:calc(100% + 8px); z-index:60; min-width:260px; display:flex; flex-direction:column; background:var(--paper); border:2px solid var(--ink); box-shadow:0 12px 32px rgba(0,0,0,.14); padding:4px 0; }
+  .menu[hidden] { display:none; }
+  .mi { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:11px 16px; text-align:left; font-size:14px; cursor:pointer; }
+  .mi:hover { background:var(--mist); }
+  #demoBtn.on::after { content:"✓"; font-family:var(--f-bold); font-weight:700; }
+  .menu .engine { max-width:170px !important; }
   @media (max-width:1180px) { .tagline { display:none; } }
-  @media (max-width:860px) { #sitesBtn { display:inline-flex; } header.top { gap:12px; padding:10px 14px; } #newBtn .lbl, #demoBtn { display:none; } }
-  @media (max-width:560px) { #pipeBtn, .engine, .appname { display:none; } .logo-img { height:26px; } header.top { gap:10px; padding:10px; } header.top .right { gap:6px; } }
+  @media (max-width:860px) { #sitesBtn { display:inline-flex; } header.top { gap:12px; padding:10px 14px; } #newBtn .lbl { display:none; } }
+  @media (max-width:560px) { .appname { display:none; } .logo-img { height:26px; } header.top { gap:10px; padding:10px; } header.top .right { gap:6px; } }
 
   /* ---------- outdoor mode: sunlight and gloves (pure black on white, bigger type, 48 px targets) */
   body.outdoor { --sub:#111; --mute:#222; --line:#000; --f-light:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:400; font-size:17px; }
@@ -69,6 +76,7 @@
   body.outdoor .msg-q { font-size:18px; background:#e6e6e6; }
   body.outdoor .btn { font-size:15px; padding:12px 22px 12px 26px; }
   body.outdoor .btn.sm { font-size:14px; padding:9px 16px 9px 20px; }
+  @media (max-width:560px) { body.outdoor header.top .btn.sm { padding:9px 10px 9px 12px; } .menu { position:fixed; left:10px; right:10px; top:64px; min-width:0; } }
   body.outdoor .act, body.outdoor .linkish, body.outdoor .stab { font-size:15.5px; min-height:48px; padding:10px 6px; }
   body.outdoor .langs button { font-size:15px; padding:10px 12px; }
   body.outdoor .move { font-size:15px; min-height:44px; }
@@ -208,13 +216,15 @@
   @media (hover:hover) { .pic:hover { border-color:var(--red); } .pic:hover img { transform:scale(1.26); } }
 
   /* sources (Ahlem's source column style, inside the answer) */
-  .srclist { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:4px 22px; }
-  .src { position:relative; display:grid; grid-template-columns:26px 1fr; gap:10px; width:100%; text-align:left; padding:10px 0 8px; border-top:4px solid var(--ink); transition:border-color 200ms var(--ease); }
-  .src .n { width:22px; height:22px; display:flex; align-items:center; justify-content:center; border:2px solid var(--ink); font-family:var(--f-bold); font-weight:700; font-size:11px; transition:all 150ms var(--ease); }
+  .srclist { display:flex; flex-direction:column; border-top:2px solid var(--ink); }
+  .src { position:relative; display:grid; grid-template-columns:22px 1fr; gap:10px; align-items:center; width:100%; text-align:left; padding:7px 0; border-bottom:1px solid var(--line); }
+  .src > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; }
+  .src:hover .t { text-decoration:underline; text-underline-offset:3px; }
+  .src .n { width:20px; height:20px; display:flex; align-items:center; justify-content:center; border:2px solid var(--ink); font-family:var(--f-bold); font-weight:700; font-size:11px; transition:all 150ms var(--ease); }
   .src .t { font-family:var(--f-bold); font-weight:700; font-size:14px; line-height:18px; overflow-wrap:anywhere; }
   .src .t::after { content:" →"; display:inline-block; transition:transform 200ms var(--ease); }
   .src.nolink .t::after { content:""; }
-  .src .d { font-size:12px; color:var(--sub); margin-top:3px; }
+  .src .d { font-size:12px; color:var(--sub); }
   .src.nolink { cursor:default; }
   @media (hover:hover) { button.src:hover { border-top-color:var(--red); } button.src:hover .n { background:var(--red); border-color:var(--red); color:#fff; } button.src:hover .t::after { transform:translateX(4px); } }
 
@@ -229,6 +239,8 @@
   .pill { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
   .pill svg { width:13px; height:13px; }
   .foot .grow { flex:1; }
+  .more-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); font-size:13px; color:var(--sub); }
+  .more-row[hidden] { display:none; }
   .act { font-size:13px; color:var(--sub); text-decoration:underline; text-underline-offset:3px; padding:2px 2px; display:inline-flex; align-items:center; gap:5px; }
   .act svg { display:none; }
   .act:hover { color:var(--ink); }
@@ -388,9 +400,20 @@
   <span class="tagline" data-i18n="status" data-i18n-title="statusTitle"></span>
   <div class="right">
     <button class="btn sm" id="sunBtn" type="button" data-i18n="outdoor" data-i18n-title="outdoorTitle"></button>
-    <button class="btn sm" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
-    <button class="btn sm" id="pipeBtn" type="button" data-i18n-title="pipeTitle">Pipeline</button>
-    <button class="btn sm dark" id="newBtn" type="button" data-i18n-title="newSiteTitle">+ <span class="lbl" data-i18n="siteWord"></span></button>
+    <div class="menu-wrap">
+      <button class="btn sm" id="moreBtn" type="button" aria-haspopup="true" aria-expanded="false"><span data-i18n="more"></span> ▾</button>
+      <div class="menu" id="menu" hidden>
+        <button class="mi" id="pipeBtn" type="button" data-i18n-title="pipeTitle">Pipeline</button>
+        <button class="mi" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
+        <label class="mi"><span data-i18n="engineLbl"></span>
+          <select id="engine" class="engine" data-i18n-title="engineTitle">
+            <option value="alpine">Alpine Descent engine</option>
+            <option value="jan">Jan · BM25 baseline (8B)</option>
+            <option value="compare" data-i18n="engCompare"></option>
+          </select></label>
+      </div>
+    </div>
+    <button class="btn sm dark" id="newBtn" type="button" data-i18n-title="newSiteTitle" hidden>+ <span class="lbl" data-i18n="siteWord"></span></button>
   </div>
 </header>
 
@@ -423,9 +446,6 @@
           <h2 class="headline" data-i18n="kicker"></h2>
           <h1 data-i18n="h1"></h1>
           <p class="lead" data-i18n="lead"></p>
-          <div class="trust">
-            <span data-i18n="trust1"></span><span data-i18n="trust2"></span><span data-i18n="trust3"></span><span>DE · EN · FR · IT</span>
-          </div>
           <div class="examples" id="examples"></div>
         </section>
         <div id="log"></div>
@@ -448,11 +468,6 @@
         <form class="box" id="f">
           <label class="cam" data-i18n-title="camTitle"><svg class="i"><use href="#i-cam"/></svg><input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
           <textarea id="q" rows="1" data-i18n-ph="placeholder" autocomplete="off" data-i18n-title="send"></textarea>
-          <select id="engine" class="engine" data-i18n-title="engineTitle">
-            <option value="alpine">Alpine Descent engine</option>
-            <option value="jan">Jan · BM25 baseline (8B)</option>
-            <option value="compare" data-i18n="engCompare"></option>
-          </select>
           <button class="send" id="sendBtn"><span data-i18n="send"></span> →</button>
         </form>
         <div class="hint" data-i18n="footHint"></div>
@@ -715,6 +730,7 @@ const CLASSDEF = {
 // ---------- more UI strings: job sites, notes, follow-ups, print (merged into I18N above)
 const MORE = {
   de: {
+    more:'Mehr', engineLbl:'Engine',
     camTitle:'Foto vom Etikett oder Datenblatt: Produkt erkennen', lbTitle:'Etikett lesen', lbReading:'Lese Etikett (OCR) …', lbFound:'Erkannt', lbNone:'Kein SFS-Produkt auf dem Foto erkannt. Bitte Produktnummer eintippen oder näher fotografieren.', lbText:'Erkannter Text', lbViaArt:'über Art.-Nr.', lbViaCode:'Produktcode erkannt', lbOwn:'Eigene Frage', lbSave:'Foto zu Notizen', lbWord:'Etikett', lbSaved:'In Notizen gespeichert', lbQs:p => [`Für welchen Untergrund ist die ${p} geeignet?`, `Welche Längen gibt es von der ${p}?`], 
     outdoor:'☀ Draussen', outdoorTitle:'Draussen-Modus: schwarz auf weiss, grosse Schrift und Tasten (Sonne, Handschuhe)', asOf:'Stand', sites:'Baustellen', siteWord:'Baustelle', newSiteTitle:'Neue Baustelle anlegen', newSite:'+ Neue Baustelle', sitePh:'Name, z. B. Basel Messeplatz, Halle 3',
     create:'Anlegen', cancel:'Abbrechen', general:'Allgemein', counts:(q, n) => `${q} ${q === 1 ? 'Frage' : 'Fragen'} · ${n} ${n === 1 ? 'Notiz' : 'Notizen'}`,
@@ -729,9 +745,10 @@ const MORE = {
     card:'Baustellenkarte', moveTo:'Verschieben nach …', moved:'Verschoben nach ', alsoIn:'Auch auf:', cl:'Aufbau (CL)', buildup:'Aufbau',
     reportTitle:'Baustellenbericht', cardTitle:'Baustellenkarte', printed:'Erstellt', noteDel:'Notiz löschen', notesH:'Notizen & Fotos', qH:'Fragen & Antworten',
     printFoot:'Flachdach-Assistent (Apertus v1.5, Team Alpine Descent): Antworten nur aus SFS-Unterlagen. Kritische Werte immer auf der zitierten Seite prüfen.',
-    ex:{ install:'Drehzahl BS-6,1 Holz', trap:'Falle: DT-14-4,8×51', ask:'Passt die Tülle?', sel:'Tülle für TI-T25-6,3 auf Beton', cmp:'isofast vs isotak', price:'Preisfrage' },
+    ex:{ pic:'BS-4,8 auf Stahl, 160 mm', install:'Drehzahl BS-6,1 Holz', trap:'Falle: DT-14-4,8×51', ask:'Passt die Tülle?', sel:'Tülle für TI-T25-6,3 auf Beton', cmp:'isofast vs isotak', price:'Preisfrage' },
   },
   en: {
+    more:'More', engineLbl:'Engine',
     camTitle:'Photo of a label or product sheet: recognise the product', lbTitle:'Reading label', lbReading:'Reading the label (OCR) …', lbFound:'Recognised', lbNone:'No SFS product recognised in the photo. Please type the product number or take a closer photo.', lbText:'Recognised text', lbViaArt:'via art. no.', lbViaCode:'product code recognised', lbOwn:'Own question', lbSave:'Save photo to notes', lbWord:'Label', lbSaved:'Saved to notes', lbQs:p => [`Which substrates is the ${p} suitable for?`, `Which lengths are available for the ${p}?`], 
     outdoor:'☀ Outdoor', outdoorTitle:'Outdoor mode: black on white, large type and buttons (sunlight, gloves)', asOf:'as of', sites:'Job sites', siteWord:'Job site', newSiteTitle:'Create a job site', newSite:'+ New job site', sitePh:'Name, e.g. Basel Messeplatz, hall 3',
     create:'Create', cancel:'Cancel', general:'General', counts:(q, n) => `${q} ${q === 1 ? 'question' : 'questions'} · ${n} ${n === 1 ? 'note' : 'notes'}`,
@@ -746,9 +763,10 @@ const MORE = {
     card:'Site card', moveTo:'Move to …', moved:'Moved to ', alsoIn:'Also in:', cl:'Build-up (CL)', buildup:'build-up',
     reportTitle:'Job-site report', cardTitle:'Site card', printed:'Created', noteDel:'Delete note', notesH:'Notes & photos', qH:'Questions & answers',
     printFoot:'Flat-roof assistant (Apertus v1.5, team Alpine Descent): answers from SFS documents only. Always check critical values on the cited page.',
-    ex:{ install:'BS-6,1 speed in wood', trap:'Trap: DT-14-4,8×51', ask:'Does the sleeve fit?', sel:'Sleeve for TI-T25-6,3 on concrete', cmp:'isofast vs isotak', price:'Price question' },
+    ex:{ pic:'BS-4,8 on steel, 160 mm', install:'BS-6,1 speed in wood', trap:'Trap: DT-14-4,8×51', ask:'Does the sleeve fit?', sel:'Sleeve for TI-T25-6,3 on concrete', cmp:'isofast vs isotak', price:'Price question' },
   },
   fr: {
+    more:'Plus', engineLbl:'Moteur',
     camTitle:'Photo d’une étiquette ou d’une fiche : reconnaître le produit', lbTitle:'Lecture de l’étiquette', lbReading:'Lecture de l’étiquette (OCR) …', lbFound:'Reconnu', lbNone:'Aucun produit SFS reconnu sur la photo. Saisissez la référence ou rapprochez-vous.', lbText:'Texte reconnu', lbViaArt:'via n° d’article', lbViaCode:'code produit reconnu', lbOwn:'Ma question', lbSave:'Photo dans les notes', lbWord:'Étiquette', lbSaved:'Enregistré dans les notes', lbQs:p => [`Pour quel support la ${p} convient-elle ?`, `Quelles longueurs existent pour la ${p} ?`], 
     outdoor:'☀ Extérieur', outdoorTitle:'Mode extérieur : noir sur blanc, grands caractères et boutons (soleil, gants)', asOf:'version du', sites:'Chantiers', siteWord:'Chantier', newSiteTitle:'Créer un chantier', newSite:'+ Nouveau chantier', sitePh:'Nom, p. ex. Basel Messeplatz, halle 3',
     create:'Créer', cancel:'Annuler', general:'Général', counts:(q, n) => `${q} question${q === 1 ? '' : 's'} · ${n} note${n === 1 ? '' : 's'}`,
@@ -763,9 +781,10 @@ const MORE = {
     card:'Fiche chantier', moveTo:'Déplacer vers …', moved:'Déplacé vers ', alsoIn:'Aussi en :', cl:'Épaisseur (CL)', buildup:'épaisseur',
     reportTitle:'Rapport de chantier', cardTitle:'Fiche chantier', printed:'Créé le', noteDel:'Supprimer la note', notesH:'Notes et photos', qH:'Questions et réponses',
     printFoot:'Assistant toiture plate (Apertus v1.5, team Alpine Descent) : réponses uniquement à partir des documents SFS. Vérifiez toujours les valeurs critiques à la page citée.',
-    ex:{ install:'Vitesse BS-6,1 bois', trap:'Piège : DT-14-4,8×51', ask:'La douille convient ?', sel:'Douille pour TI-T25-6,3 sur béton', cmp:'isofast vs isotak', price:'Question de prix' },
+    ex:{ pic:'BS-4,8 sur acier, 160 mm', install:'Vitesse BS-6,1 bois', trap:'Piège : DT-14-4,8×51', ask:'La douille convient ?', sel:'Douille pour TI-T25-6,3 sur béton', cmp:'isofast vs isotak', price:'Question de prix' },
   },
   it: {
+    more:'Altro', engineLbl:'Motore',
     camTitle:'Foto di un’etichetta o scheda: riconoscere il prodotto', lbTitle:'Lettura etichetta', lbReading:'Lettura dell’etichetta (OCR) …', lbFound:'Riconosciuto', lbNone:'Nessun prodotto SFS riconosciuto nella foto. Digita il codice o scatta più da vicino.', lbText:'Testo riconosciuto', lbViaArt:'tramite n. articolo', lbViaCode:'codice prodotto riconosciuto', lbOwn:'Domanda libera', lbSave:'Foto nelle note', lbWord:'Etichetta', lbSaved:'Salvato nelle note', lbQs:p => [`Per quale supporto è adatta la ${p}?`, `Quali lunghezze esistono per la ${p}?`], 
     outdoor:'☀ Esterno', outdoorTitle:'Modalità esterni: nero su bianco, testo e pulsanti grandi (sole, guanti)', asOf:'versione del', sites:'Cantieri', siteWord:'Cantiere', newSiteTitle:'Crea un cantiere', newSite:'+ Nuovo cantiere', sitePh:'Nome, es. Basel Messeplatz, capannone 3',
     create:'Crea', cancel:'Annulla', general:'Generale', counts:(q, n) => `${q} domand${q === 1 ? 'a' : 'e'} · ${n} not${n === 1 ? 'a' : 'e'}`,
@@ -780,7 +799,7 @@ const MORE = {
     card:'Scheda cantiere', moveTo:'Sposta in …', moved:'Spostato in ', alsoIn:'Anche in:', cl:'Spessore (CL)', buildup:'spessore',
     reportTitle:'Rapporto di cantiere', cardTitle:'Scheda cantiere', printed:'Creato il', noteDel:'Elimina nota', notesH:'Note e foto', qH:'Domande e risposte',
     printFoot:'Assistente tetti piani (Apertus v1.5, team Alpine Descent): risposte solo dai documenti SFS. Verifica sempre i valori critici alla pagina citata.',
-    ex:{ install:'Velocità BS-6,1 legno', trap:'Trabocchetto: DT-14-4,8×51', ask:'La boccola va bene?', sel:'Boccola per TI-T25-6,3 su calcestruzzo', cmp:'isofast vs isotak', price:'Domanda di prezzo' },
+    ex:{ pic:'BS-4,8 su acciaio, 160 mm', install:'Velocità BS-6,1 legno', trap:'Trabocchetto: DT-14-4,8×51', ask:'La boccola va bene?', sel:'Boccola per TI-T25-6,3 su calcestruzzo', cmp:'isofast vs isotak', price:'Domanda di prezzo' },
   },
 };
 const HARDBOARD = { de:'Hartplatte', en:'Hardboard', fr:'Panneau dur', it:'Pannello rigido' };
@@ -1119,12 +1138,14 @@ function renderAnswer(item, d, qlang, turn) {
   }
   const foot = el('div', 'foot'), [cl, cv] = CONF[qlang] || CONF.en;
   foot.append(el('span', 'conf ' + (d.confidence || 'none'), d.confidence ? `${cl}: ${cv[d.confidence] || d.confidence}` : T().noConf));
-  foot.append(el('span', 'pill', routeLabel(d.route, d.trace, d.engine, d.refusal_category)));
   const tm = el('span', 'pill num', d.duration_s.toFixed(2) + ' s'); tm.title = T().durTitle; foot.append(tm, el('span', 'grow'));
-  const act = (label, fn) => { const b = el('button', 'act', label); b.type = 'button'; b.onclick = e => { e.stopPropagation(); fn(b); }; foot.append(b); return b; };
-  act(T().showPath, () => { showPath(item); openPanel('pipe'); });
-  act(T().copy, () => navigator.clipboard.writeText(d.answer).then(() => toast(T().copied), () => toast(T().copyFail)));
-  if (turn) act(T().card, () => printTurns([turn], T().cardTitle, false));
+  const act = (parent, label, fn) => { const b = el('button', 'act', label); b.type = 'button'; b.onclick = e => { e.stopPropagation(); fn(b); }; parent.append(b); return b; };
+  act(foot, T().copy, () => navigator.clipboard.writeText(d.answer).then(() => toast(T().copied), () => toast(T().copyFail)));
+  const row = el('div', 'more-row'); row.hidden = true;
+  const mb = act(foot, T().more + ' ▾', () => { row.hidden = !row.hidden; mb.textContent = T().more + (row.hidden ? ' ▾' : ' ▴'); });
+  row.append(el('span', 'pill', routeLabel(d.route, d.trace, d.engine, d.refusal_category)));
+  act(row, T().showPath, () => { showPath(item); openPanel('pipe'); });
+  if (turn) act(row, T().card, () => printTurns([turn], T().cardTitle, false));
   if (turn && d.engine !== 'jan') {   // the same answer for a crew member in another language
     const ls = el('span', 'langs'); ls.append(el('span', null, T().alsoIn));
     ['de', 'fr', 'it', 'en'].filter(l => l !== (d.lang || qlang)).forEach(l => {
@@ -1132,16 +1153,16 @@ function renderAnswer(item, d, qlang, turn) {
       b.onclick = e => { e.stopPropagation(); send(d.question, { lang: l, noCtx: true, engines: ['alpine'] }); };
       ls.append(b);
     });
-    foot.append(ls);
+    row.append(ls);
   }
   if (turn && db.sites.length > 1) {   // file the answer under another job site
     const sel = el('select', 'move'); sel.append(new Option(T().moveTo, ''));
     db.sites.filter(s => s.id !== db.active).forEach(s => sel.append(new Option(siteName(s), s.id)));
     sel.onclick = e => e.stopPropagation();
     sel.onchange = () => { if (sel.value) moveTurn(turn, sel.value); };
-    foot.append(sel);
+    row.append(sel);
   }
-  card.append(foot);
+  card.append(foot, row);
 }
 
 // ---------- answer cards
@@ -1149,7 +1170,9 @@ const ENGINE_NAME_SHORT = ENGINE_NAME;
 function makeCard(engine, parent, primary) {
   const card = el('article', 'card'), top = el('div', 'card-top');
   const clock = el('span', 'num', '0.0 s');
-  top.append(el('span', 'eng' + (engine === 'jan' ? ' jan' : '')), el('b', null, ENGINE_NAME_SHORT[engine]), el('span', 'grow'), clock);
+  const named = engine !== 'alpine' || parent.classList.contains('pair');   // the default engine needs no name
+  if (named) top.append(el('span', 'eng' + (engine === 'jan' ? ' jan' : '')), el('b', null, ENGINE_NAME_SHORT[engine]));
+  top.append(el('span', 'grow'), clock);
   card.append(top); parent.append(card);
   const first = engine === 'jan' ? 'JQ' : 'Q';
   const item = { card, engine, path: null, trace: [], live: { seen: [first], last: [first] } };
@@ -1166,10 +1189,8 @@ function completeCard(item, clock, d, turn, steps) {
     d.trace.forEach(t => { const li = el('li'); li.dataset.kind = 'done'; li.dataset.k = t.stage;
       li.append(el('span', 'dot'), el('span', 'lbl', stepText('done', t.stage)), el('span', 't num', fmtMs(t.ms))); steps.append(li); });
   }
-  const hist = el('details', 'hist'), sum = el('summary');
-  sum.append(icon('chev'), document.createTextNode(T().summary(steps.children.length, d.duration_s.toFixed(2), routeLabel(d.route, d.trace, engine, d.refusal_category))));
-  hist.append(sum, steps);
-  const prog = item.card.querySelector('.prog'); if (prog) prog.replaceWith(hist); else item.card.append(hist);
+  const prog = item.card.querySelector('.prog'); if (prog) prog.remove();   // live steps while it runs; "Mehr" -> "Weg anzeigen" afterwards
+  const top = item.card.querySelector('.card-top'); if (top && !top.querySelector('b')) top.remove();   // the time is in the footer
   clock.textContent = d.duration_s.toFixed(2) + ' s';
   item.trace = d.trace;
   item.path = engine === 'jan' ? pathOfJan(d.trace) : pathOf(d.trace, d.route, qlang);
@@ -1448,12 +1469,10 @@ $('#reportBtn').onclick = () => printTurns(site().turns, T().reportTitle, true);
 
 // ---------- chat
 const log = $('#log'), f = $('#f'), qi = $('#q'), sc = $('#scroll'), sendBtn = $('#sendBtn'), hero = $('#hero');
-const EXAMPLES = [
-  ['install', 'Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?'],
+const EXAMPLES = [   // a picture answer, an ask-back, a trap and a refusal
+  ['pic', 'Welche Tülle für BS-4,8 auf Stahltrapezblech bei 160 mm?'],
   ['sel', 'Welche Tülle passt zur TI-T25-6,3 auf Beton?'],
   ['trap', 'Gibt es die DT-14-4,8x51?'],
-  ['ask', 'Passt die Tülle auf unsere Schraube?'],
-  ['cmp', 'What is the difference between isofast, isotak and isoweld?'],
   ['price', 'Was kostet die BS-6,1×100 pro 100 Stück?'],
 ];
 EXAMPLES.forEach(([k, q]) => { const b = el('button', 'btn'); b.type = 'button'; b.dataset.k = k; b.title = q;
@@ -1482,7 +1501,7 @@ function lastCtx() {
 }
 function syncCtx() {
   const c = view === 'chat' && !ctxOff ? lastCtx() : null, box = $('#ctx');
-  box.hidden = !c; if (!c) return;
+  box.hidden = !(c && c.asked); if (box.hidden) return;
   $('#ctxLbl').textContent = c.asked ? T().ctxReply : T().ctxFollow; $('#ctxQ').textContent = c.prev;
 }
 $('#ctxOff').onclick = () => { ctxOff = true; syncCtx(); qi.focus(); };
@@ -1508,6 +1527,10 @@ function send(q, opts = {}) {
 f.onsubmit = (ev) => { ev.preventDefault(); const q = qi.value.trim(); if (!q || busy) return; qi.value = ''; autosize(); send(q); };
 
 // ---------- header actions
+const menu = $('#menu');
+$('#moreBtn').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; $('#moreBtn').setAttribute('aria-expanded', String(!menu.hidden)); };
+document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('.menu-wrap')) { menu.hidden = true; $('#moreBtn').setAttribute('aria-expanded', 'false'); } });
+menu.addEventListener('click', e => { if (e.target.closest('button')) menu.hidden = true; });
 let demo = localStorage.getItem('ad-demo') === '1';
 function syncDemo() { $('#demoBtn').classList.toggle('on', demo); app.classList.toggle('demo', demo); }
 $('#demoBtn').onclick = () => { demo = !demo; localStorage.setItem('ad-demo', demo ? '1' : '0'); syncDemo(); if (demo) openPanel('pipe'); else closePanel(); };
