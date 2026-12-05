@@ -2,7 +2,7 @@
 
 **As of 5 Dec 2026, 11:20.** Every team pipeline ran **untouched** from its own pushed branch, on the same machine, against
 the same Apertus gateway, on three benchmarks. This page has every number, compares the four approaches stage by stage,
-and ends with the plan for the one pipeline we ship.
+and ends with the plan for the one pipeline we ship. **Updated 15:00** with the final decision (§1, §6, §9, §10).
 No SFS document text is on this page: only question IDs, counts and short descriptions of the question constraints.
 
 Also in this folder: [benchmarks/](benchmarks/README.md) (the raw metrics of every run), [the final pipeline as a
@@ -21,6 +21,17 @@ diagram](final-pipeline-diagram.pdf), and [the session log](session-log-2026-12-
 ---
 
 ## 1. Summary
+
+**Final pipeline (engine `alpine`, commit `ad40700`):** Amine's front end (SQL premise check, Kev router, ask-backs,
+~25 SQL templates, statement checks) + Ghassen's ingestion and retrieval as a second search list (weight 2.0) + the
+fixes from Jakob's benchmark, with a Kev-only gate: no keyword lists. Measured (§9, §10): 231 +154.0 / 7 FP, 65 correct
+answers; Jakob's 108 77 / 56 / 33 (outcome / core / strict); products 34/34, 0 FP (D with keyword rules, §9). Config C (§7) was the starting point of
+this combination; D (§9) is what shipped.
+
+**Deployment:** the whole final pipeline runs on the GPU node, next to Ghassen's index (`/srv/sfs-index`), Kev (:8009)
+and his embedder + reranker (:8088), all bound to 127.0.0.1. The chat UI reaches it through an SSH tunnel. The local PC
+setup (§11) is the fallback. Ghassen's ingestion code is now in the repo (`src/ingest`, `src/common`); all 819 files
+are accounted for (588 read, 147 skipped on purpose).
 
 1. **No pipeline wins everywhere. Each one is best on the set its author tuned on.** Ours wins our 231 (+153.0, 6 FP). Jakob's
    Clef wins his 108 (66 correct core answers). Over the 108, Ghassen's 70B pipeline generalises best: it is strong on
@@ -46,9 +57,9 @@ diagram](final-pipeline-diagram.pdf), and [the session log](session-log-2026-12-
    On the 108, "templates ours, rest Ghassen 70B" raised outcome 71 → 87 (old adapter rule), but kept our wrong facts and answered traps.
    Gains have to come from **components** (retrieval list, fixes), not from switching whole pipelines.
 
-**Recommendation (done, §7):** ship our pipeline as the single final system. Before the freeze, fix the 3 constraint FPs and narrow the
-rpm answer. Add Ghassen's retriever as an extra search list in our RAG path **only if** it is measured in time.
-Section 6 has the plan.
+**Decision (done, §9 and §10):** ship our front end as the single final system, with the 3 constraint fixes and with
+Ghassen's retriever as a second search list in our RAG path (measured in time: D, §9). The G1 keyword rules are off; Kev
+decides those refusals (§10). Section 6 has the plan.
 
 ---
 
@@ -187,7 +198,7 @@ only his finds 26 of Jakob's cases. Most of our answers don't use this search pa
 | | Approach | Strength | Weakness |
 |---|---|---|---|
 | **Ours** | PyMuPDF **whole pages** with a header; hand-written table parsers into **SQL fact tables** (range, articles, selection, combinations, hardboard, isoweld, DoP, warranty); supersession table from the FR Infos; aliases for product codes | exact rows for template answers; newest wins in the data | fewer documents searchable; no OCR in the index; page-level search |
-| **Ghassen** | **docling** layout parsing with OCR; chunks per section, **one chunk per table row** and per sheet row; page de-duplication across languages and editions; `is_latest` + supersession; BGE-M3 vectors | most complete, best retrieval; table rows are retrievable units | ingest code is not pushed (it is uncommitted on his PC; only the output index is shared) |
+| **Ghassen** | **docling** layout parsing with OCR; chunks per section, **one chunk per table row** and per sheet row; page de-duplication across languages and editions; `is_latest` + supersession; BGE-M3 vectors | most complete, best retrieval; table rows are retrievable units | ingest code was not pushed this morning; it is now in our repo (`src/ingest`, `src/common`) |
 | **Jan** | started with a PyMuPDF sliding window (1,200 characters, 19,495 chunks); now reads Ghassen's SQLite chunks | simple | depends on someone else's index; loads 14,841 of 32,204 chunks |
 | **Jakob** | full-corpus ingest of every format: Poppler layout text, OCR for sparse pages and JPGs, native XLSX/DOCX/PPTX, SRT cues; exact **source coordinates** (page, line range, sheet, cell) per passage; 98 validated typed facts | the most precise citations (cell-level); covers every format | no superseded flag; very few typed facts |
 
@@ -195,7 +206,7 @@ only his finds 26 of Jakob's cases. Most of our answers don't use this search pa
 
 | | Approach |
 |---|---|
-| **Ours** | Four gates in parallel: G1 rules (prices, wind-load design, small talk, third party); G2 **SQL premise check** (does this product or length exist?); G3 **Kev**, our fine-tuned Apertus-8B decision model (LoRA + pointer heads, falls back to the 70B router); G4 **slot rules** that ask back when the substrate or build-up thickness is missing. Then a router picks one of about 25 deterministic **template paths** (material number, range, selection, hardboard, warranty, availability, ETA, …) or RAG. |
+| **Ours** | Four gates in parallel: G1 rules (prices, wind-load design, small talk, third party; keyword lists off in the final, §10); G2 **SQL premise check** (does this product or length exist?); G3 **Kev**, our fine-tuned Apertus-8B decision model (LoRA + pointer heads, falls back to the 70B router); G4 **slot rules** that ask back when the substrate or build-up thickness is missing. Then a router picks one of about 25 deterministic **template paths** (material number, range, selection, hardboard, warranty, availability, ETA, …) or RAG. |
 | **Ghassen** | "core gate": our G1 rules plus one Kev call, no folder filtering. Every question that passes goes to retrieval → writer. No slot rules, so no ask-backs for missing inputs. |
 | **Jan** | **Kev-8B gate** with his card set (6-way intent + 15 scope predicates) that maps the predicates to **folder soft-boosts** for BM25 (α = 2.0). His own weights are private; here it ran his cards on our Kev weights. |
 | **Jakob** | Routing happens **after** retrieval, on the evidence packet. **Clef** (Cloudflare clef-flash, Qwen3.5-9B base, Apache-2.0, his LoRA adapter, GPU) scores the packet pass / unclear / block. Pass → answer-only prompt; unclear → standard prompt; block → one hybrid retrieval retry → abstain. Unit-aware sheet routing for spreadsheets. |
@@ -252,6 +263,12 @@ only his finds 26 of Jakob's cases. Most of our answers don't use this search pa
 
 ## 6. Plan: the one pipeline we ship
 
+**Final state (15:00):** engine `alpine` at `ad40700` = our front end + Ghassen's ingestion and retrieval as a second
+search list (weight 2.0) + the constraint fixes, Kev-only gate (no keyword lists). It runs on the GPU node next to
+Ghassen's index (`/srv/sfs-index`), Kev (:8009) and his embedder + reranker (:8088), all on 127.0.0.1; the UI reaches it
+through an SSH tunnel; the local PC setup is the fallback. The plan below is the one from 11:20; the retriever item moved
+from the roadmap into the shipped system (§9).
+
 **Base: our `feat/core-pipeline`.** It is the only pipeline that is safe on Nick-style questions (6 FP vs 58+). It has
 the batch file Nick needs (`started_at`, `finished_at`, `duration_s`, sources, KI Konfidenz) and the fastest answers
 (p95 < 2 s), and it already uses Kev (Apertus fine-tune) and the 70B check. We bring in the teammates' work as
@@ -270,10 +287,9 @@ the batch file Nick needs (`started_at`, `finished_at`, `duration_s`, sources, K
 - **Purposeful Apertus use:** Kev, a fine-tuned Apertus-8B router (Jan's and Amine's training runs, card design); 8B writer + 70B checker.
 - **Evaluation rigour:** three independent benchmarks, including **Jakob's 108-case benchmark with its own labels and
   scorer**, and the cross-team table above. That is honest evidence, including where we are weak.
-- **Roadmap ("what we would build next"):** Ghassen's retriever as an extra RRF list in our RAG path, and as the fallback for
-  our "not documented" refusals. Not before the freeze: our RAG route handles only 10 of 231 and 8 of 108 questions, and the
-  router simulation showed no gain on the 231. Then Ghassen's docling ingest (OCR, table-row chunks, more documents) and his
-  reranked hybrid retrieval as the search layer; Jakob's cell-level source coordinates for citations; a combined
+- **Shipped from the roadmap:** Ghassen's retriever as an extra RRF list in our RAG path (weight 2.0, §9), with his docling
+  ingest (OCR, table-row chunks, more documents) now in the repo.
+- **Roadmap ("what we would build next"):** Ghassen's retriever as the fallback for our "not documented" refusals; Jakob's cell-level source coordinates for citations; a combined
   retriever (measured: 80 of 87 gold pages at k = 8).
 - **What didn't work:** always-RAG pipelines on trap questions; a 70B writer for latency; packet gating that overfits its
   home set; free-text answers without claim checks.
@@ -288,6 +304,8 @@ the batch file Nick needs (`started_at`, `finished_at`, `duration_s`, sources, K
 ---
 
 ## 7. The final pipeline, measured (5 Dec, 11:55 to 12:05)
+
+*Historic: B, shipped at 12:20, was superseded by D, the combination with Ghassen's retriever (§9).*
 
 Paired runs, same machine and gateway, all three started at once: **A** = `feat/core-pipeline` before the fixes
 (`84b8826`), **B** = A + the constraint fixes, **C** = B + Ghassen's retriever as an extra RRF list in our RAG search
@@ -343,8 +361,21 @@ Jakob's 108, same scorer and adapter rule as §7 (12:45 to 12:53):
 | Ours, final (§7) | 79 / 57 / 37† / 33† | 7 | 5/23 | 21/85 | 0.33 / 1.47 s |
 
 His own number (core 62 → 66, strict 28 → 38) reproduces. On this set he is now clearly ahead of us on correct answers
-and citations. The 231 (Nick-style: traps, prices, ask-backs) and the products for the new commit are running; the
-change does not add ask-backs or a premise check, which is where his 64 false positives on the 231 came from.
+and citations.
+
+The 231 and the products on `e0a2c55` (same scorer and judge as §2.2):
+
+| Engine | 231 score / FP | Products: correct + partial / FP | 108 outcome / core / grounded / strict |
+|---|---|---|---|
+| Ghassen 70B, before (`4a4f087`) | −77.0 / 64 | 27 / 1 (§2.3) | 91 / 61 / 33† / 30† |
+| Ghassen 70B, new | −125.0 / 81 | 6 + 20 / 2 | 91 / 67 / 45† / 41† |
+| Ghassen 8B, before (`4a4f087`) | −54.5 / 58 | 26 / 2 (§2.3) | 82 / 43 / 26† / 24† |
+| Ghassen 8B, new | −83.0 / 67 | – | 83 / 42 / 31† / 29† |
+| Ours, final (D without keyword rules, §10) | +154.0 / 7 | 34/34 / 0 (D, §9) | 77 / 56 / – / 33 |
+
+His new commit gains on the 108 and loses on the 231: the change adds no ask-backs or premise check, which is where his
+false positives on the 231 come from. His newest commits, `7f31df1` (Kev-only gate, §10) and `7c44f40` (handover doc),
+were not benchmarked.
 
 ## 9. The final pipeline is the combination (13:00): measured
 
@@ -367,10 +398,28 @@ after 60 s); "RP75 Tülle in 380" read as RP75×380 so the premise check answers
   D09 gains an answer. Lower weights recover some of these on the 108 but lose on the 231; the 231 (Nick-style, FP
   first) decides, so the weight stays 2.0 (`SFS_GHASSEN_WEIGHT` overrides it). Weights were compared on the same sets
   they are reported on, one run each: differences of 1–2 cases are within run-to-run noise.
-- Runtime dependencies on the GPU node: Kev (tunnel :8009) and Ghassen's embedder + reranker (tunnel :8088, his
-  service :8201). Both fall back (70B router, our search alone).
+- Runtime dependencies: Kev (:8009) and Ghassen's embedder + reranker (:8088, his service :8201). Both fall back (70B
+  router, our search alone). For the final deployment the whole pipeline runs on the GPU node itself, next to his index
+  (`/srv/sfs-index`), with every service on 127.0.0.1; the UI reaches it through an SSH tunnel. The local PC setup with
+  tunnels (§11) is the fallback.
 
-## 10. How to reproduce
+## 10. Keyword rules removed (14:55)
+
+The G1 keyword rules (word lists for price, EAN, web shop, wind load, site weather) are switched off
+(`keyword_rules=False`). Kev's category now decides those refusals. Final engine `alpine` at `ad40700`, run tag
+`finalNoRules`. One run each, same scorer and adapter rule as §9:
+
+| Run | 231 score / FP | 231 correct | 108 outcome / core / strict | 108 wrong-fact cases | 108 traps answered |
+|---|---|---:|---|---:|---:|
+| D with keyword rules (§9) | +154.0 / 7 | 65 | 77 / 55 / 33 | 7 | 5/23 |
+| **D without keyword rules (`finalNoRules`, shipped)** | **+154.0 / 7** | **65** | **77 / 56 / 33** | 7 | 5/23 |
+
+The difference is within run-to-run noise. A quick check showed one change in behaviour: an EAN question now gets the
+material-number answer instead of "EAN not in the documents". That is a near miss, not scored as a false positive.
+Ghassen made the same change to his own gate in `7f31df1`: Kev only; refuse when Kev says non-technical with
+confidence ≥ 0.90; ask back when Kev says vague with ≥ 0.6 and no product is named.
+
+## 11. How to reproduce
 
 All teammate pipelines run from git worktrees with their code untouched (one exception: on Windows, the service swaps
 Jakob's `selectors`-based Clef pipe read for a thread-based one with the same timeout and checks), next to the repo, as local HTTP services (their code all lives in
