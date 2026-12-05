@@ -23,7 +23,8 @@ No SFS document text is on this page: only question IDs, counts and short descri
    Clef wins his 108 (66 correct core answers). Over the 108, Ghassen's 70B pipeline generalises best: it is strong on
    both halves (Jakob's own cases and the practice/product cases) and has the fewest wrong facts and answered traps.
 2. **On the Nick-style set (231: traps, prices, under-specified questions that need an ask-back) only our pipeline is safe.**
-   Every other pipeline gives 58 to 95 confident wrong answers there. The cause is architectural: they always retrieve
+   Every other pipeline gives 58 to 95 confident wrong answers there (about 48 to 73 after removing abstentions the scorer
+   counted as answers). The cause is architectural: they always retrieve
    and write, and none of them has slot rules that ask back for a missing substrate or build-up thickness.
 3. **Ghassen's ingestion and retrieval are the best we have (his claim holds).** On Jakob's gold pages his retriever puts
    the right page at rank 1 for 63 of 87 cases, against 29 for ours and 40 for Jan's. Ours is better on his own 15-question gold and
@@ -119,7 +120,10 @@ paraphrases. Same scorer and judge for all engines.
 - **Ghassen:** 70B: 16 of 64 are worded abstentions, so about 48 remain. 8B: only 1 of 58 is a worded abstention. The ones I read are real. He gives screw lengths for "160 mm insulation"
   without asking for the substrate. He answers "200 mm clamping length" with the wrong `DT-6,3` length. He claims "approved per
   EN 15804 for fire", which no source says. He describes `IWF-5,2` instead of saying the `×80` length doesn't exist.
-- **Jakob:** the Clef and Standard 8B runtimes return no ask-backs at all (0 correct ask-backs).
+- **Jakob:** 5 of Clef's 75 and 4 of Standard 8B's 77 are worded abstentions. In a sample of 8 Clef FPs, 5 are real: an answer
+  where an ask-back is needed (which plate, which rivet length, which membrane) and an undocumented board thickness. 2 or 3 look
+  like our scorer being strict (a correct maximum length; "no, SFS doesn't supply insulation" scored as an answer). Both runtimes
+  return no ask-backs at all (0 correct ask-backs).
 
 **Caveat:** the 231 is our home set. Its synthetic part was written to Nick's brief (half no-answer, traps, ask-backs), and we
 tuned on it. It is still the closest proxy to Nick's hidden set that we have.
@@ -252,15 +256,16 @@ the batch file Nick needs (`started_at`, `finished_at`, `duration_s`, sources, K
 |---|---|---|---|---|
 | 1 | **Fix the 3 constraint FPs** in template paths: an undocumented board-thickness column → "not documented"; a membrane-thickness mismatch in the pull-through table → "not documented"; a variant suffix (`-B`) → its own row or "not documented" | Jakob's labels | Amine | 231: FP ≤ 6, no score drop; 108: D06, D13, D20 fixed |
 | 2 | **Answer only the asked substrate** for speed / rpm questions; ask back when none is given (FS-009, D03, D15) | Jakob's labels | Amine | same |
-| 3 | *(optional, only if 1–2 are done by 12:15)* **Ghassen's retriever as an extra RRF list in our RAG path**: our 8B claims + verify stay; fall back to our search if :8088 is down | Ghassen | Ghassen + Amine | 231 FP not up; 108 needless refusals down. **Decision needed:** reranking sends passage text to Jakob's GPU node, which our own rule for that server excluded |
-| 4 | Freeze; one final run of 231 + 108 + products for the report; dry-run Nick's batch file format | Jakob's benchmark | Jakob | real timestamps in the file |
+| 3 | Freeze; one final run of 231 + 108 + products for the report; dry-run Nick's batch file format | Jakob's benchmark | Jakob | real timestamps in the file |
 
 ### For the pitch and the report (from everyone's work)
 
 - **Purposeful Apertus use:** Kev, a fine-tuned Apertus-8B router (Jan's and Amine's training runs, card design); 8B writer + 70B checker.
 - **Evaluation rigour:** three independent benchmarks, including **Jakob's 108-case benchmark with its own labels and
   scorer**, and the cross-team table above. That is honest evidence, including where we are weak.
-- **Roadmap ("what we would build next"):** Ghassen's docling ingest (OCR, table-row chunks, more documents) and his
+- **Roadmap ("what we would build next"):** Ghassen's retriever as an extra RRF list in our RAG path, and as the fallback for
+  our "not documented" refusals. Not before the freeze: our RAG route handles only 10 of 231 and 8 of 108 questions, and the
+  router simulation showed no gain on the 231. Then Ghassen's docling ingest (OCR, table-row chunks, more documents) and his
   reranked hybrid retrieval as the search layer; Jakob's cell-level source coordinates for citations; a combined
   retriever (measured: 80 of 87 gold pages at k = 8).
 - **What didn't work:** always-RAG pipelines on trap questions; a 70B writer for latency; packet gating that overfits its
@@ -277,11 +282,12 @@ the batch file Nick needs (`started_at`, `finished_at`, `duration_s`, sources, K
 
 ## 7. How to reproduce
 
-All teammate pipelines run untouched from git worktrees next to the repo, as local HTTP services (their code all lives in
+All teammate pipelines run from git worktrees with their code untouched (one exception: on Windows, the service swaps
+Jakob's `selectors`-based Clef pipe read for a thread-based one with the same timeout and checks), next to the repo, as local HTTP services (their code all lives in
 a package called `src`, so they can't share one process with ours):
 
 ```bash
-bash scripts/teammate_engines.sh          # SSH tunnels (Kev :8009, embed/rerank :8088) + all services
+SFS_GPU_NODE=user@host bash scripts/teammate_engines.sh   # SSH tunnels (Kev :8009, embed/rerank :8088) + all services
 uv run uvicorn src.sfs_assistant.server:app --port 8000   # chat; pick the engine under "Mehr / More"
 uv run python -m scripts.bench_jakob --engine <name>      # Jakob's 108 (kit in ../data/derived/teammates/jakob/kit)
 uv run python -m scripts.bench_products --engine <name> --out <file>
@@ -302,6 +308,9 @@ Per-item outputs (they contain SFS text, so they stay out of git): `../data/deri
 **Measurement notes.**
 - Latencies were measured with several runs sharing the gateway, so they are pessimistic.
 - Jan's gate ran his cards on our Kev weights, because his weights are private.
+- **Data flow:** Ghassen's runs send question and passage text to the embed/rerank service on the GPU node (`SFS_GPU_NODE`).
+  Jakob's Clef runs send evidence packets to the Clef worker there over SSH. Nothing is stored on the node except Ghassen's
+  index copy (already there) and the Clef model and adapter under `/mnt/SFS-qXNzBA6Y/clef`. Delete both after the event.
 - Jakob's Standard 8B reproduces his published reference (75 / 54 / 35 / 21 vs 74 / 52 / 35 / 21).
 - His older kit release contains only the typed-facts pipeline, not the reference one.
 - Jan's Revision 3 numbers reproduce too (63 / 42 / 14 / 11 vs his 69 / 45 / 15 / 11).

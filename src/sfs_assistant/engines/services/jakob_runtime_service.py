@@ -78,7 +78,7 @@ JAKOB = ROOT / "data" / "derived" / "teammates" / "jakob"
 NODE_PY = "/mnt/SFS-qXNzBA6Y/clef/venv/bin/python"
 NODE_DIR = "/mnt/SFS-qXNzBA6Y/clef"
 DEFAULT_CLEF_COMMAND = (
-    f"ssh -o BatchMode=yes -o ServerAliveInterval=30 root@86.38.238.153 "
+    f"ssh -o BatchMode=yes -o ServerAliveInterval=30 {os.getenv('SFS_GPU_NODE', 'root@gpu-node')} "
     f"cd {NODE_DIR}/code && {NODE_PY} -m src.clef_worker --snapshot {NODE_DIR}/snapshot "
     f"--manifest {NODE_DIR}/release.json --adapter {NODE_DIR}/adapter"
 )

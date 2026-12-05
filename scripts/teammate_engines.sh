@@ -14,7 +14,8 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 SVC="$ROOT/alpinedescent/src/sfs_assistant/engines/services"
 RUNS="$ROOT/data/derived/teammates"
-NODE=root@86.38.238.153
+NODE=${SFS_GPU_NODE:?set SFS_GPU_NODE=user@host of the GPU node (Kev :8009, embed/rerank :8088, Clef worker)}
+export SFS_GPU_NODE
 
 for port in 8009 8088; do
   curl -s -m 2 "http://127.0.0.1:$port/health" > /dev/null 2>&1 \
