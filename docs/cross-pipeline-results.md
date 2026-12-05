@@ -346,7 +346,31 @@ His own number (core 62 → 66, strict 28 → 38) reproduces. On this set he is 
 and citations. The 231 (Nick-style: traps, prices, ask-backs) and the products for the new commit are running; the
 change does not add ask-backs or a premise check, which is where his 64 false positives on the 231 came from.
 
-## 9. How to reproduce
+## 9. The final pipeline is the combination (13:00): measured
+
+Decision (Amine, 12:55): ship ours **with Ghassen's ingestion and retrieval** behind our gates (config C) and fix what
+C got wrong. Changes on top of §7 B: `FLAGS.ghassen_retriever` on (his service unreachable → our lists alone, retried
+after 60 s); "RP75 Tülle in 380" read as RP75×380 so the premise check answers "not documented" (SY-091, C's real FP).
+
+| Run (13:00–13:45) | 231 score / FP | 231 correct | 108 outcome / core / strict | Products |
+|---|---|---:|---|---|
+| B, ours alone (§7) | +154.5 / 6 | 63 | 79 / 57 / 33 | 34/34, 0 FP |
+| C, this morning | +147.0 / 9 | 64 | 80 / 57 / 32 | 34/34, 0 FP |
+| **D = C + RP75 fix, his list weight 2.0 (shipped)** | **+154.0 / 7** | **65** | 77 / 55 / 33 | **34/34, 0 FP** |
+| D, weight 1.0 | +149.0 / 8 | 63 | 80 / 57 / 34 | – |
+| D, weight 0.5 | +144.0 / 8 | 61 | 78 / 55 / 33 | – |
+
+- D vs B on the 231: +4 correct answers his search finds and ours did not (isoweld upstand rules, warranty humidity,
+  FEIN repairs, TPA50n overlap), −2 (SY-017, SY-058 refused), one more FP: SY-068 (ETA page count "32" is right for
+  v1, the expected answer wants v2's 38 too).
+- D vs B on the 108: in 4 cases (B08, B13, D29, FS-X05) his list pushes the page that held the answer out of the top 8;
+  D09 gains an answer. Lower weights recover some of these on the 108 but lose on the 231; the 231 (Nick-style, FP
+  first) decides, so the weight stays 2.0 (`SFS_GHASSEN_WEIGHT` overrides it). Weights were compared on the same sets
+  they are reported on, one run each: differences of 1–2 cases are within run-to-run noise.
+- Runtime dependencies on the GPU node: Kev (tunnel :8009) and Ghassen's embedder + reranker (tunnel :8088, his
+  service :8201). Both fall back (70B router, our search alone).
+
+## 10. How to reproduce
 
 All teammate pipelines run from git worktrees with their code untouched (one exception: on Windows, the service swaps
 Jakob's `selectors`-based Clef pipe read for a thread-based one with the same timeout and checks), next to the repo, as local HTTP services (their code all lives in

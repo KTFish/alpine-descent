@@ -133,3 +133,28 @@ bash scripts/xeng_analysis/final_ab.sh A|B|C                       # the paired 
 ```
 `scripts/xeng_analysis/`: wrong-fact counts, the split by question origin, offline router simulations, the
 abstention check for false positives. They read the per-question outputs outside git.
+
+### finalD
+```
+score 154.0 (0.667/item)  FP=7  uncertain=0  must-have 323/570
+refusal P/R=0.827/0.945  abstain=0.593  clarify P=0.636  cite doc/page=0.915/0.745 (n=94)  faithfulness=0.96
+latency p50=0.358s p95=2.195s max=3.261s  sla={'<2s': 212, '2-5s': 19}
+outcomes: {'correct_answer': 65, 'correct_refusal': 86, 'correct_clarify': 25, 'partial_answer': 18, 'needless_refusal': 14, 'false_positive': 7, 'needless_clarify': 9, 'refusal_instead_of_clarify': 4, 'clarify_instead_of_refusal': 3}
+```
+
+### finalW10
+```
+score 149.0 (0.645/item)  FP=8  uncertain=0  must-have 319/570
+refusal P/R=0.827/0.945  abstain=0.593  clarify P=0.636  cite doc/page=0.904/0.723 (n=94)  faithfulness=0.96
+latency p50=0.28s p95=2.188s max=3.488s  sla={'<2s': 216, '2-5s': 15}
+outcomes: {'correct_answer': 63, 'correct_refusal': 86, 'correct_clarify': 25, 'partial_answer': 19, 'needless_refusal': 15, 'false_positive': 8, 'needless_clarify': 9, 'refusal_instead_of_clarify': 3, 'clarify_instead_of_refusal': 3}
+```
+
+### finalW05
+```
+score 144.0 (0.623/item)  FP=8  uncertain=0  must-have 312/570
+refusal P/R=0.796/0.945  abstain=0.61  clarify P=0.636  cite doc/page=0.921/0.73 (n=89)  faithfulness=0.959
+latency p50=0.278s p95=2.226s max=3.569s  sla={'<2s': 217, '2-5s': 14}
+outcomes: {'correct_answer': 61, 'correct_refusal': 85, 'correct_clarify': 25, 'partial_answer': 18, 'needless_refusal': 18, 'false_positive': 8, 'needless_clarify': 9, 'refusal_instead_of_clarify': 4, 'clarify_instead_of_refusal': 3}
+```
+| finalD | `{'correct': 27, 'correct_refusal': 7} cited 30/34 p50 0.25s p95 0.50s` |

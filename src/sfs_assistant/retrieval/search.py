@@ -274,7 +274,7 @@ def search(
         memo_too = f"AND p.doc_id IN ({in_fam} UNION SELECT doc_id FROM docs WHERE role = 'memo')"
         hits = _fts(terms, where=memo_too, args=tuple(intent))
         lists["doc_intent"] = own + [u for u in hits if u not in own]
-    weights = {"entity": 3.0, "bm25_q": 1.0, "bm25_en": 1.0, "dense": 1.0, "doc_intent": 2.0, "ghassen": 2.0}
+    weights = {"entity": 3.0, "bm25_q": 1.0, "bm25_en": 1.0, "dense": 1.0, "doc_intent": 2.0, "ghassen": float(os.getenv("SFS_GHASSEN_WEIGHT", "2.0"))}
     fused: dict[int, float] = defaultdict(float)
     for name, uids in lists.items():
         for rank, uid in enumerate(uids):
