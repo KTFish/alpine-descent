@@ -605,11 +605,11 @@ const I18N = {
     next:{ j_start:'Running filter gate (Apertus-8B) …', j_index:'Running filter gate (Apertus-8B) …', j_filter_gate:'BM25 search …', j_bm25:'Apertus-8B is writing the answer …', j_generate8b:'Linking citations …', j_cite:'Showing answer …', start:'Analysing question …', normalise:'Checking scope & product codes …', gates:'Choosing answer path …', route_rag:'Searching documents …',
            route_template:'Checking statements against sources …', retrieve:'Apertus is drafting statements …', generate:'Checking statements against sources …',
            verify:'Assembling answer …', translate:'Assembling answer …', render:'Showing answer …', other:'Assembling answer …' },
-    stage:{ index:'BM25 index', filter_gate:'Filter gate (8B)', bm25:'BM25', generate8b:'Answer (8B)', cite:'Citations', normalise:'Normalise', gates:'Gates G1–G3', route:'Choose path', retrieve:'Search', generate:'Statements (8B)', verify:'Verify', translate:'Translate', render:'Output' },
+    stage:{ index:'BM25 index', filter_gate:'Filter gate (8B)', bm25:'BM25', generate8b:'Answer (8B)', cite:'Citations', normalise:'Normalise', gates:'Product check + Kev gate', route:'Choose path', retrieve:'Search', generate:'Statements (8B)', verify:'Verify', translate:'Translate', render:'Output' },
     why:{ janRej:r => `Filter gate (Stage 1, Apertus-8B): rejected as “${r}”`, janClr:'Filter gate (Stage 1, Apertus-8B): flagged for clarification', janNone:'BM25 found no excerpts in the folders the gate chose', janAns:n => `Gate passed → BM25 over ${n} excerpts → Apertus-8B answers from the top 5 (no verification step)`, janFallback:n => `Gate call failed → default folders (fail-open) → BM25 over ${n} excerpts → Apertus-8B answers`, ragNd:'Search + verification: no statement passed the checks → “not documented”', rag:'No fixed path matched → document search, Apertus-8B writes, Apertus-70B verifies',
           av:'Availability question: answer from the table of replaced / discontinued products (SQL)', war:'Warranty question for a product: answer from the warranty documents (SQL)',
-          prem:'G2: the product / length asked for does not exist → answer straight from the database', tpl:'Fixed path: answer from the fact tables (SQL), no language model',
-          fail:'No answer: the request failed.', clr:'An input is missing → follow-up question instead of guessing', rule:r => `G1 rule: “${r}”`, router:(c, p) => `G3 router: ${c} (p = ${p})`, off:'out of scope' },
+          prem:'Product check: the product / length asked for does not exist → answer straight from the database', tpl:'Fixed path: answer from the fact tables (SQL), no language model',
+          fail:'No answer: the request failed.', clr:'An input is missing → follow-up question instead of guessing', rule:r => `Keyword rule: “${r}”`, router:(c, p) => `Kev gate: ${({technical:'technical question → answer', commercial:'price / shop question → refuse with a pointer', calculation:'calculation (e.g. wind load) → refuse with a pointer', third_party:'third-party product → refuse', off_topic:'not about SFS flat roofs → refuse'})[c] || c} (sure to ${Math.round(p * 100)} %)`, off:'out of scope' },
   },
   de: {
     engineTitle:'Antwort-Engine', engCompare:'Beide vergleichen', noConf:'Keine Konfidenz',
@@ -637,11 +637,11 @@ const I18N = {
     next:{ j_start:'Filter-Gate läuft (Apertus-8B) …', j_index:'Filter-Gate läuft (Apertus-8B) …', j_filter_gate:'BM25-Suche …', j_bm25:'Apertus-8B schreibt die Antwort …', j_generate8b:'Quellen verknüpfen …', j_cite:'Antwort wird angezeigt …', start:'Frage analysieren …', normalise:'Zuständigkeit & Produktcodes prüfen …', gates:'Antwortweg wählen …', route_rag:'Dokumente durchsuchen …',
            route_template:'Aussagen gegen Quellen prüfen …', retrieve:'Apertus formuliert Aussagen …', generate:'Aussagen gegen Quellen prüfen …',
            verify:'Antwort zusammenstellen …', translate:'Antwort zusammenstellen …', render:'Antwort wird angezeigt …', other:'Antwort zusammenstellen …' },
-    stage:{ index:'BM25-Index', filter_gate:'Filter-Gate (8B)', bm25:'BM25', generate8b:'Antwort (8B)', cite:'Quellen', normalise:'Normalisieren', gates:'Gates G1–G3', route:'Weg wählen', retrieve:'Suche', generate:'Aussagen (8B)', verify:'Prüfen', translate:'Übersetzen', render:'Ausgabe' },
+    stage:{ index:'BM25-Index', filter_gate:'Filter-Gate (8B)', bm25:'BM25', generate8b:'Antwort (8B)', cite:'Quellen', normalise:'Normalisieren', gates:'Produkt-Check + Kev-Gate', route:'Weg wählen', retrieve:'Suche', generate:'Aussagen (8B)', verify:'Prüfen', translate:'Übersetzen', render:'Ausgabe' },
     why:{ janRej:r => `Filter-Gate (Stufe 1, Apertus-8B): abgelehnt als „${r}“`, janClr:'Filter-Gate (Stufe 1, Apertus-8B): als Rückfrage markiert', janNone:'BM25 hat in den vom Gate gewählten Ordnern keine Textstellen gefunden', janAns:n => `Gate durchgelassen → BM25 über ${n} Textstellen → Apertus-8B antwortet aus den Top 5 (ohne Prüfschritt)`, janFallback:n => `Gate-Aufruf fehlgeschlagen → Standardordner (fail-open) → BM25 über ${n} Textstellen → Apertus-8B antwortet`, ragNd:'Suche + Prüfung: keine Aussage hat die Prüfung bestanden → „nicht dokumentiert“', rag:'Kein fester Weg passte → Suche in den Dokumenten, Apertus-8B schreibt, Apertus-70B prüft',
           av:'Frage nach Verfügbarkeit: Antwort aus der Tabelle ersetzter / gestrichener Produkte (SQL)', war:'Garantiefrage zu einem Produkt: Antwort aus den Garantiedokumenten (SQL)',
-          prem:'G2: das gefragte Produkt / die Länge existiert so nicht → Antwort direkt aus der Datenbank', tpl:'Fester Weg: Antwort aus den Faktentabellen (SQL), ohne Sprachmodell',
-          fail:'Keine Antwort: die Anfrage ist fehlgeschlagen.', clr:'Es fehlt eine Angabe → Rückfrage statt Raten', rule:r => `G1 Regel: „${r}“`, router:(c, p) => `G3 Router: ${c} (p = ${p})`, off:'außerhalb des Themas' },
+          prem:'Produkt-Check: das gefragte Produkt / die Länge existiert so nicht → Antwort direkt aus der Datenbank', tpl:'Fester Weg: Antwort aus den Faktentabellen (SQL), ohne Sprachmodell',
+          fail:'Keine Antwort: die Anfrage ist fehlgeschlagen.', clr:'Es fehlt eine Angabe → Rückfrage statt Raten', rule:r => `Stichwort-Regel: „${r}“`, router:(c, p) => `Kev-Gate: ${({technical:'technische Frage → beantworten', commercial:'Preis- / Shop-Frage → ablehnen mit Verweis', calculation:'Berechnung (z. B. Windlast) → ablehnen mit Verweis', third_party:'Fremdprodukt → ablehnen', off_topic:'nicht SFS-Flachdach → ablehnen'})[c] || c} (zu ${Math.round(p * 100)} % sicher)`, off:'außerhalb des Themas' },
   },
   fr: {
     engineTitle:'Moteur de réponse', engCompare:'Comparer les deux', noConf:'Pas de score de confiance',
@@ -669,11 +669,11 @@ const I18N = {
     next:{ j_start:'Filtre en cours (Apertus-8B) …', j_index:'Filtre en cours (Apertus-8B) …', j_filter_gate:'Recherche BM25 …', j_bm25:'Apertus-8B rédige la réponse …', j_generate8b:'Liaison des sources …', j_cite:'Affichage de la réponse …', start:'Analyse de la question …', normalise:'Vérification du périmètre et des codes produits …', gates:'Choix du parcours de réponse …', route_rag:'Recherche dans les documents …',
            route_template:'Vérification des affirmations dans les sources …', retrieve:'Apertus rédige les affirmations …', generate:'Vérification des affirmations dans les sources …',
            verify:'Assemblage de la réponse …', translate:'Assemblage de la réponse …', render:'Affichage de la réponse …', other:'Assemblage de la réponse …' },
-    stage:{ index:'Index BM25', filter_gate:'Filtre (8B)', bm25:'BM25', generate8b:'Réponse (8B)', cite:'Sources', normalise:'Normaliser', gates:'Contrôles G1–G3', route:'Choix du parcours', retrieve:'Recherche', generate:'Affirmations (8B)', verify:'Vérifier', translate:'Traduire', render:'Sortie' },
+    stage:{ index:'Index BM25', filter_gate:'Filtre (8B)', bm25:'BM25', generate8b:'Réponse (8B)', cite:'Sources', normalise:'Normaliser', gates:'Contrôle produit + Kev', route:'Choix du parcours', retrieve:'Recherche', generate:'Affirmations (8B)', verify:'Vérifier', translate:'Traduire', render:'Sortie' },
     why:{ janRej:r => `Filtre (étape 1, Apertus-8B) : rejeté comme « ${r} »`, janClr:'Filtre (étape 1, Apertus-8B) : demande de précision', janNone:'BM25 n’a trouvé aucun extrait dans les dossiers choisis par le filtre', janAns:n => `Filtre passé → BM25 sur ${n} extraits → Apertus-8B répond à partir des 5 meilleurs (sans vérification)`, janFallback:n => `Échec de l’appel du filtre → dossiers par défaut → BM25 sur ${n} extraits → Apertus-8B répond`, ragNd:'Recherche + vérification : aucune affirmation n’a passé les contrôles → « non documenté »', rag:'Aucun parcours fixe ne correspondait → recherche documentaire, Apertus-8B rédige, Apertus-70B vérifie',
           av:'Question de disponibilité : réponse issue de la table des produits remplacés / supprimés (SQL)', war:'Question de garantie sur un produit : réponse issue des documents de garantie (SQL)',
-          prem:'G2 : le produit / la longueur demandé(e) n’existe pas → réponse directement depuis la base de données', tpl:'Parcours fixe : réponse issue des tables de faits (SQL), sans modèle de langage',
-          fail:'Pas de réponse : la requête a échoué.', clr:'Il manque une information → question de précision plutôt que deviner', rule:r => `Règle G1 : « ${r} »`, router:(c, p) => `Routeur G3 : ${c} (p = ${p})`, off:'hors sujet' },
+          prem:'Contrôle produit : le produit / la longueur demandé(e) n’existe pas → réponse directement depuis la base de données', tpl:'Parcours fixe : réponse issue des tables de faits (SQL), sans modèle de langage',
+          fail:'Pas de réponse : la requête a échoué.', clr:'Il manque une information → question de précision plutôt que deviner', rule:r => `Règle mot-clé : « ${r} »`, router:(c, p) => `Kev : ${c} (p = ${p})`, off:'hors sujet' },
   },
   it: {
     engineTitle:'Motore di risposta', engCompare:'Confronta entrambi', noConf:'Nessun punteggio di confidenza',
@@ -701,11 +701,11 @@ const I18N = {
     next:{ j_start:'Filtro in corso (Apertus-8B) …', j_index:'Filtro in corso (Apertus-8B) …', j_filter_gate:'Ricerca BM25 …', j_bm25:'Apertus-8B scrive la risposta …', j_generate8b:'Collegamento delle fonti …', j_cite:'Visualizzazione della risposta …', start:'Analisi della domanda …', normalise:'Verifica di ambito e codici prodotto …', gates:'Scelta del percorso di risposta …', route_rag:'Ricerca nei documenti …',
            route_template:'Verifica delle affermazioni sulle fonti …', retrieve:'Apertus formula le affermazioni …', generate:'Verifica delle affermazioni sulle fonti …',
            verify:'Composizione della risposta …', translate:'Composizione della risposta …', render:'Visualizzazione della risposta …', other:'Composizione della risposta …' },
-    stage:{ index:'Indice BM25', filter_gate:'Filtro (8B)', bm25:'BM25', generate8b:'Risposta (8B)', cite:'Fonti', normalise:'Normalizzare', gates:'Controlli G1–G3', route:'Scelta percorso', retrieve:'Ricerca', generate:'Affermazioni (8B)', verify:'Verifica', translate:'Traduzione', render:'Output' },
+    stage:{ index:'Indice BM25', filter_gate:'Filtro (8B)', bm25:'BM25', generate8b:'Risposta (8B)', cite:'Fonti', normalise:'Normalizzare', gates:'Controllo prodotto + Kev', route:'Scelta percorso', retrieve:'Ricerca', generate:'Affermazioni (8B)', verify:'Verifica', translate:'Traduzione', render:'Output' },
     why:{ janRej:r => `Filtro (fase 1, Apertus-8B): rifiutata come «${r}»`, janClr:'Filtro (fase 1, Apertus-8B): segnalata per chiarimento', janNone:'BM25 non ha trovato estratti nelle cartelle scelte dal filtro', janAns:n => `Filtro superato → BM25 su ${n} estratti → Apertus-8B risponde dai primi 5 (senza verifica)`, janFallback:n => `Chiamata al filtro non riuscita → cartelle predefinite → BM25 su ${n} estratti → Apertus-8B risponde`, ragNd:'Ricerca + verifica: nessuna affermazione ha superato i controlli → «non documentato»', rag:'Nessun percorso fisso adatto → ricerca nei documenti, Apertus-8B scrive, Apertus-70B verifica',
           av:'Domanda di disponibilità: risposta dalla tabella dei prodotti sostituiti / eliminati (SQL)', war:'Domanda di garanzia su un prodotto: risposta dai documenti di garanzia (SQL)',
-          prem:'G2: il prodotto / la lunghezza richiesti non esistono → risposta direttamente dal database', tpl:'Percorso fisso: risposta dalle tabelle dati (SQL), senza modello linguistico',
-          fail:'Nessuna risposta: la richiesta non è riuscita.', clr:'Manca un dato → domanda di chiarimento invece di indovinare', rule:r => `Regola G1: «${r}»`, router:(c, p) => `Router G3: ${c} (p = ${p})`, off:'fuori tema' },
+          prem:'Controllo prodotto: il prodotto / la lunghezza richiesti non esistono → risposta direttamente dal database', tpl:'Percorso fisso: risposta dalle tabelle dati (SQL), senza modello linguistico',
+          fail:'Nessuna risposta: la richiesta non è riuscita.', clr:'Manca un dato → domanda di chiarimento invece di indovinare', rule:r => `Regola parola chiave: «${r}»`, router:(c, p) => `Kev: ${c} (p = ${p})`, off:'fuori tema' },
   },
 };
 let lang = 'de';
@@ -716,8 +716,8 @@ const T = () => I18N[lang];
 const DIAGRAM_DE = `flowchart TD
   Q(["Frage (DE / EN / FR / IT)"]) --> N["Normalisieren<br/>Sprache · Produktcodes · Mat.-Nr.<br/>Slots: Untergrund, Aufbau (CL), System · Fragetyp"]
   N --> G1["G1 Regeln<br/>Preis / EAN = hart · lieferbar / bestellen = weich<br/>Windlast · Baustelle / Wetter"]
-  N --> G2["G2 Prämisse (SQL)<br/>gibt es Code / Länge? ersetzt?"]
-  N --> G3["G3 Router · Kev = Apertus-8B + unsere LoRA + Pointer-Heads<br/>selbst gehostet auf dem GPU-Server, SSH-Tunnel :8009 · ~0.1 s<br/>Kategorie · Fragetyp · vage?<br/>+ 2 Scope-Checks · Apertus-8B (Gateway): Tool-Call, A/B<br/>Tunnel weg → Apertus-70B-Router"]
+  N --> G2["Produkt-Check (Datenbank)<br/>Gibt es dieses Produkt, diese Länge, diese Variante?<br/>Wurde es ersetzt?"]
+  N --> G3["Kev-Gate: antworten, nachfragen oder ablehnen?<br/>unser trainiertes Apertus-8B, auf eigenem GPU-Server · ~0,1 s<br/>lehnt Preis · Shop · Windlast · Fremdprodukte ab<br/>vage Frage → Rückfrage<br/>+ 2 Zusatzprüfungen mit Apertus-8B: gehört die Frage zu SFS?<br/>Server nicht erreichbar → Apertus-70B entscheidet"]
   N --> RW["EN-Umschreibung · Apertus-8B<br/>(nur für die Suche)"]
   G1 --> RT{"Weg wählen"}
   G2 --> RT
@@ -751,8 +751,8 @@ const DIAGRAM_DE = `flowchart TD
 const DIAGRAM_EN = `flowchart TD
   Q(["Question (DE / EN / FR / IT)"]) --> N["Normalise<br/>language · product codes · mat. no.<br/>slots: substrate, build-up (CL), system · question type"]
   N --> G1["G1 rules<br/>price / EAN = hard · available / order = soft<br/>wind load · site / weather"]
-  N --> G2["G2 premise (SQL)<br/>does the code / length exist? replaced?"]
-  N --> G3["G3 router · Kev = Apertus-8B + our LoRA + pointer heads<br/>self-hosted on the GPU server, SSH tunnel :8009 · ~0.1 s<br/>category · question type · vague?<br/>+ 2 scope checks · Apertus-8B (gateway): tool call, A/B<br/>tunnel down → Apertus-70B router"]
+  N --> G2["Product check (database)<br/>does this product, length or variant exist?<br/>has it been replaced?"]
+  N --> G3["Kev gate: answer, ask back or refuse?<br/>our fine-tuned Apertus-8B, on our own GPU server · ~0.1 s<br/>refuses price · shop · wind load · third-party<br/>vague question → ask back<br/>+ 2 extra checks with Apertus-8B: is it an SFS question?<br/>server unreachable → Apertus-70B decides"]
   N --> RW["EN rewrite · Apertus-8B<br/>(for search only)"]
   G1 --> RT{"Choose path"}
   G2 --> RT
