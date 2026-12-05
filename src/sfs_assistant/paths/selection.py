@@ -340,6 +340,13 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
         cand = [g for g in groups if _system_ok(g, system)]
     if allowed is not None:
         cand = [g for g in cand if _fam_allowed(g, allowed)]
+    from .deck_thickness import _STAINLESS
+
+    if _STAINLESS.search(question) and not pr.resolved:
+        # "Welche Schraube für Holz bei 300 mm Aufbau in Edelstahl?" also got the carbon-steel BS-4,8 row (fresh v4)
+        inox = [g for g in cand if "-S-" in (g[1] or "")]  # g = (substrate, fastener_family, ...)
+        if inox:
+            cand = inox
     if _NO_SLEEVE.search(question):
         # "… wenn ich ohne Tülle arbeite bei 80 mm Aufbau auf Trapez?" got sleeve rows (loop round 54)
         cand = [g for g in cand if not g[2]]

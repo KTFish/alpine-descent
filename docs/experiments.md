@@ -192,8 +192,10 @@ Every answer was hand-checked against the database and the cited page. The quest
 | C45 | + self-consistency, 2 writer samples (flag) | +151.0 | 6 | 61 | 18 / 9 | 1.43 s |
 | C47 | + fresh-question fixes (`22fc883`) | **+154.5** | **6** | 63 | 16 / 9 | 1.49 s |
 | C48 | + deck thickness, existence-verb lengths, "used with sleeves" | **+154.5** | **6** | 63 | 16 / 9 | **1.37 s** |
+| C50 | + substrate limits, sleeve material, decimal-comma build-up (`5189a72`) | +153.0 | 6 | 62 | 17 / 9 | 1.32 s |
+| **C51** | + stainless in CL selection, OSB as timber | **+154.5** | **6** | 63 | 16 / 9 | 1.45 s |
 
-C48 has the same outcome as C47 on all 231 questions, and the three fresh-set fixes landed. The 6 FPs left in C44–C48 are the same 6 adjudicated judge/scorer artifacts as in C41 (SY-034, SY-037, SY-047,
+C48 and C51 have the same outcome as C47 on all 231 questions (C50 lost SY-017 to writer variance), and every fresh-set fix landed. The 6 FPs left in C44–C48 are the same 6 adjudicated judge/scorer artifacts as in C41 (SY-034, SY-037, SY-047,
 SY-056, SY-085, SY-172).
 
 **Self-consistency (C45): off.** The writer was sampled twice, and a claim was kept only if both samples backed it.
@@ -216,6 +218,21 @@ cross-check only removed coverage.
 - **A regression C46 caught:** SY-138 ("IF/IG-C-82×40 per supporti rigidi? numero materiale?") lost its own product
   sheet from the evidence once the stray "IF" was gone. Questions about application or surface now pin page 1 of the
   named product's own sheet, plus its range page when a material number is asked.
+
+- **Batch 3, 30 constraint-carrying questions** (C50, `5189a72`): the same FP class, in five forms. The system
+  overview's per-substrate list was returned while the question's limit was ignored:
+  - "Holz mit nur 15 mm Schalung": every timber sheet requires min. 18 mm
+  - "Beton C8/10": min. C12/15
+  - "40 mm thick concrete slab": min. 40–60 mm
+  - stainless only
+  - an aluminium deck answered as steel
+  `paths/deck_thickness.py` now filters `product_application` by the stated limit, quotes each sheet's own wording
+  ("min. 0,7 mm; max. 2×1,25 mm"), and says "not documented" when nothing qualifies. Two more real FPs:
+  - "bac acier de 0,75 mm ?" was read as a 75 mm build-up, from the comma of 0,75
+  - the writer called BS-S-4,8 a "stainless sleeve"; every sleeve sheet gives PP or PA6 (`paths/sleeve_material.py`)
+- **Batch 4, 20 questions:** 0 FP once two fixes were in:
+  - stainless now also filters the CL selection rows
+  - OSB and plywood count as timber, as in the slot map; CEN TS 17659 also requires OSB ≥ 18 mm
 
 **Lesson:** the remaining FP risk sits in deterministic paths that answer a broader question than was asked (a
 list without the user's constraint). Fresh, constraint-carrying questions find these. Rerunning the tuned set does

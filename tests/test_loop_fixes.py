@@ -1166,3 +1166,10 @@ def test_sleeve_material_is_plastic():
     assert d is not None and "RP50n" in d.sentences[0] and "BS-S-4,8" not in d.sentences[0]
     q = "Welche Tülle für 140 mm auf Stahltrapezblech?"
     assert sleeve_material.sleeve_material_answer(q, premise.check(q), "de") is None
+
+
+def test_osb_below_timber_minimum():
+    from src.sfs_assistant.paths import deck_thickness as dt
+
+    d = dt.deck_thickness_answer("Welche Schraube für OSB 15 mm?", "de")
+    assert d is not None and d.refusal_category == "not_documented"

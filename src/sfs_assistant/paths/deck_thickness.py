@@ -26,8 +26,8 @@ from .template import _cite, _row_evidence
 
 _ALU = re.compile(r"alu(?:minium|minum|minio)?(?![a-z])|alluminio", re.I)
 _STEEL = re.compile(r"trapez|(?<!edel)stahl|(?<!stainless )(?<!stainless-)steel|tôle|bac acier|lamiera|grecata|(?<![a-z])blech", re.I)
-# not OSB: whether the sheets' "timber" covers OSB boards is not documented
-_TIMBER = re.compile(r"holz|timber|wood|bois|legno|schalung", re.I)
+# OSB / plywood like core/slots.py (timber); CEN TS 17659 (FR Info 2022_004) also asks OSB t >= 18 mm
+_TIMBER = re.compile(r"holz|timber|wood|bois|legno|schalung|(?<![a-z])osb(?![a-z])|sperrholz|plywood|brett", re.I)
 _CONCRETE = re.compile(r"beton|concrete|béton|calcestruzzo", re.I)
 _AERATED = re.compile(r"porenbeton|gasbeton|aerated|cellulaire|cellulare|ytong", re.I)
 _STAINLESS = re.compile(r"edelstahl|stainless|inox|(?<![\w-])A[24](?![\w-])", re.I)
