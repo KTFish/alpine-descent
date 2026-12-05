@@ -36,7 +36,7 @@ team (Ghassen's) finds the pages, Apertus writes, and every statement is checked
 2. **Three checks run at the same time.**
    - *Rules:* price, EAN, web shop, wind-load calculation → politely declined with a pointer (web shop, Roof Calculator).
    - *Does the product exist?* A SQL lookup: is this code, this length, this variant in the tables? Was it replaced?
-   - *Kev router*: our fine-tuned Apertus-8B (LoRA + pointer heads, `aminechr54/sfs-kev-apertus8b`), **self-hosted on
+   - *Kev router*: our fine-tuned Apertus-8B (LoRA + pointer heads, `alpine-descent/sfs-kev-apertus8b`), **self-hosted on
      the team's GPU server and reached over an SSH tunnel** (port 8009). One call, about 0.1 s: category, question
      type, too vague? Two more scope checks with Apertus-8B on the gateway (Jan's tool call, an A/B logprob check)
      run alongside. If the tunnel is down, the Apertus-70B router on the gateway takes over.

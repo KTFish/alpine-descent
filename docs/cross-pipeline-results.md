@@ -241,7 +241,7 @@ only his finds 26 of Jakob's cases. Most of our answers don't use this search pa
 |---|---|---|---|---|
 | Apertus v1.5 8B | `apertus-v1-5-8b` (Keera gateway) | claim writer (ours), writer (Jan, Jakob), Ghassen 8B variant | all | yes |
 | Apertus v1.5 70B | `apertus-v1-5-70b` | support check + judge (ours), writer (Ghassen) | ours, Ghassen | yes |
-| Kev router | Apertus-v1.5-8B + our LoRA + pointer heads (`aminechr54/sfs-kev-apertus8b`) | scope / intent gate | ours, Ghassen's core gate, Jan's cards | yes (our adapter) |
+| Kev router | Apertus-v1.5-8B + our LoRA + pointer heads (`alpine-descent/sfs-kev-apertus8b`) | scope / intent gate | ours, Ghassen's core gate, Jan's cards | yes (our adapter) |
 | BAAI/bge-m3 | HF | dense embeddings | Ghassen | yes |
 | BAAI/bge-reranker-v2-m3 | HF | reranker | Ghassen | yes |
 | Xenova/multilingual-e5-small | `761b726` | dense retry | Jakob | yes |

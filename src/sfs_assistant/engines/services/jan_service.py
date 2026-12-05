@@ -9,7 +9,7 @@ Pipeline (his best configuration, kev_evaluation.md sections 2, 4 and 5):
   -> apertus-v1-5-8b writer with his RAG_SYSTEM_PROMPT and length-verification note, temperature 0.
 
 Deviation: his Kev weights (HF KtheFISH/alpinedescent-kev8b) are private, so his cards are sent to our Kev
-service (aminechr54/sfs-kev-apertus8b on the GPU node, tunnel 127.0.0.1:8009). Kev reads card text from the
+service (alpine-descent/sfs-kev-apertus8b on the GPU node, tunnel 127.0.0.1:8009). Kev reads card text from the
 request, so the cards are his; the weights answering them are ours. `--gate keera` uses his Keera 8B gate instead.
 
 Corpora (`--corpus`):
