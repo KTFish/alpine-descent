@@ -704,7 +704,7 @@ const DIAGRAM_DE = `flowchart TD
   Q(["Frage (DE / EN / FR / IT)"]) --> N["Normalisieren<br/>Sprache · Produktcodes · Mat.-Nr.<br/>Slots: Untergrund, Aufbau (CL), System · Fragetyp"]
   N --> G1["G1 Regeln<br/>Preis / EAN = hart · lieferbar / bestellen = weich<br/>Windlast · Baustelle / Wetter"]
   N --> G2["G2 Prämisse (SQL)<br/>gibt es Code / Länge? ersetzt?"]
-  N --> G3["G3 Router · Kev = Apertus-8B + LoRA (~0.1 s)<br/>Kategorie · Fragetyp · vage?<br/>Ausfall → Apertus-70B"]
+  N --> G3["G3 Router · Kev = Apertus-8B + unsere LoRA + Pointer-Heads<br/>selbst gehostet auf dem GPU-Server, SSH-Tunnel :8009 · ~0.1 s<br/>Kategorie · Fragetyp · vage?<br/>+ 2 Scope-Checks · Apertus-8B (Gateway): Tool-Call, A/B<br/>Tunnel weg → Apertus-70B-Router"]
   N --> RW["EN-Umschreibung · Apertus-8B<br/>(nur für die Suche)"]
   G1 --> RT{"Weg wählen"}
   G2 --> RT
@@ -739,7 +739,7 @@ const DIAGRAM_EN = `flowchart TD
   Q(["Question (DE / EN / FR / IT)"]) --> N["Normalise<br/>language · product codes · mat. no.<br/>slots: substrate, build-up (CL), system · question type"]
   N --> G1["G1 rules<br/>price / EAN = hard · available / order = soft<br/>wind load · site / weather"]
   N --> G2["G2 premise (SQL)<br/>does the code / length exist? replaced?"]
-  N --> G3["G3 router · Kev = Apertus-8B + LoRA (~0.1 s)<br/>category · question type · vague?<br/>on failure → Apertus-70B"]
+  N --> G3["G3 router · Kev = Apertus-8B + our LoRA + pointer heads<br/>self-hosted on the GPU server, SSH tunnel :8009 · ~0.1 s<br/>category · question type · vague?<br/>+ 2 scope checks · Apertus-8B (gateway): tool call, A/B<br/>tunnel down → Apertus-70B router"]
   N --> RW["EN rewrite · Apertus-8B<br/>(for search only)"]
   G1 --> RT{"Choose path"}
   G2 --> RT
