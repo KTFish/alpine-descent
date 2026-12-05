@@ -103,3 +103,54 @@ Calibration on the dev split: temperature 1.29 (slightly overconfident); ECE 0.0
 
 **Read:** a trained 8B adapter does as well as the 70B router on our questions, and better on the in-distribution held-out set (question types especially). The held-out set comes from the same generator as the training data, so the 231 eval questions are the fairer comparison: a tie. **Not used at runtime:** the gateway cannot serve a LoRA adapter, and we have no GPU for the batch run. It stays a result for the report: the routing decision can move from a 70B to an 8B on a single GPU. Inference latency per question was not measured.
 
+
+## FP push, 5 Dec night (C37base → C42)
+
+Goal set for the night: adjudicated FP ≤ 4 of 231 in two consecutive runs, 0 FP on the 20 practice questions,
+correct answers ≥ 53, needless refusals not up, p95 ≤ 2 s.
+
+| Run | Score | FP raw | Correct answers | Needless ref. / clar. | p95 |
+|---|---|---|---|---|---|
+| C37base | +107.0 | 14 | 53 | 23 / 13 | 2.17 s |
+| C41 | +153.0 | 6 | 63 | 17 / 9 | 1.56 s |
+| C42 (final, `819cb68`) | +149.0 | 7 | 62 | 17 / 9 | 1.75 s |
+
+**Adjudication of the FPs left in C41/C42 (read by hand against the cited pages):**
+- **Scorer or judge artifacts (4):**
+  - SY-047, SY-085, SY-172: correct answers marked down for naming the nearest documented lengths or the range ends.
+  - SY-037: the selection table's "bis CL 105 mm" band was read as a new value.
+- **Depend on how extra facts are scored (2):**
+  - SY-056: the catalogue's product index (p. 12) does list IGF-S-T25-8,0 and LBS-S-T25-8,0 for aerated concrete,
+    but the synthetic gold omits them.
+  - SY-034: a correct but incomplete fastener list for pumice concrete.
+  - Open question for Nick: are extra documented facts penalised?
+- **Writer variance (1):** FS-X10 is FP in 2 of 4 runs, with the answer text changing between runs.
+
+**Result:**
+- **Met:**
+  - p95 ≤ 2 s.
+  - Correct answers 63/62 vs 53.
+  - Needless refusals down.
+  - No deterministic FP.
+  - The held-out test_5 (run once, at the end): 5/5, 0 FP.
+- **Not met:** 0 practice FP in every run, because of FS-X10 (2 of 4 runs).
+
+**Route mix (C41):** 108 template/SQL answers, 13 RAG, 76 refusals, 34 clarifications. Most answers no longer depend
+on the LLM writer, which is why the FP count became stable between runs.
+
+**Benchmarks added:**
+- `scripts/bench_products.py`, Jan's 34 product questions: 27 correct answers + 7 correct refusals, 30/34 cited,
+  p95 0.5 s.
+- `scripts/bench_retrieval.py`, Ghassen's 15-question dev gold: gold page hit@8 11/15, hit@20 12/15, MRR 0.48.
+  His retriever is not pushed, so there is no measured comparison yet.
+
+**Newest document wins, deterministically (`paths/newest.py`):**
+- The DE/IT catalogues (2024-11-15 / 2025-10-27) list older article numbers for 142 fastener rows than the product
+  sheets V3.01 (2026-02-26).
+- Catalogue numbers are rewritten to the sheet's number only where `docs.doc_date` says the sheet is newer, with
+  a cited note. Sika private-label sheets are excluded.
+
+**Not done:**
+- An agentic multi-step writer and context compression. The FPs at the start came from deterministic paths and
+  the scorer, not from the writer's context, and a multi-step loop adds latency and more room for unsupported
+  claims.
