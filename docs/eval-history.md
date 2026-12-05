@@ -96,7 +96,7 @@ scores aren't comparable with the full runs.
 | C47 (`22fc883`) | `22fc883` | 231 | **+154.5** | **6** | 63 | 86 | 25 | 16 | 9 | 0.35 / 1.49 | Fixes from 32 fresh questions: isoweld plate per membrane, other-brand combinations, undocumented pairs on selection questions, French "compatible"/"pré-percer", stray "IF" code, own-sheet page pins for application questions (C46 regression SY-138). |
 | C48 (`de197b6`) | `de197b6` | 231 | **+154.5** | **6** | 63 | 86 | 25 | 16 | 9 | 0.35 / **1.37** | Fixes from 30 more fresh questions: deck thickness filtered by each sheet's minimum (the one real FP found: 0.5 mm deck), "esiste da 76 mm" lengths, "used with sleeves". Same outcome as C47 on all 231. Fresh questions: 62, 0 FP after the fixes (hand-checked). |
 | C50 (`5189a72`) | `5189a72` | 231 | +153.0 | 6 | 62 | 86 | 25 | 17 | 9 | 0.37 / 1.32 | Substrate limits from the product sheets (deck/board/slab thickness, concrete grade, stainless, aluminium = not documented), sleeves are plastic (PP/PA6), "0,75 mm" no longer read as CL 75. SY-017 lost to writer variance. |
-| **C51 (final)** | C51 commit | 231 | **+154.5** | **6** | 63 | 86 | 25 | 16 | 9 | 0.35 / 1.45 | + stainless filters the CL selection rows, OSB/plywood as timber. Same outcome as C48 on all 231. Fresh questions: 112 (4 batches), 0 FP after the fixes (hand-checked). |
+| **C51 (`6ef9305`, final)** | `6ef9305` | 231 | **+154.5** | **6** | 63 | 86 | 25 | 16 | 9 | 0.35 / 1.45 | + stainless filters the CL selection rows, OSB/plywood as timber. Same outcome as C48 on all 231. Fresh questions: 112 (4 batches), 0 FP after the fixes (hand-checked). |
 
 ## Milestones: what moved the curve
 
