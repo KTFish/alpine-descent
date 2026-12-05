@@ -1,6 +1,6 @@
 """Ghassen's pipeline (branch ghassen/full-pipeline, untouched) as a local engine service.
 
-Runs his code from his worktree: core gate (rules + Kev) in parallel with hybrid retrieval (code match, BM25, BGE-M3
+Runs his code from his worktree: core gate (Kev only since 7f31df1) in parallel with hybrid retrieval (code match, BM25, BGE-M3
 dense, RRF, bge rerank) -> table-fact lookup -> Apertus-70B claim writer with deterministic checks. The same
 components scripts/run_pipeline.py builds for `--gate core --generator apertus`.
 
@@ -65,7 +65,7 @@ GATE = make_gate("core", RETRIEVER.store.vocab)
 GENERATOR = ApertusGenerator(RETRIEVER.store)
 CONFIG = {
     "branch": "ghassen/full-pipeline",
-    "gate": "core (rules + Kev @ " + os.environ["KEV_ENDPOINT_URL"] + ")",
+    "gate": "core (Kev only @ " + os.environ["KEV_ENDPOINT_URL"] + ")",
     "retrieval": "code match + BM25 + BGE-M3 dense, RRF, bge-reranker-v2-m3 @ " + os.environ["RETRIEVAL_MODEL_URL"],
     "generator": f"ApertusGenerator (fact lookup on) · {model_writer()}",
     "index": os.environ["SFS_INDEX_DIR"],

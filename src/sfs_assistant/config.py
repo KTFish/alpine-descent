@@ -30,6 +30,7 @@ class Flags:
     doc_intent: bool = True  # questions about ETA / DoP / warranty search those documents (retrieval/search.py)
     json_repair: bool = False  # repair broken writer JSON (paths/rag.py). Off: in C10 it gave +3 answers but 3 new FPs
     use_en_rewrite: bool = True
+    keyword_rules: bool = True  # G1 keyword rules (gates/rules.py). Off: Kev's category alone decides price / shop / wind load
     use_llm_gate: bool = True  # Jan's classify_query + logprob A/B gate
     g3_router: bool = True  # G3 v2: 70B multiple-choice router + question-type classifier (gates/probes.py)
     # G3 via Kev (our fine-tuned Apertus-8B decision model, gates/probes.py run_kev) instead of three 70B calls;

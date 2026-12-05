@@ -785,9 +785,9 @@ const DIAGRAM_JAN = `flowchart TD
   class JS1,JS2,JGEN llm
 `;
 // Teammate pipelines as run in the dropdown (engines/remote.py, code untouched in ../wt-*). English only.
-// Ghassen @ e0a2c55 (5 Dec 12:43): variant row resolver, narrowed citations, per-document spread, JSON recovery
+// Ghassen @ 7c44f40 (5 Dec 13:26: Kev-only gate; 12:43: variant row resolver, narrowed citations, per-document spread, JSON recovery
 const DIAGRAM_GHASSEN = w => `flowchart TD
-  GQ(["Question (any language)"]) --> GG["Core gate<br/>our G1 rules: price · EAN · wind load · third-party goods<br/>+ one Kev call (Apertus-8B + LoRA): category · type · vague?"]
+  GQ(["Question (any language)"]) --> GG["Core gate · Kev only, no keyword rules (since 7f31df1)<br/>one Kev call (Apertus-8B + LoRA): category · type · vague?<br/>refuse when Kev ≥ 0.90 non-technical · ask back when vague ≥ 0.6 and no product"]
   GQ --> GS["Searches start at once, in parallel with the gate<br/>exact code match · named rows (code + length, mat. no.)<br/>BM25 · BGE-M3 dense (GPU node)"]
   GIDX[("Ghassen's index · sfs.sqlite<br/>docling layout + OCR · 560 documents<br/>one chunk per table row / sheet row / section<br/>14,905 searchable chunks · BGE-M3 vectors<br/>is_latest + 57 supersession rows")] -.-> GS
   GS --> GSP["Speculative rerank<br/>bge-reranker-v2-m3 (GPU node)<br/>while the gate is still running"]
