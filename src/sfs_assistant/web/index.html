@@ -44,6 +44,10 @@
   .btn::before { content:""; position:absolute; left:0; top:40%; bottom:0; width:4px; background:var(--ink); }
   .btn:active { transform:scale(.97); }
   .btn.dark { background:var(--ink); color:#fff; }
+  .langsw { display:inline-flex; border:2px solid var(--ink); margin-right:8px; }
+  .langsw button { font-family:var(--f-bold); font-weight:700; font-size:12px; padding:3px 9px; background:transparent; color:inherit; cursor:pointer; }
+  .langsw button + button { border-left:2px solid var(--ink); }
+  .langsw button.on { background:var(--ink); color:#fff; } .langsw button:not(.on):hover { background:var(--mist); }
   .btn.sm { font-size:12px; padding:3px 12px 3px 16px; border-width:3px; } .btn.sm::before { width:3px; }
   .btn.on { background:var(--ink); color:#fff; }
   @media (hover:hover) { .btn:hover { background:var(--ink); color:#fff; } .btn.dark:hover { background:#fff; color:var(--ink); } }
@@ -63,7 +67,7 @@
   .menu { position:absolute; right:0; top:calc(100% + 8px); z-index:60; min-width:260px; display:flex; flex-direction:column; background:var(--paper); border:2px solid var(--ink); box-shadow:0 12px 32px rgba(0,0,0,.14); padding:4px 0; }
   .menu[hidden] { display:none; }
   .mi { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:11px 16px; text-align:left; font-size:14px; cursor:pointer; }
-  .mi:hover { background:var(--mist); }
+  .mi:hover { background:var(--mist); } a.mi { color:inherit; text-decoration:none; }
   #demoBtn.on::after { content:"✓"; font-family:var(--f-bold); font-weight:700; }
   .menu .engine { max-width:170px !important; }
   @media (max-width:1180px) { .tagline { display:none; } }
@@ -323,6 +327,7 @@
   #panel { width:0; flex:none; border-left:1px solid var(--line); background:var(--paper); display:flex; flex-direction:column; min-width:0; overflow:hidden; transition:width .3s var(--ease-drawer); }
   .app.open #panel { width:min(46vw, 720px); }
   .app.open.demo #panel { width:min(56vw, 960px); }
+  .app.open.pipe #panel { width:min(66vw, 1280px); }   /* the pipeline diagram needs room to be readable */
   #backdrop { display:none; }
   @media (max-width:1100px) {
     #panel { position:absolute; right:0; top:0; bottom:0; z-index:40; width:min(100%, 640px) !important; transform:translateX(100%); transition:transform .32s var(--ease-drawer); box-shadow:-12px 0 40px rgba(0,0,0,.12); }
@@ -377,7 +382,7 @@
   #mm.pan { cursor:grab; } #mm.pan.drag { cursor:grabbing; user-select:none; }
   #pp:fullscreen { background:var(--bg, #fff); padding:16px; overflow:auto; }
   #pp:fullscreen #mm { max-height:calc(100vh - 140px); }
-  #why { font-size:14px; line-height:1.5; padding:10px 12px; background:#fff; border-left:4px solid var(--ink); margin-bottom:12px; }
+  #why { font-size:16px; line-height:1.5; padding:10px 12px; background:#fff; border-left:4px solid var(--ink); margin-bottom:12px; }
   #why.idle { border-left-color:var(--line); color:var(--sub); }
   .legend { font-size:12px; color:var(--sub); display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-bottom:10px; }
   .legend i { display:inline-block; width:10px; height:10px; margin-right:5px; vertical-align:-1px; }
@@ -388,7 +393,13 @@
   .zoom button + button { border-left:2px solid var(--ink); } .zoom button:hover { background:var(--ink); color:#fff; }
   #mm .node.hit rect, #mm .node.hit polygon, #mm .node.hit circle, #mm .node.hit path { stroke:var(--ink) !important; stroke-width:3px !important; }
   #mm .node.live rect, #mm .node.live polygon, #mm .node.live path { stroke:var(--red) !important; stroke-width:3px !important; }
-  #mm .node.dim { opacity:.28; }
+  #mm .node.dim { opacity:.4; }
+  #mm .node.hit .nodeLabel, #mm .node.live .nodeLabel { font-weight:700; }
+  #mm .node.hit rect, #mm .node.hit polygon, #mm .node.hit path { filter:drop-shadow(0 2px 6px rgba(0,0,0,.25)); }
+  #mm path.flowchart-link { transition:opacity .2s; }
+  #mm.marked path.flowchart-link { opacity:.25; }
+  #mm.marked path.flowchart-link.on { opacity:1; stroke:var(--ink) !important; stroke-width:3.5px !important; }
+  #mm.marked .edgeLabel { opacity:.35; } #mm.marked .edgeLabel.on { opacity:1; font-weight:700; }
   #mm .node { transition:opacity .2s; }
   .timing { margin-top:16px; }
   .timing h4 { font-family:var(--f-bold); font-weight:700; font-size:13px; margin:0 0 8px; }
@@ -451,11 +462,13 @@
   <span class="appname" data-i18n="brand"></span>
   <span class="tagline" data-i18n="status" data-i18n-title="statusTitle"></span>
   <div class="right">
+    <div class="langsw" id="langSw" role="group" aria-label="Sprache / Language"><button type="button" data-l="de">DE</button><button type="button" data-l="en">EN</button><button type="button" data-l="fr">FR</button><button type="button" data-l="it">IT</button></div>
     <button class="btn sm" id="sunBtn" type="button" data-i18n="outdoor" data-i18n-title="outdoorTitle"></button>
     <div class="menu-wrap">
       <button class="btn sm icon" id="moreBtn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="more"><svg class="i"><use href="#i-dots"/></svg></button>
       <div class="menu" id="menu" hidden>
         <button class="mi" id="pipeBtn" type="button" data-i18n-title="pipeTitle">Pipeline</button>
+        <a class="mi" id="batchLink" href="/batch" target="_blank" rel="noopener" title="Fragen als Datei (xlsx / json / xml) auswerten">Batch (Datei)</a>
         <button class="mi" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
         <label class="mi"><span data-i18n="engineLbl"></span>
           <select id="engine" class="engine" data-i18n-title="engineTitle">
@@ -695,7 +708,7 @@ const I18N = {
           fail:'Nessuna risposta: la richiesta non è riuscita.', clr:'Manca un dato → domanda di chiarimento invece di indovinare', rule:r => `Regola G1: «${r}»`, router:(c, p) => `Router G3: ${c} (p = ${p})`, off:'fuori tema' },
   },
 };
-let lang = 'en';
+let lang = 'de';
 const liveLists = new Set();   // step lists of the answers that are streaming
 const T = () => I18N[lang];
 
@@ -972,6 +985,7 @@ function confirmClick(btn, sureText, action) {
 function setLang(l) {
   if (!I18N[l]) l = 'en';
   const changed = l !== lang; lang = l; document.documentElement.lang = l;
+  document.querySelectorAll('#langSw button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
   document.querySelectorAll('[data-i18n]').forEach(e => { if (!e.dataset.armed) e.textContent = T()[e.dataset.i18n]; });
   if (zoom) $('#zFit').textContent = Math.round(zoom * 100) + ' %';
   document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = T()[e.dataset.i18nTitle]; });
@@ -996,9 +1010,10 @@ function openPanel(tab) {
   app.classList.add('open'); app.classList.remove('sites-open');
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + tab));
+  app.classList.toggle('pipe', tab === 'pipe');
   if (tab === 'pipe') ensureDiagram();
 }
-function closePanel() { app.classList.remove('open'); }
+function closePanel() { app.classList.remove('open', 'pipe'); }
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => openPanel(t.dataset.tab));
 $('#closeBtn').onclick = closePanel;
 $('#backdrop').onclick = () => { closePanel(); app.classList.remove('sites-open'); };
@@ -1156,7 +1171,7 @@ function ensureDiagram() {
   $('#lgIdxItem').style.display = ['alpine', 'amine', 'jan'].includes(eng) ? 'none' : '';
   $('#lgAuxItem').style.display = ['ghassen', 'ghassen8b', 'jakob'].includes(eng) ? '' : 'none';
   mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict',
-    themeVariables:{ fontFamily:getComputedStyle(document.body).fontFamily, fontSize:'13px' }, flowchart:{ htmlLabels:true, curve:'basis' } });
+    themeVariables:{ fontFamily:getComputedStyle(document.body).fontFamily, fontSize:'20px' }, flowchart:{ htmlLabels:true, curve:'basis' } });
   const src = DIAGRAMS[eng] ? DIAGRAMS[eng]() : noKeywordRules(diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN);
   const ready = diagramReady = mermaid.render('pipe' + (++diagramN), src + CLASSDEF[dark ? 'dark' : 'light'])
     .then(({ svg }) => { if (ready !== diagramReady) return; mm.innerHTML = svg; applyZoom(); applyMarks(); })
@@ -1210,9 +1225,18 @@ mm.addEventListener('wheel', e => {
 function node(id) { return mm.querySelector(`g.node[id*="flowchart-${id}-"]`) || mm.querySelector(`g.node[data-id="${id}"]`); }
 function mark(ids, cls) {
   mm.querySelectorAll('g.node').forEach(n => n.classList.remove('hit', 'live', 'dim'));
+  mm.querySelectorAll('.flowchart-link.on, .edgeLabel.on').forEach(e => e.classList.remove('on'));
+  mm.classList.toggle('marked', !!ids);
   if (!ids) return;
   mm.querySelectorAll('g.node').forEach(n => n.classList.add('dim'));
   ids.forEach(id => { const n = node(id); if (n) { n.classList.remove('dim'); n.classList.add(cls || 'hit'); } });
+  // the arrows of the path: edge ids are L_<from>_<to>_<n> (mermaid 11); bold them and their labels
+  const on = new Set(ids);
+  mm.querySelectorAll('path.flowchart-link').forEach(e => {
+    const m = /(?:^|[-_])L[-_]([^-_]+)[-_]([^-_]+)(?:[-_]\d+)?$/.exec(e.id || ''); if (!m || !on.has(m[1]) || !on.has(m[2])) return;
+    e.classList.add('on');
+    mm.querySelectorAll(`.edgeLabel [data-id="${e.id}"]`).forEach(l => l.closest('.edgeLabel')?.classList.add('on'));
+  });
 }
 function markLive(r) { mark(r.seen); (r.last || []).forEach(i => { const n = node(i); if (n) n.classList.add('live'); }); focusNodes(); }
 
@@ -1883,7 +1907,8 @@ $('#demoBtn').onclick = () => { demo = !demo; localStorage.setItem('ad-demo', de
 let outdoor = localStorage.getItem('ad-outdoor') === '1';
 function syncOutdoor() { document.body.classList.toggle('outdoor', outdoor); $('#sunBtn').classList.toggle('on', outdoor); }
 $('#sunBtn').onclick = () => { outdoor = !outdoor; localStorage.setItem('ad-outdoor', outdoor ? '1' : '0'); syncOutdoor(); };
-syncOutdoor(); syncDemo(); setLang('en'); renderSite();
+document.querySelectorAll('#langSw button').forEach(b => b.onclick = () => setLang(b.dataset.l));   // manual switch; questions still switch it automatically
+syncOutdoor(); syncDemo(); setLang('de'); renderSite();
 if (demo && wide()) openPanel('pipe');
 qi.focus();
 </script>

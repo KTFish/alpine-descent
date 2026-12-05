@@ -157,3 +157,87 @@ def show_film() -> FileResponse:
     if not SHOW_FILM.is_file():
         raise HTTPException(404, "no film: set SHOW_FILM")
     return FileResponse(SHOW_FILM, media_type="video/mp4")
+
+
+# ---------- batch page (/batch): upload a question file (xlsx / xls / csv / json / jsonl / xml), the same runner as
+# `python -m src.sfs_assistant.batch` answers it with real timestamps, the page polls the progress and offers the
+# answer file. Kept off the chat on purpose (only linked from the "…" menu). Jobs live in memory; files in derived/.
+BATCH_JOBS: dict[str, dict[str, Any]] = {}
+BATCH_EXT = {".xlsx", ".xls", ".csv", ".json", ".jsonl", ".xml"}
+
+
+@app.get("/batch", response_class=HTMLResponse)
+def batch_page() -> str:
+    return (WEB / "batch.html").read_text(encoding="utf-8")
+
+
+@app.post("/api/batch")
+async def batch_start(request: Request, name: str) -> dict[str, Any]:
+    import re as _re
+    import uuid
+    from datetime import datetime
+
+    from . import batch as batch_mod
+
+    ext = Path(name).suffix.lower()
+    if ext not in BATCH_EXT:
+        raise HTTPException(400, f"Dateityp {ext or '?'} nicht unterstützt: xlsx, xls, csv, json, jsonl, xml")
+    body = await request.body()
+    if not body or len(body) > 20_000_000:
+        raise HTTPException(400, "leere oder zu grosse Datei")
+    job = datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:6]
+    run_dir = SETTINGS.derived_dir / "runs" / f"web_{job}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    stem = _re.sub(r"[^\w\-]+", "_", Path(name).stem)[:60] or "questions"
+    inp = run_dir / f"{stem}{ext}"
+    inp.write_bytes(body)
+    try:
+        records = batch_mod.read_input(inp)
+        q_col, _, _ = batch_mod.detect_columns(records)
+        total = sum(1 for r in records if batch_mod._cell_str(r.get(q_col)))
+    except Exception as exc:  # unreadable file: tell the user, keep nothing running
+        raise HTTPException(400, f"Datei nicht lesbar: {exc}") from exc
+    if not total:
+        raise HTTPException(400, "keine Fragen in der Datei gefunden")
+    state: dict[str, Any] = {"total": total, "question_col": q_col, "dir": run_dir, "done": False, "error": None, "meta": None}
+    BATCH_JOBS[job] = state
+
+    def run() -> None:
+        try:
+            state["meta"] = batch_mod.run_batch(inp, run_dir, answer_fn=answer, label="pipeline", quiet=True, warmup=False)
+        except BaseException as exc:  # noqa: BLE001  (SystemExit from the runner included)
+            state["error"] = str(exc) or type(exc).__name__
+        finally:
+            state["done"] = True
+
+    threading.Thread(target=run, daemon=True).start()
+    return {"job": job, "total": total, "question_col": q_col}
+
+
+@app.get("/api/batch/{job}")
+def batch_status(job: str) -> dict[str, Any]:
+    st = BATCH_JOBS.get(job)
+    if not st:
+        raise HTTPException(404, "unbekannter Auftrag")
+    rows = []
+    tp = st["dir"] / "trace.jsonl"
+    if tp.is_file():
+        for line in tp.read_text(encoding="utf-8").splitlines():
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            rows.append({k: d.get(k) for k in ("id", "question", "answer", "sources", "confidence", "route",
+                                                "started_at", "finished_at", "duration_s", "error")})
+    summary = (st["meta"] or {}).get("summary")
+    return {"total": st["total"], "done": st["done"], "error": st["error"], "rows": rows, "summary": summary,
+            "files": bool(st["meta"])}
+
+
+@app.get("/api/batch/{job}/download")
+def batch_download(job: str, fmt: str = "xlsx") -> FileResponse:
+    st = BATCH_JOBS.get(job)
+    if not st or not st["meta"]:
+        raise HTTPException(404, "noch nicht fertig")
+    p = Path(st["meta"]["outputs"]["json" if fmt == "json" else "xlsx"])
+    return FileResponse(p, filename=p.name)
