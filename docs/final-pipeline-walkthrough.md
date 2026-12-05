@@ -27,7 +27,10 @@ team (Ghassen's) finds the pages, Apertus writes, and every statement is checked
 2. **Three checks run at the same time.**
    - *Rules:* price, EAN, web shop, wind-load calculation → politely declined with a pointer (web shop, Roof Calculator).
    - *Does the product exist?* A SQL lookup: is this code, this length, this variant in the tables? Was it replaced?
-   - *Kev router* (Apertus-8B + LoRA): category, question type, too vague?
+   - *Kev router*: our fine-tuned Apertus-8B (LoRA + pointer heads, `aminechr54/sfs-kev-apertus8b`), **self-hosted on
+     the team's GPU server and reached over an SSH tunnel** (port 8009). One call, about 0.1 s: category, question
+     type, too vague? Two more scope checks with Apertus-8B on the gateway (Jan's tool call, an A/B logprob check)
+     run alongside. If the tunnel is down, the Apertus-70B router on the gateway takes over.
 3. **Choose the path.**
    - Product, length or variant does not exist → **"not documented"** plus the documented range and the nearest
      lengths. This is the trap answer: Nick's questions contain such traps.
@@ -59,7 +62,7 @@ team (Ghassen's) finds the pages, Apertus writes, and every statement is checked
 |---|---|
 | Apertus-v1.5-70B | checks that a page supports each statement; fallback router |
 | Apertus-v1.5-8B | writes statements, English rewrite for search, translation |
-| Apertus-v1.5-8B + our LoRA (Kev) | router |
+| Apertus-v1.5-8B + our LoRA (Kev) | router, self-hosted on the GPU server (SSH tunnel) |
 | BGE-M3 | Ghassen's embeddings |
 | bge-reranker | Ghassen's reranker |
 | Docling (+ OCR) | Ghassen's document reading |
