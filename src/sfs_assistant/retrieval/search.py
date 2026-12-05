@@ -153,6 +153,13 @@ _SECTION_INTENT = (
      ("installation", "tools")),
     (re.compile(r"kombinier|combin|passt|zusammen|compatib|abbinab", re.I), ("combine",)),
 )
+# what the product is for / which surface: the intro on page 1 of its own sheet ("La piastra IF/IG-C-82x40 è per
+# supporti rigidi?" cited the DT-4,8 combination tables instead, C46 SY-138)
+_APPLICATION = re.compile(r"untergr|substrat|support|surface|oberfl|geeignet|suitab|adatt|rigid|starr|"
+                          r"weich|(?<![a-z])soft(?![a-z])|einsatz|anwendung|applica|wofür|what (?:is|are) .{0,30}for", re.I)
+
+
+_MATNO = re.compile(r"material\s?n|materialnum|numero (?:di )?materiale|num[ée]ro (?:de )?mat|n° mat|art\.?-?nr|artikeln|article n", re.I)
 
 
 def _section_pins(text: str, keys: list[str], limit: int = 2) -> list[int]:
@@ -162,20 +169,25 @@ def _section_pins(text: str, keys: list[str], limit: int = 2) -> list[int]:
     wanted = [secs for rx, secs in _SECTION_INTENT if rx.search(text)]
     if len(set(keys)) >= 2:
         wanted.append(("combine",))  # two named products: whether they go together is on their sheets
-    if not wanted:
+    first = len(set(keys)) == 1 and bool(_APPLICATION.search(text))
+    if first and _MATNO.search(text):
+        wanted.append(("product range",))  # "… per supporti rigidi? numero materiale?": both halves
+    if not wanted and not first:
         return []
-    fams = {codes.split(k)[0] or k for k in keys}
+    fams = {codes.split(k)[0] or k for k in keys} | set(keys)  # plates: "IFIGC82X40" is the sheet's whole name
     rows = facts._q(
-        "SELECT p.page_uid, p.section, d.title FROM pages p JOIN docs d ON d.doc_id=p.doc_id "
-        "WHERE d.role='core' AND d.title LIKE 'Product Sheet%' ORDER BY p.page_pdf"
+        "SELECT p.page_uid, p.section, p.page_pdf, d.title FROM pages p JOIN docs d ON d.doc_id=p.doc_id "
+        "WHERE d.role='core' AND d.title LIKE 'Product Sheet%' AND d.title NOT LIKE '%Sarnafast%' ORDER BY p.page_pdf"
     )
     out: list[int] = []
     for r in rows:
-        tks = [codes.key(x) for x in (r["title"] or "").replace("Product Sheet", "").split("/")]  # "<A> / <B>" sheets
+        name = (r["title"] or "").replace("Product Sheet", "")
+        # "<A> / <B>" sheets, and "IF/IG-C-82×40" whose own name has a slash
+        tks = [codes.key(x) for x in name.split(" / ")] + [codes.key(x) for x in name.split("/")]
         if not any(f and tk.startswith(f) and (len(tk) == len(f) or not tk[len(f)].isalnum()) for f in fams for tk in tks):
             continue
         sec = (r["section"] or "").lower()
-        if any(any(s in sec for s in secs) for secs in wanted):
+        if any(any(s in sec for s in secs) for secs in wanted) or (first and r["page_pdf"] == 1):
             out.append(r["page_uid"])
     return out[:limit]
 

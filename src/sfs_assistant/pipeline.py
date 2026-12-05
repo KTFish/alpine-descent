@@ -20,13 +20,14 @@ from .config import FLAGS
 from .core import codes
 from .core import lang as langmod
 from .core import slots as slotmod
-from .core.types import Lang, Result, Slots, StageTrace
+from .core.types import EvidenceItem, Lang, Result, Slots, StageTrace
 from .gates import llm_gate, premise, probes, rules
 from .i18n import conf_line, t
 from .paths import (
     applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, tools, unknown, warranty,
 )
-from .paths import accessory, clband, describe, eta, installation, lineage, newest, pullthrough, systems
+from .paths import accessory, clband, describe, membrane_plate, eta, installation, lineage, newest, pullthrough, systems
+from .paths import guards
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -194,6 +195,8 @@ def _slot_question(qt: str, sl: Slots, pr: premise.PremiseResult, lang: Lang) ->
     return None
 
 
+_FASTENING_WORD = re.compile(r"schraub|befestig|tülle|teller|dübel|anker|screw|fastener|sleeve|plate|anchor|"
+                             r"vis(?![a-z])|douille|plaquette|cheville|fixation|vite|boccol|piastr|tassell", re.I)
 _FITS_WHAT = re.compile(r"(?<![\w])(?:passt|passen|geht|fit|fits|suitable|va bene|adatt|convient|compatible|ok\?)", re.I)
 _FITS_ASK = {
     "de": "Wofür soll sie passen – auf welchen Untergrund und mit welcher Tülle bzw. welchem Teller?",
@@ -302,9 +305,30 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # G3 router: very confident commercial / calculation / third-party (refusal templates attach SQL facts)
         draft = refusal.refusal(g3_cat, q, lang, pr)  # type: ignore[arg-type]
         deterministic = True
+    if draft is None and guards.BRAND.search(q) and (pr.resolved or _FASTENING_WORD.search(q)):
+        # another manufacturer's product with an SFS product: not documented; what the SFS product IS documented with
+        draft = refusal.refusal("third_party_product", q, lang, pr)
+        draft.sentences = [t("foreign_combo", lang)]
+        for r in pr.resolved[:1]:
+            keys = {r.family or r.key, codes.strip_n(r.family or r.key)}
+            rows = [dict(x) for x in facts._q(
+                f"SELECT * FROM combine_with WHERE family_key IN ({','.join('?' * len(keys))}) "
+                "AND partner_type IN ('fastener', 'sleeve', 'stress plate')", tuple(keys))]
+            if rows:
+                src = facts.source_for(rows[0]["doc_id"], rows[0].get("page"), rows[0].get("page_pdf"))
+                lst = ", ".join(dict.fromkeys(x["partner_code"] for x in rows))
+                draft.evidence.append(EvidenceItem(id="E1", kind="row", source=src, table="combine_with", score=1.0,
+                                                   text=f"{rows[0]['family_code']} products to combine with: {lst}"))
+                draft.sentences.append(t("foreign_partners", lang).format(p=rows[0]["family_code"], lst=lst)
+                                       + f" ({src.label}).")
+        deterministic = True
     if draft is None and FLAGS.use_template_path:
         # "Was ist das isoweld Magnetset?": the catalogue's tools list, quoted (FS-X10 flipped in the RAG writer)
         draft = _safe(accessory.accessory_answer, q, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Which plate for an EPDM membrane with isoweld?": the FI-P variant per membrane (fresh questions, 5 Dec)
+        draft = _safe(membrane_plate.membrane_plate_answer, q, pr, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path:
         # "BS-5,5 for timber?": a size the family does not have and no document mentions -> the documented sizes
@@ -484,6 +508,12 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
             # "Welche Schraube für Aquapanel mit 120 mm Dämmung?" was refused (loop round 49): the board lies on a
             # deck, and the deck below decides the fastener
             draft = refusal.clarify(lang, "ask_board_deck")
+        if draft is None and sl.build_up_mm is not None and len(pr.resolved) >= 2 and not pr.issues:
+            # "longueur de vis BS-4,8 … avec plaquette IR-82×40 ?" (fresh questions): no selection table combines the
+            # two; say so with what each one is documented with, instead of a bare "nothing found"
+            pair = _safe(compat.compat_answer, q, pr, lang)
+            if pair is not None and pair.refusal_category == "not_documented":
+                draft = pair
         if draft is None and sl.build_up_mm is not None:
             draft = refusal.not_documented(lang)
         deterministic = draft is not None

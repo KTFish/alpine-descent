@@ -149,7 +149,8 @@ class CodeIndex:
             if fk:
                 found.setdefault(fk, Resolved(surf, fk, fk, None, False, True))
         # bare upper-case family names without a digit ("TIA in Ziegel?", "FI-R-20 Tülle mit TIA?")
-        for m in re.finditer(r"(?<![\w-])[A-Z]{2,4}(?![\w-])", text):
+        # not a letter group glued to a code by "/" ("IF/IG-C-82x40" also resolved "IF" -> IF-70×70, 5 Dec)
+        for m in re.finditer(r"(?<![\w/-])[A-Z]{2,4}(?![\w/-])", text):
             fk = self.unique_family(m.group(0))
             if fk and not any(r.family == fk or r.key.startswith(fk) for r in found.values()):
                 found[fk] = Resolved(m.group(0), fk, fk, None, False, True)

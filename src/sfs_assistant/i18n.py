@@ -56,6 +56,24 @@ T: dict[str, dict[Lang, str]] = {
         "it": "Un dimensionamento al carico del vento per un edificio specifico non può essere ricavato dalla "
         "documentazione di prodotto. Utilizzare il SFS Roof Calculator o il servizio di calcolo SFS.",
     },
+    "foreign_combo": {
+        "de": "Kombinationen mit Produkten anderer Hersteller sind in den SFS-Unterlagen nicht dokumentiert; die "
+        "Produktdatenblätter nennen nur SFS-Kombinationen. Bitte beim jeweiligen Hersteller bzw. beim SFS "
+        "Anwendungstechnik-Support nachfragen.",
+        "en": "Combinations with other manufacturers' products are not documented in the SFS documents; the product "
+        "sheets name SFS combinations only. Please ask the respective manufacturer or SFS technical support.",
+        "fr": "Les combinaisons avec des produits d'autres fabricants ne sont pas documentées dans la documentation SFS ; "
+        "les fiches produit ne citent que des combinaisons SFS. Veuillez contacter le fabricant concerné ou le support "
+        "technique SFS.",
+        "it": "Le combinazioni con prodotti di altri produttori non sono documentate nella documentazione SFS; le schede "
+        "prodotto indicano solo combinazioni SFS. Rivolgersi al rispettivo produttore o al supporto tecnico SFS.",
+    },
+    "foreign_partners": {
+        "de": "Dokumentiert ist {p} mit: {lst}",
+        "en": "{p} is documented with: {lst}",
+        "fr": "{p} est documenté avec : {lst}",
+        "it": "{p} è documentato con: {lst}",
+    },
     "third_party_product": {
         "de": "Das dokumentierte SFS Flachdachsortiment umfasst Befestiger, Tüllen, Lastverteilteller und "
         "Setzwerkzeuge – Dämmstoffe oder Dachbahnen gehören nicht dazu. Bitte den jeweiligen Hersteller kontaktieren.",

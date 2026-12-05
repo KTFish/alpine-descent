@@ -66,6 +66,9 @@ _INTENT = re.compile(
     r"\buse\b|usable|suitable|possible|\binto\b|\bwork|convient|utilis|possible|adatt|usare|utilizz|va bene|"
     # "Kann ich BSA-N-4,8 auf Beton setzen?" (loop round 38 went to RAG and refused)
     r"kann (?:ich|man)|darf (?:ich|man)|can (?:i|you|we|it)\b|puis-je|peut-on|on peut|posso|si può|"
+    # "Le TIA-T25-6,3 est-il compatible avec le béton cellulaire ?" / "Faut-il pré-percer le béton pour la DT-4,8 ?"
+    # went to RAG and were refused (fresh questions, 5 Dec)
+    r"kompatib|compatib|percer|perçage|percage|vorbohr|pre-?drill|preforar|"
     r"marche|fonctionne|funziona|klappt|passt|taugt|\bfit|\bok\?|"
     r"auch (?:für|in|auf)|also (?:for|in|on)|aussi (?:pour|dans|sur)|anche (?:per|in|su)|"  # loop round 68
     r"\b(?:in|für|for|on|pour|dans|per|su)\s+c\d{1,2}/\d{1,3}\b|"  # "DT-4,8 in C8/10?"

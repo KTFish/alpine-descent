@@ -1087,3 +1087,28 @@ def test_self_consistency_backing():
     assert not _backed(a, [Claim(text="FI-Magnetset: Set aus 12 Magneten.", evidence_ids=[])])
     c = Claim(text="Die Magnete kühlen die Lastverteilteller ab.", evidence_ids=[])
     assert _backed(c, [Claim(text="um die Lastverteilteller abzukühlen, Magnete aufstellen", evidence_ids=[])])
+
+
+# --- fresh-question fixes (5 Dec, night) ---
+
+def test_brand_guard_names_other_makers_only():
+    from src.sfs_assistant.paths import guards
+
+    assert guards.BRAND.search("Darf ich Hilti-Schrauben mit RP50n-Tüllen kombinieren?")
+    assert guards.BRAND.search("Can I use EJOT screws with the IR-82x40 plate?")
+    assert not guards.BRAND.search("Sarnafast IF/IG-C-82x40 Materialnummer?")  # SFS private label for Sika
+    assert not guards.BRAND.search("BS-S-4,8 statt BS-4,8 auf Holz?")  # a substitution word is not a brand
+
+
+def test_slash_glued_letters_are_not_a_family():
+    from src.sfs_assistant.gates import premise
+
+    keys = [r.key for r in premise.check("IF/IG-C-82x40 Materialnummer?").resolved]
+    assert keys == ["IFIGC82X40"]  # "IF" no longer resolved to IF-70×70
+
+
+def test_application_question_pins_own_sheet_page_one():
+    from src.sfs_assistant.retrieval import search
+
+    assert search._section_pins("La piastra IF/IG-C-82x40 è per supporti rigidi?", ["IFIGC82X40"])
+    assert not search._section_pins("Wie lang ist die längste BS-6,1?", ["BS6,1"])

@@ -20,3 +20,12 @@ FOREIGN = re.compile(
 
 def foreign(question: str) -> bool:
     return bool(FOREIGN.search(question))
+
+
+# another manufacturer named (not a substitution word, not Sika: SFS makes the Sarnafast private label for Sika).
+# "Darf ich Hilti-Schrauben mit RP50n-Tüllen kombinieren?" asked "which product?" (fresh questions, 5 Dec)
+BRAND = re.compile(
+    r"hilti|würth|wuerth|rawl|ejot|fischer|(?<![a-z])spit(?![a-z])|etanco|faynot|berner|bostik|soprema|bauder|"
+    r"fremd(?:produkt|hersteller|fabrikat)|other brand|another brand|autre marque|altra marca|competitor|konkurren",
+    re.I,
+)
