@@ -143,15 +143,13 @@
   /* ---------- messages */
   .msg-q { align-self:flex-end; background:var(--mist); padding:11px 15px; max-width:80%; white-space:pre-wrap; overflow-wrap:anywhere; font-size:15.5px; animation:in 260ms var(--ease) both; }
   .msg-q .lg { font-family:var(--f-bold); font-weight:700; font-size:11px; background:var(--ink); color:#fff; padding:1px 6px; margin-right:8px; vertical-align:1px; }
-  .card { position:relative; padding-left:20px; animation:in 260ms var(--ease) both; cursor:pointer; }
-  .card::before { content:""; position:absolute; left:0; top:4px; bottom:4px; width:4px; background:var(--ink); transform:scaleY(0); transform-origin:top; transition:transform 260ms var(--ease); }
-  .card.sel::before { transform:scaleY(1); }
+  .card { position:relative; animation:in 260ms var(--ease) both; }
   @keyframes in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
   .pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:22px; align-items:start; }
   .card-top { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--sub); margin-bottom:6px; }
   .card-top b { font-size:12px; color:var(--ink); }
   .card-top .grow { flex:1; }
-  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen { background:#2e9e5b; } .card-top .eng.jakob, .card-top .eng.jakob_std8b { background:#c47f12; }
+  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen, .card-top .eng.ghassen8b { background:#2e9e5b; } .card-top .eng.jakob, .card-top .eng.jakob_std8b { background:#c47f12; }
 
   /* live progress (squares, red = running) */
   .prog { padding:2px 0 4px; }
@@ -249,6 +247,11 @@
   .icon-act { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; color:var(--sub); border:2px solid transparent; transition:color .15s, border-color .15s; }
   .icon-act svg { width:18px; height:18px; }
   .icon-act:hover, .icon-act:focus-visible { color:var(--ink); border-color:var(--ink); }
+  .btn.icon { padding-left:12px; padding-right:12px; } .btn.icon svg { width:20px; height:20px; }
+  @media (hover:hover) {
+    .foot .icon-act { opacity:0; transition:opacity .15s var(--ease), color .15s, border-color .15s; }
+    .card:hover .foot .icon-act, .card:focus-within .foot .icon-act, .card.more-open .foot .icon-act { opacity:1; }
+  }
   body.outdoor .icon-act { width:48px; height:48px; } body.outdoor .icon-act svg { width:24px; height:24px; }
   .langs { display:inline-flex; align-items:center; gap:4px; }
   .langs button { font-family:var(--f-bold); font-weight:700; font-size:11px; padding:0 5px; border:2px solid var(--ink); line-height:16px; }
@@ -282,7 +285,8 @@
   .box::before { content:""; position:absolute; left:0; right:0; bottom:0; height:4px; background:var(--red); transform:scaleX(0); transform-origin:left; transition:transform 250ms var(--ease); z-index:1; }
   .box:focus-within::before { transform:scaleX(1); }
   textarea#q { flex:1; resize:none; border:0; outline:0; background:transparent; font-size:17px; line-height:1.45; padding:13px 2px; max-height:180px; min-height:24px; }
-  textarea#q::placeholder { color:#767676; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  textarea#q::placeholder { color:#767676; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:opacity .3s var(--ease); }
+  textarea#q.ph-out::placeholder { opacity:0; }
   .engine { flex:none; align-self:center; max-width:190px; border:0; border-bottom:2px solid var(--line); background:transparent; font-size:12.5px; color:var(--sub); padding:3px 0; cursor:pointer; }
   .send { font-family:var(--f-bold); font-weight:700; font-size:14px; padding:13px 2px; white-space:nowrap; transition:color 150ms, opacity 150ms; }
   .send:disabled { opacity:.3; cursor:default; }
@@ -398,6 +402,7 @@
 <svg width="0" height="0" style="position:absolute">
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="5"/><rect x="14" y="16" width="7" height="5"/><rect x="3" y="16" width="7" height="5"/><path d="M6.5 8v8M10 18.5h4M6.5 12h8a3 3 0 0 1 3 3v1"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12"/><path d="M5 15H4V4h11v1"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></symbol>
@@ -418,7 +423,7 @@
   <div class="right">
     <button class="btn sm" id="sunBtn" type="button" data-i18n="outdoor" data-i18n-title="outdoorTitle"></button>
     <div class="menu-wrap">
-      <button class="btn sm" id="moreBtn" type="button" aria-haspopup="true" aria-expanded="false"><span data-i18n="more"></span> ▾</button>
+      <button class="btn sm icon" id="moreBtn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="more"><svg class="i"><use href="#i-dots"/></svg></button>
       <div class="menu" id="menu" hidden>
         <button class="mi" id="pipeBtn" type="button" data-i18n-title="pipeTitle">Pipeline</button>
         <button class="mi" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
@@ -427,6 +432,7 @@
             <option value="alpine">Alpine Descent engine</option>
             <option value="jan">Jan · BM25 baseline (8B)</option>
             <option value="ghassen">Ghassen · hybrid + 70B claims</option>
+            <option value="ghassen8b">Ghassen · hybrid + 8B claims</option>
             <option value="jan2">Jan · Kev gate + BM25 (8B)</option>
             <option value="jakob">Jakob · Clef gate + hybrid (8B)</option>
             <option value="jakob_std8b">Jakob · Standard 8B</option>
@@ -489,7 +495,7 @@
         <div class="attach" id="attach" hidden></div>
         <form class="box" id="f">
           <label class="cam" data-i18n-title="camTitle"><svg class="i"><use href="#i-cam"/></svg><input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
-          <textarea id="q" rows="1" data-i18n-ph="placeholder" autocomplete="off" data-i18n-title="send"></textarea>
+          <textarea id="q" rows="1" autocomplete="off" data-i18n-title="send"></textarea>
           <button class="send" id="sendBtn"><span data-i18n="send"></span> →</button>
         </form>
       </div>
@@ -851,7 +857,7 @@ function setLang(l) {
   if (zoom) $('#zFit').textContent = Math.round(zoom * 100) + ' %';
   document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = T()[e.dataset.i18nTitle]; });
   document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = T()[e.dataset.i18nPh]; });
-  if (typeof att !== 'undefined' && att) $('#q').placeholder = T().lbAskPh;
+  if (typeof showPh === 'function') try { showPh(false); } catch { /* before the composer is set up */ }
   document.querySelectorAll('#examples .btn').forEach(e => { e.textContent = T().ex[e.dataset.k]; e.title = exQ(e.dataset.k); });
   liveLists.forEach(ul => ul.querySelectorAll('li[data-k]').forEach(li => { li.querySelector('.lbl').textContent = stepText(li.dataset.kind, li.dataset.k); }));
   if (!selected) { why.className = 'idle'; why.textContent = T().whyIdle; }
@@ -911,10 +917,10 @@ function openSource(s) {
 }
 // ---------- diagram
 let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
-const ENGINE_NAME = { alpine:'Alpine Descent engine', jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims',
+const ENGINE_NAME = { alpine:'Alpine Descent engine', jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
   jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Clef gate + hybrid (8B)', jakob_std8b:'Jakob · Standard 8B' };
 // teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
-const REMOTE = new Set(['ghassen', 'jan2', 'jakob', 'jakob_std8b']);
+const REMOTE = new Set(['ghassen', 'ghassen8b', 'jan2', 'jakob', 'jakob_std8b']);
 const ALL_ENGINES = ['alpine', 'ghassen', 'jan2', 'jakob'];
 // which engine's diagram to show: the selected answer's, else the picker's
 const diagEngine = () => { const e = selected ? selected.engine : $('#engine').value; return e === 'jan' ? 'jan' : 'alpine'; };
@@ -1170,7 +1176,9 @@ function renderAnswer(item, d, qlang, turn) {
   cp.onclick = e => { e.stopPropagation(); navigator.clipboard.writeText(d.answer).then(() => { toast(T().copied); cp.innerHTML = ico('check'); setTimeout(() => { cp.innerHTML = ico('copy'); }, 1500); }, () => toast(T().copyFail)); };
   foot.append(cp);
   const row = el('div', 'more-row'); row.hidden = true;
-  const mb = act(foot, T().more + ' ▾', () => { row.hidden = !row.hidden; mb.textContent = T().more + (row.hidden ? ' ▾' : ' ▴'); });
+  const mb = el('button', 'icon-act'); mb.type = 'button'; mb.title = T().more; mb.setAttribute('aria-label', T().more); mb.setAttribute('aria-expanded', 'false'); mb.innerHTML = ico('dots');
+  mb.onclick = e => { e.stopPropagation(); row.hidden = !row.hidden; mb.setAttribute('aria-expanded', String(!row.hidden)); card.classList.toggle('more-open', !row.hidden); };
+  foot.append(mb);
   row.append(el('span', 'pill', routeLabel(d.route, d.trace, d.engine, d.refusal_category)));
   act(row, T().showPath, () => { showPath(item); openPanel('pipe'); });
   if (turn) act(row, T().card, () => printTurns([turn], T().cardTitle, false));
@@ -1204,7 +1212,6 @@ function makeCard(engine, parent, primary) {
   card.append(top); parent.append(card);
   const first = engine === 'jan' ? 'JQ' : 'Q';
   const item = { card, engine, path: null, trace: [], live: { seen: [first], last: [first] } };
-  card.onclick = (e) => { if (e.target.closest('button, a, details, input, select, form')) return; showPath(item); if (app.classList.contains('open')) openPanel('pipe'); };
   if (primary) showPath(item);
   return { item, clock };
 }
@@ -1444,7 +1451,7 @@ function renderLabelTurn(turn) {
 let att = null;   // { src, thumb, file, r, err, ms, done }
 function renderAttach() {
   const box = $('#attach'); box.replaceChildren(); box.hidden = !att;
-  qi.placeholder = att ? T().lbAskPh : T().placeholder;
+  showPh(false);
   if (!att) return;
   const img = el('img'); img.src = att.thumb; img.alt = T().lbWord; img.onclick = () => openViewer(att.src, 'img', T().lbWord, '');
   const st = el('span', 'st');
@@ -1543,6 +1550,27 @@ const exQ = k => EXAMPLES[k][lang] || EXAMPLES[k].en;
 Object.keys(EXAMPLES).forEach(k => { const b = el('button', 'btn'); b.type = 'button'; b.dataset.k = k;
   b.onclick = () => send(exQ(k), { noCtx: true }); $('#examples').append(b); });
 
+// the empty input shows a different example question every 5 s
+const PH = {
+  en: ['Can I use the BS-6,1 on wood?', 'Which sleeve fits the TI-T25-6,3 on concrete?', 'Which fastener for steel deck with 160 mm insulation?', 'Is there a DT-14-4,8x51?',
+       'What is article number 2155075?', 'What is the difference between isofast and isotak?', 'Which lengths does the TS-5,2 come in?', 'Which stress plate goes with the IR2-4,8?',
+       'How many pieces are in a box of BS-4,8×80?', 'Which fastener for aerated concrete?', 'Which sleeve for 200 mm insulation on concrete?', 'Can I use the RP50 on hardboard?'],
+  de: ['Passt die BS-6,1 auf Holz?', 'Welche Tülle passt zur TI-T25-6,3 auf Beton?', 'Welche Schraube für Stahltrapez bei 160 mm Dämmung?', 'Gibt es die DT-14-4,8x51?',
+       'Was ist Artikelnummer 2155075?', 'Was ist der Unterschied zwischen isofast und isotak?', 'Welche Längen gibt es von der TS-5,2?', 'Welcher Teller passt zur IR2-4,8?',
+       'Wie viele Stück sind in einer Packung BS-4,8×80?', 'Welche Befestigung für Porenbeton?', 'Welche Tülle bei 200 mm Dämmung auf Beton?', 'Passt die RP50 auf Hartfaserplatte?'],
+  fr: ['La BS-6,1 convient-elle pour le bois ?', 'Quelle douille pour la TI-T25-6,3 sur béton ?', 'Quelle fixation pour bac acier avec 160 mm d’isolant ?', 'La DT-14-4,8x51 existe-t-elle ?',
+       'Qu’est-ce que l’article 2155075 ?', 'Quelle différence entre isofast et isotak ?', 'Quelles longueurs pour la TS-5,2 ?', 'Quelle plaquette pour l’IR2-4,8 ?',
+       'Combien de pièces par boîte de BS-4,8×80 ?', 'Quelle fixation pour le béton cellulaire ?', 'Quelle douille pour 200 mm d’isolant sur béton ?', 'La RP50 convient-elle sur panneau dur ?'],
+  it: ['La BS-6,1 va bene sul legno?', 'Quale boccola per la TI-T25-6,3 su calcestruzzo?', 'Quale fissaggio per lamiera grecata con 160 mm di isolante?', 'Esiste la DT-14-4,8x51?',
+       'Che cos’è l’articolo 2155075?', 'Differenza tra isofast e isotak?', 'Quali lunghezze per la TS-5,2?', 'Quale piastrina per la IR2-4,8?',
+       'Quanti pezzi in una confezione di BS-4,8×80?', 'Quale fissaggio per calcestruzzo cellulare?', 'Quale boccola per 200 mm di isolante su calcestruzzo?', 'La RP50 va bene su pannello duro?'],
+};
+let phI = 0;
+function showPh(next) { const L = PH[lang] || PH.en; if (next) phI = (phI + 1) % L.length; qi.placeholder = att ? T().lbAskPh : L[phI % L.length]; }
+setInterval(() => {
+  if (att || qi.value || document.hidden) return;
+  qi.classList.add('ph-out'); setTimeout(() => { showPh(true); qi.classList.remove('ph-out'); }, 300);
+}, 5000);
 function autosize() { qi.style.height = 'auto'; qi.style.height = Math.min(qi.scrollHeight, 180) + 'px'; }
 qi.addEventListener('input', autosize);
 qi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } });
