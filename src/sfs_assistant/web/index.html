@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -151,7 +151,7 @@
   .card-top { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--sub); margin-bottom:6px; }
   .card-top b { font-size:12px; color:var(--ink); }
   .card-top .grow { flex:1; }
-  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen { background:#2e9e5b; } .card-top .eng.jakob { background:#c47f12; }
+  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen { background:#2e9e5b; } .card-top .eng.jakob, .card-top .eng.jakob_std8b { background:#c47f12; }
 
   /* live progress (squares, red = running) */
   .prog { padding:2px 0 4px; }
@@ -183,14 +183,15 @@
   .ask svg { display:none; }
   .card.refuse .body { background:var(--mist); border-left:4px solid var(--ink); padding:12px 16px; }
   .card.refuse .body p:last-child { margin-bottom:0; }
-  .cite { display:inline-flex; align-items:stretch; gap:6px; vertical-align:1px; margin:1px 2px; padding:0 8px 0 0; border:2px solid var(--ink); background:var(--paper);
-          min-height:24px; max-width:100%; text-align:left; font-size:12px; line-height:20px; color:var(--ink);
+  .cite { display:inline-flex; align-items:stretch; vertical-align:1px; margin:1px 2px; padding:0; border:2px solid var(--ink); background:var(--paper);
+          min-height:22px; max-width:100%; text-align:left; font-size:12px; line-height:20px; color:var(--ink);
           transition:border-color 150ms var(--ease), background-color 150ms var(--ease), transform 120ms var(--ease); }
   .cite b { flex:none; display:flex; align-items:center; background:var(--ink); color:#fff; padding:0 6px; transition:background-color 150ms var(--ease); }
   .cite > span { padding:1px 0; overflow-wrap:anywhere; }
   .cite:active { transform:scale(.97); }
   @media (hover:hover) { button.cite:hover { border-color:var(--red); } button.cite:hover b { background:var(--red); } }
-  .cite.more { padding:0 7px; font-family:var(--f-bold); font-weight:700; font-size:12px; cursor:pointer; }
+  .cite.hl { border-color:var(--red); } .cite.hl b { background:var(--red); }
+  .cite + .cite { margin-left:0; }
   .cite.nolink { cursor:default; border-color:var(--line); } .cite.nolink b { background:var(--mute); }
 
   /* tap answers to a follow-up question */
@@ -227,6 +228,7 @@
   .src .d { font-size:12px; color:var(--sub); }
   .src.nolink { cursor:default; }
   @media (hover:hover) { button.src:hover { border-top-color:var(--red); } button.src:hover .n { background:var(--red); border-color:var(--red); color:#fff; } button.src:hover .t::after { transform:translateX(4px); } }
+  .src.hl { background:var(--mist); } .src.hl .n { background:var(--red); border-color:var(--red); color:#fff; } .src.hl .t { text-decoration:underline; text-underline-offset:3px; }
 
   /* meta line */
   .foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; font-size:13px; color:var(--sub); }
@@ -244,6 +246,10 @@
   .act { font-size:13px; color:var(--sub); text-decoration:underline; text-underline-offset:3px; padding:2px 2px; display:inline-flex; align-items:center; gap:5px; }
   .act svg { display:none; }
   .act:hover { color:var(--ink); }
+  .icon-act { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; color:var(--sub); border:2px solid transparent; transition:color .15s, border-color .15s; }
+  .icon-act svg { width:18px; height:18px; }
+  .icon-act:hover, .icon-act:focus-visible { color:var(--ink); border-color:var(--ink); }
+  body.outdoor .icon-act { width:48px; height:48px; } body.outdoor .icon-act svg { width:24px; height:24px; }
   .langs { display:inline-flex; align-items:center; gap:4px; }
   .langs button { font-family:var(--f-bold); font-weight:700; font-size:11px; padding:0 5px; border:2px solid var(--ink); line-height:16px; }
   .langs button:hover { background:var(--ink); color:#fff; }
@@ -411,7 +417,8 @@
             <option value="jan">Jan · BM25 baseline (8B)</option>
             <option value="ghassen">Ghassen · hybrid + 70B claims</option>
             <option value="jan2">Jan · Kev gate + BM25 (8B)</option>
-            <option value="jakob">Jakob · Standard 8B</option>
+            <option value="jakob">Jakob · Clef gate + hybrid (8B)</option>
+            <option value="jakob_std8b">Jakob · Standard 8B</option>
             <option value="compare" data-i18n="engCompare"></option>
             <option value="compare_all">Compare all pipelines</option>
           </select></label>
@@ -422,7 +429,7 @@
 </header>
 
 <div class="app" id="app">
-  <aside id="sites" aria-label="Baustellen">
+  <aside id="sites" aria-label="Job sites">
     <h3 class="headline" data-i18n="sites"></h3>
     <div class="sitelist" id="sitelist"></div>
     <form class="newsite" id="newsite" hidden>
@@ -430,7 +437,6 @@
       <div><button class="btn sm dark" type="submit" data-i18n="create"></button> <button class="linkish" type="button" id="siteCancel" data-i18n="cancel"></button></div>
     </form>
     <button class="btn sm" id="addSite" type="button" data-i18n="newSite"></button>
-    <div class="sitenote" data-i18n="localNote"></div>
   </aside>
 
   <main id="chat">
@@ -474,7 +480,6 @@
           <textarea id="q" rows="1" data-i18n-ph="placeholder" autocomplete="off" data-i18n-title="send"></textarea>
           <button class="send" id="sendBtn"><span data-i18n="send"></span> →</button>
         </form>
-        <div class="hint" data-i18n="footHint"></div>
       </div>
     </div>
   </main>
@@ -640,7 +645,7 @@ const I18N = {
           fail:'Nessuna risposta: la richiesta non è riuscita.', clr:'Manca un dato → domanda di chiarimento invece di indovinare', rule:r => `Regola G1: «${r}»`, router:(c, p) => `Router G3: ${c} (p = ${p})`, off:'fuori tema' },
   },
 };
-let lang = 'de';
+let lang = 'en';
 const liveLists = new Set();   // step lists of the answers that are streaming
 const T = () => I18N[lang];
 
@@ -828,13 +833,13 @@ function confirmClick(btn, sureText, action) {
 
 // ---------- language
 function setLang(l) {
-  if (!I18N[l]) l = 'de';
+  if (!I18N[l]) l = 'en';
   const changed = l !== lang; lang = l; document.documentElement.lang = l;
   document.querySelectorAll('[data-i18n]').forEach(e => { if (!e.dataset.armed) e.textContent = T()[e.dataset.i18n]; });
   if (zoom) $('#zFit').textContent = Math.round(zoom * 100) + ' %';
   document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = T()[e.dataset.i18nTitle]; });
   document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = T()[e.dataset.i18nPh]; });
-  document.querySelectorAll('#examples .btn').forEach(e => { e.textContent = T().ex[e.dataset.k]; });
+  document.querySelectorAll('#examples .btn').forEach(e => { e.textContent = T().ex[e.dataset.k]; e.title = exQ(e.dataset.k); });
   liveLists.forEach(ul => ul.querySelectorAll('li[data-k]').forEach(li => { li.querySelector('.lbl').textContent = stepText(li.dataset.kind, li.dataset.k); }));
   if (!selected) { why.className = 'idle'; why.textContent = T().whyIdle; }
   else if (selected.path) showPath(selected);
@@ -894,9 +899,9 @@ function openSource(s) {
 // ---------- diagram
 let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
 const ENGINE_NAME = { alpine:'Alpine Descent engine', jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims',
-  jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Standard 8B' };
+  jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Clef gate + hybrid (8B)', jakob_std8b:'Jakob · Standard 8B' };
 // teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
-const REMOTE = new Set(['ghassen', 'jan2', 'jakob']);
+const REMOTE = new Set(['ghassen', 'jan2', 'jakob', 'jakob_std8b']);
 const ALL_ENGINES = ['alpine', 'ghassen', 'jan2', 'jakob'];
 // which engine's diagram to show: the selected answer's, else the picker's
 const diagEngine = () => { const e = selected ? selected.engine : $('#engine').value; return e === 'jan' ? 'jan' : 'alpine'; };
@@ -1043,19 +1048,14 @@ function inline(text, sources) {
     tok[k] = t;
   }
   const frag = document.createDocumentFragment();
+  // only the source number in the text; document and page are in the source list below (hovering one marks the other)
   const chip = t => { const c = el(t.s.path ? 'button' : 'span', 'cite' + (t.s.path ? '' : ' nolink'));
-    c.append(el('b', null, String(t.i + 1)), el('span', null, t.s.label)); c.title = t.s.path ? T().citeTitle : t.s.label;
-    if (t.s.path) c.onclick = e => { e.stopPropagation(); openSource(t.s); };
+    c.append(el('b', null, String(t.i + 1))); c.dataset.src = t.i; c.title = t.s.label;
+    c.setAttribute('aria-label', `${T().source} ${t.i + 1}: ${t.s.label}`);
+    if (t.s.path) { c.type = 'button'; c.onclick = e => { e.stopPropagation(); openSource(t.s); }; }
     return c; };
-  // several sources for one statement: show two, the rest behind "+N" (all are listed under "Quellen" too)
   let run = [];
-  const flush = () => {
-    run.slice(0, 2).forEach(t => frag.append(chip(t)));
-    const rest = run.slice(2);
-    if (rest.length) { const m = el('button', 'cite more', '+' + rest.length); m.type = 'button'; m.title = rest.map(t => t.s.label).join(' · ');
-      m.onclick = e => { e.stopPropagation(); m.replaceWith(...rest.map(chip)); }; frag.append(m); }
-    run = [];
-  };
+  const flush = () => { run.forEach(t => frag.append(chip(t))); run = []; };
   tok.forEach((t, k) => {
     if (typeof t !== 'string') { run.push(t); return; }
     if (run.length && !t.trim() && k + 1 < tok.length && typeof tok[k + 1] !== 'string') return;   // space between two chips
@@ -1138,17 +1138,24 @@ function renderAnswer(item, d, qlang, turn) {
       const b = el(s.path ? 'button' : 'div', 'src' + (s.path ? '' : ' nolink'));
       const k = s.path ? kindOf(s.path) : null, txt = el('div');
       txt.append(el('div', 't', s.label), el('div', 'd', [s.doc_date ? T().asOf + ' ' + s.doc_date : null, s.version, k === 'pdf' && s.page_pdf ? 'PDF ' + T().page + ' ' + s.page_pdf : (k === 'img' ? T().img : null)].filter(Boolean).join(' · ')));
-      b.append(el('span', 'n', String(i + 1)), txt);
+      b.append(el('span', 'n', String(i + 1)), txt); b.dataset.src = i;
       if (s.path) b.onclick = e => { e.stopPropagation(); openSource(s); };
       list.append(b);
     });
     box.append(list); card.append(box);
+    const mark = (e, on) => { const t = e.target.closest('[data-src]'); if (!t || (!on && t.contains(e.relatedTarget))) return;
+      card.querySelectorAll(`[data-src="${t.dataset.src}"]`).forEach(x => x.classList.toggle('hl', on)); };
+    card.addEventListener('mouseover', e => mark(e, true)); card.addEventListener('mouseout', e => mark(e, false));
+    card.addEventListener('focusin', e => mark(e, true)); card.addEventListener('focusout', e => mark(e, false));
   }
   const foot = el('div', 'foot'), [cl, cv] = CONF[qlang] || CONF.en;
   foot.append(el('span', 'conf ' + (d.confidence || 'none'), d.confidence ? `${cl}: ${cv[d.confidence] || d.confidence}` : T().noConf));
   const tm = el('span', 'pill num', d.duration_s.toFixed(2) + ' s'); tm.title = T().durTitle; foot.append(tm, el('span', 'grow'));
   const act = (parent, label, fn) => { const b = el('button', 'act', label); b.type = 'button'; b.onclick = e => { e.stopPropagation(); fn(b); }; parent.append(b); return b; };
-  act(foot, T().copy, () => navigator.clipboard.writeText(d.answer).then(() => toast(T().copied), () => toast(T().copyFail)));
+  const cp = el('button', 'icon-act'), ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+  cp.type = 'button'; cp.title = T().copy; cp.setAttribute('aria-label', T().copy); cp.innerHTML = ico('copy');
+  cp.onclick = e => { e.stopPropagation(); navigator.clipboard.writeText(d.answer).then(() => { toast(T().copied); cp.innerHTML = ico('check'); setTimeout(() => { cp.innerHTML = ico('copy'); }, 1500); }, () => toast(T().copyFail)); };
+  foot.append(cp);
   const row = el('div', 'more-row'); row.hidden = true;
   const mb = act(foot, T().more + ' ▾', () => { row.hidden = !row.hidden; mb.textContent = T().more + (row.hidden ? ' ▾' : ' ▴'); });
   row.append(el('span', 'pill', routeLabel(d.route, d.trace, d.engine, d.refusal_category)));
@@ -1477,14 +1484,15 @@ $('#reportBtn').onclick = () => printTurns(site().turns, T().reportTitle, true);
 
 // ---------- chat
 const log = $('#log'), f = $('#f'), qi = $('#q'), sc = $('#scroll'), sendBtn = $('#sendBtn'), hero = $('#hero');
-const EXAMPLES = [   // a picture answer, an ask-back, a trap and a refusal
-  ['pic', 'Welche Tülle für BS-4,8 auf Stahltrapezblech bei 160 mm?'],
-  ['sel', 'Welche Tülle passt zur TI-T25-6,3 auf Beton?'],
-  ['trap', 'Gibt es die DT-14-4,8x51?'],
-  ['price', 'Was kostet die BS-6,1×100 pro 100 Stück?'],
-];
-EXAMPLES.forEach(([k, q]) => { const b = el('button', 'btn'); b.type = 'button'; b.dataset.k = k; b.title = q;
-  b.onclick = () => send(q, { noCtx: true }); $('#examples').append(b); });
+const EXAMPLES = {   // a picture answer, an ask-back, a trap and a refusal; asked in the UI language (FR/IT: English)
+  pic: { de: 'Welche Tülle für BS-4,8 auf Stahltrapezblech bei 160 mm?', en: 'Which sleeve for BS-4,8 on steel deck at 160 mm?' },
+  sel: { de: 'Welche Tülle passt zur TI-T25-6,3 auf Beton?', en: 'Which sleeve fits the TI-T25-6,3 on concrete?' },
+  trap: { de: 'Gibt es die DT-14-4,8x51?', en: 'Is there a DT-14-4,8x51?' },
+  price: { de: 'Was kostet die BS-6,1×100 pro 100 Stück?', en: 'How much does the BS-6,1×100 cost per 100 pieces?' },
+};
+const exQ = k => EXAMPLES[k][lang] || EXAMPLES[k].en;
+Object.keys(EXAMPLES).forEach(k => { const b = el('button', 'btn'); b.type = 'button'; b.dataset.k = k;
+  b.onclick = () => send(exQ(k), { noCtx: true }); $('#examples').append(b); });
 
 function autosize() { qi.style.height = 'auto'; qi.style.height = Math.min(qi.scrollHeight, 180) + 'px'; }
 qi.addEventListener('input', autosize);
@@ -1552,7 +1560,7 @@ $('#demoBtn').onclick = () => { demo = !demo; localStorage.setItem('ad-demo', de
 let outdoor = localStorage.getItem('ad-outdoor') === '1';
 function syncOutdoor() { document.body.classList.toggle('outdoor', outdoor); $('#sunBtn').classList.toggle('on', outdoor); }
 $('#sunBtn').onclick = () => { outdoor = !outdoor; localStorage.setItem('ad-outdoor', outdoor ? '1' : '0'); syncOutdoor(); };
-syncOutdoor(); syncDemo(); setLang('de'); renderSite();
+syncOutdoor(); syncDemo(); setLang('en'); renderSite();
 if (demo && wide()) openPanel('pipe');
 qi.focus();
 </script>
