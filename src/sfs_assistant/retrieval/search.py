@@ -5,6 +5,7 @@ fused with reciprocal rank fusion, then a doc-role prior and newest-wins demotio
 from __future__ import annotations
 
 import json
+import time
 import logging
 import os
 import re
@@ -201,10 +202,15 @@ GHASSEN_TIMEOUT_S = float(os.getenv("SFS_GHASSEN_RETRIEVE_TIMEOUT_S", "3"))
 _by_file: dict[str, list[str]] | None = None
 
 
+_ghassen_down_until = 0.0
+
+
 def _ghassen_pages(question: str) -> list[int]:
     """Ghassen's ranked (file, physical page) hits mapped onto our page_uids. [] when his service is down, slow or
     finds nothing: the other lists carry on alone."""
-    global _by_file
+    global _by_file, _ghassen_down_until
+    if time.monotonic() < _ghassen_down_until:  # failed recently: do not wait on a dead tunnel for every question
+        return []
     try:
         body = json.dumps({"question": question}).encode("utf-8")
         req = urllib.request.Request(GHASSEN_URL, data=body, headers={"Content-Type": "application/json"})
@@ -212,6 +218,7 @@ def _ghassen_pages(question: str) -> list[int]:
             hits = json.loads(r.read().decode("utf-8")).get("hits") or []
     except Exception as exc:  # noqa: BLE001
         log.info("ghassen retriever unavailable: %s", exc)
+        _ghassen_down_until = time.monotonic() + 60.0
         return []
     if _by_file is None:
         _by_file = defaultdict(list)

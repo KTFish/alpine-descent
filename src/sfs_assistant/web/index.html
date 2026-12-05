@@ -459,7 +459,7 @@
         <button class="mi" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
         <label class="mi"><span data-i18n="engineLbl"></span>
           <select id="engine" class="engine" data-i18n-title="engineTitle">
-            <option value="alpine">Final pipeline · Amine's + fixes from Jakob's benchmark</option>
+            <option value="alpine">Final pipeline · Amine + Ghassen's retrieval + Jakob's fixes</option>
             <option value="amine">Amine · SQL templates + Kev router + 8B claims (before the fixes)</option>
             <option value="jan">Jan · BM25 baseline (8B)</option>
             <option value="ghassen">Ghassen · hybrid + 70B claims</option>
@@ -712,11 +712,13 @@ const DIAGRAM_DE = `flowchart TD
   RT -->|"„gibt's die noch?“ + Eintrag in Ersetzt-Tabelle"| AV["Verfügbarkeit aus SQL<br/>ersetzt / umbenannt / gestrichen<br/>mit Datum, Dokument, Seite"]
   RT -->|"Garantie für Produkt X"| WAR["Garantie aus SQL<br/>Garantiedokumente des Produkts"]
   RT -->|"Preis · Shop · Windlast · fremd"| REF["Begründete Ablehnung<br/>+ Verweis (Webshop, Roof Calculator)"]
-  RT -->|"Code / Länge / Variante (-B) existiert nicht"| PREM["Fallen-Antwort aus SQL · „nicht dokumentiert“<br/>dokumentierte Spanne + nächste Längen"]
+  RT -->|"Code / Länge / Variante (-B) existiert nicht<br/>(auch „RP75 in 380“)"| PREM["Fallen-Antwort aus SQL · „nicht dokumentiert“<br/>dokumentierte Spanne + nächste Längen"]
   RT -->|"Produkt / Untergrund / Aufbau erkannt · Mat.-Nr. · Längen"| TPL["SQL-Vorlagen (deterministisch)<br/>Auswahl: CL → Tülle + Befestiger (inkl. Bimsbeton)<br/>rückwärts: Tülle → Befestiger / CL · Paar in Tabellen<br/>Untergrund: Dicke · Setztiefe · Vorbohren<br/>Kombinationen · Katalogwerte ohne Datenblatt<br/>Mat.-Nr. · Längen · VPE · Hartplatte<br/>Bedingung der Frage nicht in der Tabelle<br/>(Plattendicke, Bahndicke) → nicht dokumentiert"]
   RT -->|"vage · „diese Schraube“ · Produkt / Untergrund / Aufbau fehlt"| CLR["Rückfrage"]
-  RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>+ ETA / DoP / Garantie-Dokumente, wenn gefragt<br/>RRF · neueste Version gewinnt · Top 8"]
+  RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>+ ETA / DoP / Garantie-Dokumente, wenn gefragt<br/>+ Ghassens Liste: BM25 + BGE-M3 + bge-reranker auf seinem Index (Gewicht 2)<br/>RRF · neueste Version gewinnt · Top 8"]
   RW -.-> RET
+  GHI[("Ghassens Ingestion + Index<br/>Docling + OCR · Tabellenzeilen als Chunks · Duplikate entfernt<br/>neueste Version gewinnt · BGE-M3-Vektoren<br/>Embedder + Reranker auf dem GPU-Server<br/>nicht erreichbar → nur unsere Suche")] -.-> RET
+  class GHI aux
   RET --> GEN["Aussagen schreiben · Apertus-8B<br/>JSON: Text, Quelle, Zitat"]
   GEN --> VER["Prüfen je Aussage<br/>Zitat passt · Zahlen / Codes in Quelle<br/>Stützt die Quelle? · Apertus-70B (bei Fehler: verwerfen)"]
   VER --> GRD["Wächter nach der Suche<br/>Abdichtung · Untergrund · Eigenschaft · Marke<br/>passt die Aussage zur Frage?"]
@@ -745,11 +747,13 @@ const DIAGRAM_EN = `flowchart TD
   RT -->|"“still available?” + entry in replaced table"| AV["Availability from SQL<br/>replaced / renamed / discontinued<br/>with date, document, page"]
   RT -->|"warranty for product X"| WAR["Warranty from SQL<br/>the product's warranty documents"]
   RT -->|"price · shop · wind load · third-party"| REF["Reasoned refusal<br/>+ pointer (web shop, Roof Calculator)"]
-  RT -->|"code / length / variant (-B) does not exist"| PREM["Trap answer from SQL · “not documented”<br/>documented range + nearest lengths"]
+  RT -->|"code / length / variant (-B) does not exist<br/>(also “RP75 in 380”)"| PREM["Trap answer from SQL · “not documented”<br/>documented range + nearest lengths"]
   RT -->|"product / substrate / build-up recognised · mat. no. · lengths"| TPL["SQL templates (deterministic)<br/>selection: CL → sleeve + fastener (incl. pumice concrete)<br/>reverse: sleeve → fasteners / CL · pair in tables<br/>substrate: thickness · setting depth · pre-drilling<br/>combinations · catalogue values without a sheet<br/>mat. no. · lengths · PU · hardboard<br/>a condition of the question not in the table<br/>(board thickness, membrane thickness) → not documented"]
   RT -->|"vague · “this screw” · product / substrate / build-up missing"| CLR["Follow-up question"]
-  RT -->|"everything else"| RET["Search<br/>product pages + BM25 (question + EN)<br/>+ ETA / DoP / warranty documents when asked<br/>RRF · newest version wins · top 8"]
+  RT -->|"everything else"| RET["Search<br/>product pages + BM25 (question + EN)<br/>+ ETA / DoP / warranty documents when asked<br/>+ Ghassen's list: BM25 + BGE-M3 + bge-reranker on his index (weight 2)<br/>RRF · newest version wins · top 8"]
   RW -.-> RET
+  GHI[("Ghassen's ingestion + index<br/>Docling + OCR · table rows as chunks · duplicates removed<br/>newest version wins · BGE-M3 vectors<br/>embedder + reranker on the GPU node<br/>unreachable → our search alone")] -.-> RET
+  class GHI aux
   RET --> GEN["Write statements · Apertus-8B<br/>JSON: text, source, quote"]
   GEN --> VER["Check each statement<br/>quote matches · numbers / codes in source<br/>does the source support it? · Apertus-70B (on failure: drop)"]
   VER --> GRD["Guards after search<br/>membrane · substrate · property · brand<br/>does the statement fit the question?"]
@@ -855,7 +859,8 @@ const DIAGRAMS = {
   jan2: () => DIAGRAM_JAN2, jan_fields: () => DIAGRAM_JAN2, jakob: () => DIAGRAM_JAKOB, jakob_std8b: () => DIAGRAM_JAKOB_STD,
   // ours before the constraint fixes (5 Dec, 84b8826): the final diagram without the new checks
   amine: () => (diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN).replace('<br/>a condition of the question not in the table<br/>(board thickness, membrane thickness) → not documented', '').replace('<br/>Bedingung der Frage nicht in der Tabelle<br/>(Plattendicke, Bahndicke) → nicht dokumentiert', '')
-    .replace(' / variant (-B)', '').replace(' / Variante (-B)', ''),
+    .replace(' / variant (-B)', '').replace(' / Variante (-B)', '').replace('<br/>(also “RP75 in 380”)', '').replace('<br/>(auch „RP75 in 380“)', '')
+    .replace("<br/>+ Ghassen's list: BM25 + BGE-M3 + bge-reranker on his index (weight 2)", '').replace('<br/>+ Ghassens Liste: BM25 + BGE-M3 + bge-reranker auf seinem Index (Gewicht 2)', '').replace('  GHI[("Ghassen\'s ingestion + index<br/>Docling + OCR · table rows as chunks · duplicates removed<br/>newest version wins · BGE-M3 vectors<br/>embedder + reranker on the GPU node<br/>unreachable → our search alone")] -.-> RET\n  class GHI aux\n', '').replace('  GHI[("Ghassens Ingestion + Index<br/>Docling + OCR · Tabellenzeilen als Chunks · Duplikate entfernt<br/>neueste Version gewinnt · BGE-M3-Vektoren<br/>Embedder + Reranker auf dem GPU-Server<br/>nicht erreichbar → nur unsere Suche")] -.-> RET\n  class GHI aux\n', ''),
 };
 const CLASSDEF = {
   dark:  `\n  classDef llm fill:#2a2346,stroke:#a594ff,color:#ece9ff\n  classDef sql fill:#16322a,stroke:#3ccf91,color:#dcf7ea\n  classDef aux fill:#3a2a12,stroke:#f0a030,color:#fde9c8\n`,
@@ -1124,7 +1129,7 @@ function openSource(s) {
 }
 // ---------- diagram
 let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
-const ENGINE_NAME = { alpine:"Final pipeline · Amine's + fixes from Jakob's benchmark", amine:'Amine · SQL templates + Kev router + 8B claims (before the fixes)', jan_fields:"Jan · Kev gate + BM25 on Jakob's DB (8B)", jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
+const ENGINE_NAME = { alpine:"Final pipeline · Amine's gates + templates, Ghassen's ingestion + retrieval, fixes from Jakob's benchmark", amine:'Amine · SQL templates + Kev router + 8B claims (before the fixes)', jan_fields:"Jan · Kev gate + BM25 on Jakob's DB (8B)", jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
   jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Clef gate + hybrid (8B)', jakob_std8b:'Jakob · Standard 8B' };
 // teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
 const REMOTE = new Set(['amine', 'ghassen', 'ghassen8b', 'jan2', 'jan_fields', 'jakob', 'jakob_std8b']);

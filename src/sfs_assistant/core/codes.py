@@ -121,6 +121,7 @@ class CodeIndex:
         """Find known product codes/families mentioned in text. Longest match wins; unknown codes that
         look like a known family + length are reported with exists=False (premise check)."""
         found: dict[str, Resolved] = {}
+        text = self._length_words(text)
         for surf in candidates(text):
             # "BS-6,1 300 mm": a space before the length reads as one number ("BS6,1300"); a code whose family ends in
             # a diameter + space + 2-4 digits is family × length (product bench: "BS-6,1 300 mm Materialnummer?" refused)
@@ -170,6 +171,20 @@ class CodeIndex:
             if fk and not any(r.family == fk or r.key.startswith(fk) for r in found.values()):
                 found[fk] = Resolved(m.group(0), fk, fk, None, False, True)
         return list(found.values())
+
+    # "RP75 Tülle in 380", "RP75 sleeve length 380": a family, an optional product word, then "in" / a length word and a
+    # number. Read as family×length so the premise check runs (config C answered SY-091 from retrieval, 5 Dec).
+    _LEN_WORDS = re.compile(
+        r"(?<![\w-])([A-Za-z]{1,6}-?\d{1,3}(?:[.,]\d{1,2})?n?)"
+        r"((?:\s+(?:Tülle|Tüllen|Hülse|sleeve|sleeves|douille|douilles|bussola|bussole))?"
+        r"\s+(?:in|in der Länge|Länge|length|of length|longueur|lunghezza|L\s?=?)\s*)(\d{2,4})(?![\d,.×xX%°])"
+    )
+
+    def _length_words(self, text: str) -> str:
+        def sub(m: re.Match[str]) -> str:
+            fam = split(key(f"{m.group(1)}x{m.group(3)}"))[0]
+            return f"{m.group(1)}×{m.group(3)}{m.group(2).rstrip()} " if fam in self.families or strip_n(fam) in self.families else m.group(0)
+        return self._LEN_WORDS.sub(sub, clean(text))
 
     def unique_family(self, surface: str) -> str | None:
         """The one family whose display code starts with '<surface>-' (TIA -> TIA-T25-6,3, TI-T25 -> TI-T25-6,3);

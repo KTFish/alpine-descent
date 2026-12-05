@@ -38,7 +38,8 @@ class Flags:
     # Ghassen's hybrid retriever (docling index, BGE-M3 + bge-reranker) as one more RRF list in our RAG search; his
     # service's /retrieve (engines/services/ghassen_service.py). Our search alone when it is unreachable.
     # Cross-pipeline benchmark: R@1 63/87 vs ours 29/87 on Jakob's gold pages (docs/cross-pipeline-results.md).
-    ghassen_retriever: bool = False
+    # On in the final pipeline (5 Dec 13:00): Ghassen's ingestion + retrieval behind our gates and templates.
+    ghassen_retriever: bool = True
     verify_8b_support: bool = True
     verify_70b_downgrade: bool = True
     support_prompt_v1: bool = False  # ablation: old lenient support prompt
