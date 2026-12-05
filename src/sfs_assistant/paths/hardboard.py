@@ -88,6 +88,13 @@ def hardboard_answer(question: str, sl: Slots, lang: Lang) -> Draft | None:
         rows = [r for r in rows if SYSTEM_KEY.get(sl.system, "") in (r["system"] or "").lower()]
         if not rows:
             return None
+    # isoweld has two variants on these sheets: "full metal(lic)" vs "sleeve" named -> only that one (C37 SY-159: a
+    # "full metal" question also got the sleeve row, which reads as a contradiction)
+    variant = ("full metallic" if re.search(r"full\s*metal|vollmetall|tout\s*m[ée]tal|completamente\s*metall|"
+                                            r"tutto\s*metallo", question, re.I)
+               else "sleeve" if re.search(r"sleeve|tülle|hülse|douille|boccol|\btulle", question, re.I) else None)
+    if variant:
+        rows = [r for r in rows if variant in (r["system"] or "").lower()] or rows
     t = _thickness(question)
     tf = float(t.replace(",", ".")) if t else None
     covers = {r["cover_mm"] for r in rows if r["cover_mm"] not in (None, "-")}

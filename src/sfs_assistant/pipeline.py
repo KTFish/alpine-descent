@@ -26,7 +26,7 @@ from .i18n import conf_line, t
 from .paths import (
     applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, tools, unknown, warranty,
 )
-from .paths import describe, installation, lineage, pullthrough, systems
+from .paths import clband, describe, eta, installation, lineage, newest, pullthrough, systems
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -194,11 +194,29 @@ def _slot_question(qt: str, sl: Slots, pr: premise.PremiseResult, lang: Lang) ->
     return None
 
 
+_FITS_WHAT = re.compile(r"(?<![\w])(?:passt|passen|geht|fit|fits|suitable|va bene|adatt|convient|compatible|ok\?)", re.I)
+_FITS_ASK = {
+    "de": "Wofür soll sie passen – auf welchen Untergrund und mit welcher Tülle bzw. welchem Teller?",
+    "en": "What should it fit – which substrate and which sleeve or stress plate?",
+    "fr": "Pour quel usage – sur quel support et avec quelle douille ou plaquette ?",
+    "it": "Per quale impiego – su quale supporto e con quale boccola o rondella?",
+}
+_CM = re.compile(r"(?<![\w,.])(\d{1,3}(?:[.,]\d)?)\s*cm(?![a-zA-Z])", re.I)
+
+
+def _cm_to_mm(q: str) -> str:
+    """'BS-6,1 in 30 cm Länge' / '20 cm Dämmung' -> mm: every table is in mm (bench PQ-005/006 got the range only)."""
+    def mm(m: re.Match[str]) -> str:
+        v = float(m.group(1).replace(",", ".")) * 10
+        return f"{v:g} mm"
+    return _CM.sub(mm, q)
+
+
 def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb | None = None) -> Result:
     started = _now()
     t_start = time.perf_counter()
     tr = _Tracer(progress)
-    q = codes.clean(question)
+    q = _cm_to_mm(codes.clean(question))
 
     # ---- normalise
     t0 = time.perf_counter()
@@ -294,6 +312,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and sl.mat_nos and FLAGS.use_template_path:
         draft = template.matno_answer(sl.mat_nos, lang)
         deterministic = draft is not None
+        if draft is not None and _FITS_WHAT.search(q) and not (sl.substrate or sl.board or len(pr.resolved) > 0):
+            # "Schraube mit 2155075, passt die?" names the article but not what it should fit: identify it, then ask
+            # for substrate and sleeve/plate like the SFS experts do (C37 SY-101 answered the identity only)
+            draft.clarifying_question = _FITS_ASK[lang]
     if draft is None and FLAGS.use_template_path:
         # "DoP number of BS-4,8?": the product's own parsed Declaration of Performance (loop round 7)
         draft = _safe(dop.dop_answer, q, pr, lang)
@@ -331,6 +353,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # "TIA-T25-6,3x120 with RP50 150 mm sleeve, what CL?": the sheet's combination table row (C12 SY-208)
         draft = _safe(tia.tia_answer, q, pr, lang)
         deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "TPR-6,3 pour épaisseur à fixer 100 mm, quelle longueur ?": the sheet's own CL band (C39 SY-156)
+        draft = _safe(clband.clband_answer, q, sl, pr, lang)
+        deterministic = draft is not None
     if draft is None and qt == "compatibility" and FLAGS.use_template_path:
         # two named products -> the product sheets' "products to combine with" rows (positive answers only)
         draft = _safe(compat.compat_answer, q, pr, lang)
@@ -341,6 +367,22 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and FLAGS.use_template_path:
         # "Welche Teller passen zur IR2-4,8?": the sheet's / overview's partners of that kind (loop round 26)
         draft = _safe(compat.partners_answer, q, sl, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Wie lange halten die Befestiger laut ETA?" / "Su quali supporti vale l'ETA?": the ETA's own sections
+        draft = _safe(eta.eta_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Posso forare attraverso la tulle?": FR Info 2019/008 releases it (C37 SY-045 refused)
+        draft = _safe(applicability.drill_through_answer, q, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Sind lackierte Befestiger erhältlich?" / "corrosion protection per ETA?": the ETA's coating sentence (FS-X08)
+        draft = _safe(applicability.corrosion_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
+        # "Quali fissaggi per calcestruzzo cellulare?": the overview matrix's fasteners for that substrate (C37 SY-056)
+        draft = _safe(compat.substrate_fasteners_answer, q, sl, pr, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path and not sl.substrate:
         # "Welcher Untergrund für LBS-8,0?": the substrates on the product's sheet (loop round 62)
@@ -383,6 +425,11 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         deterministic = draft is not None
     if draft is None and qt == "range_lookup" and pr.resolved and FLAGS.use_template_path and not _DIAMETER.search(q):
         # (not "Welchen Durchmesser hat die RP75n?": the range table has lengths, round 69 got the length range)
+        draft = template.range_answer(pr, q, sl, lang)
+        deterministic = draft is not None
+    if draft is None and qt in ("general", "matno_lookup") and FLAGS.use_template_path and len(q.split()) <= 4 \
+            and len(pr.resolved) == 1 and pr.resolved[0].exists and pr.resolved[0].length and not sl.substrate:
+        # "DT-4,8 152 mm?": a bare sized code asks for its row (the writer said "is documented in the catalogue")
         draft = template.range_answer(pr, q, sl, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path and hardboard.is_predrill_question(q, sl):
@@ -518,6 +565,25 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
                 draft.clarifying_question = _slot_question(qt, sl, pr, lang)
             tr.add("generate", t0, **gen_info, n_claims=len(draft.claims))
 
+    # ---- two-part question: "Peel Rivet TPR, Bohrdurchmesser und womit setzen?" (C38 SY-076 answered the diameter
+    # only): a deterministic answer that is not itself the tool list gets the product's setting tool appended
+    if draft.route == "template" and deterministic and draft.claims and tools.MACHINE.search(q):
+        # the diameter part is already answered; tools_answer skips any question that names a diameter
+        q_tool = re.sub(r"\w*(?:durchmesser|diameter|diamètre|diametro)\w*", " ", q, flags=re.I)
+        extra = _safe(tools.tools_answer, q_tool, pr, lang)
+        if extra is not None and extra.claims and extra.sentences != draft.sentences:
+            ren = {e.id: f"T{i + 1}" for i, e in enumerate(extra.evidence)}
+            for e in extra.evidence:
+                draft.evidence.append(dataclasses.replace(e, id=ren[e.id]))
+            for c in extra.claims:
+                c.evidence_ids = [ren.get(x, x) for x in c.evidence_ids]
+                draft.claims.append(c)
+            draft.sentences += extra.sentences
+
+    # ---- newest document wins for article numbers: catalogue 2025 numbers the product sheets V3.01 (2026) replaced
+    if draft.claims:
+        draft = _safe(newest.apply, draft, lang) or draft
+
     # ---- verify
     dropped_any = False
     if draft.claims:
@@ -608,12 +674,13 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     asked = {codes.key(r.surface) for r in pr.resolved}
     notes = _supersession_notes(pr.supersessions, lang, asked) if show_notes else []
     if notes:
-        draft.notes_rendered = notes
+        draft.notes_rendered = draft.notes_rendered + notes  # keep the newest-number note (paths/newest.py)
 
     # ---- render + post-render check
     t0 = time.perf_counter()
     text = render(draft, lang, dropped_any=dropped_any)
-    allowed = q + "\n" + "\n".join(e.text for e in draft.evidence) + "\n" + "\n".join(draft.sentences) + "\n" + "\n".join(notes)
+    allowed = q + "\n" + "\n".join(e.text for e in draft.evidence) + "\n" + "\n".join(draft.sentences) + "\n" + \
+        "\n".join(draft.notes_rendered)
     ok, extra = checks.post_render_ok(text.replace(conf_line(lang, draft.confidence), ""), allowed + "\n" + (draft.clarifying_question or "") + "\n" + t("ask_buildup", lang))
     if not ok:
         log.warning("post-render check failed, extra numbers %s", extra)

@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from ..core import codes
-from ..core.types import Claim, Lang, Slots
+from ..core.types import Claim, EvidenceItem, Lang, Slots
 from ..gates.premise import PremiseResult
 from ..retrieval import facts
 from .base import Draft
@@ -121,7 +121,6 @@ def _matrix_answer(res: list[codes.Resolved], lang: Lang) -> Draft | None:
     if not cl:
         return None
     src = facts.source_for(on[0]["doc_id"], on[0]["page"], on[0]["page_pdf"])
-    from ..core.types import EvidenceItem
 
     ev = EvidenceItem(id="E1", kind="row", source=src, table="system_matrix", score=1.0,
                       text=f"{fa.surface} marked: {' | '.join(fl)} || {ca.surface} marked: {' | '.join(cl)}",
@@ -138,6 +137,14 @@ def _matrix_answer(res: list[codes.Resolved], lang: Lang) -> Draft | None:
 
 # "Welche Teller passen zur IR2-4,8?" (one product, no build-up) got the sizing clarify (loop round 26): the product
 # sheet's "products to combine with" rows, else the System and Product Overview marks, of the asked kind
+_USE_Q = re.compile(r"membran|bahn|insulation|dämm|isolant|isolam|isolation|wofür|what for|used for", re.I)
+USE = {
+    "de": "Laut Produktdatenblatt {p}: \"{q}\"",
+    "en": "Per the {p} product sheet: \"{q}\"",
+    "fr": "Selon la fiche produit {p} : « {q} »",
+    "it": "Secondo la scheda prodotto {p}: \"{q}\"",
+}
+_LEN_W = re.compile(r"läng|length|longueur|lunghezz|wie lang|how long|größe|sizes", re.I)
 _PLATE_W = re.compile(r"teller|scheibe|stress plate|\bplates?\b|washer|plaquette|rondelle|piastr|rondell", re.I)
 _SLEEVE_W = re.compile(r"tülle|sleeve|douille|boccol|hülse", re.I)
 _WHICH_GOES = re.compile(r"(?:welche|which|what|quel|quale)\w*\b.{0,40}(?:pass|fit|go(?:es)? with|combin|kombin|"
@@ -188,10 +195,24 @@ def _no_kind(a: Any, va: list[str], want: str, lang: Lang) -> Draft | None:
 
 
 def partners_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
-    if sl.build_up_mm is not None or pr.issues or _NOT_PAIR.search(question) or not _WHICH_GOES.search(question):
+    from .template import _SCREW_TOO
+
+    if sl.build_up_mm is not None or pr.issues or _NOT_PAIR.search(question):
         return None
-    want = "stress plate" if _PLATE_W.search(question) else "sleeve" if _SLEEVE_W.search(question) else None
     res = [r for r in pr.resolved if r.family_known]
+    # a plate or sleeve named + "which screw?" (SY-089 "IF-70x70 plate – which screws?", SY-139 "MW-40-LBS – zu
+    # welcher Schraube?" asked back for the substrate): the sheet's own fastener partners
+    screw_rows = []
+    # not with a length question ("R50-LN sleeve - what lengths and which screw?", C40 SY-194): the range path answers both
+    if _SCREW_TOO.search(question) and len(res) == 1 and not sl.substrate and not _LEN_W.search(question):
+        va0 = _variants(res[0])
+        screw_rows = [dict(r) for r in facts._q(
+            f"SELECT * FROM combine_with WHERE family_key IN ({','.join('?' * len(va0))})", tuple(va0))
+            if (r["partner_type"] or "") == "fastener"]
+    if not screw_rows and not _WHICH_GOES.search(question):
+        return None
+    want = "fastener" if screw_rows else \
+        "stress plate" if _PLATE_W.search(question) else "sleeve" if _SLEEVE_W.search(question) else None
     if want is None or len(res) != 1:
         return None
     a = res[0]
@@ -214,7 +235,6 @@ def partners_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> 
             return _no_kind(a, va, want, lang)
         lst = list(dict.fromkeys(r["component_code"] for r in mx))
         src = facts.source_for(mx[0]["doc_id"], mx[0]["page"], mx[0]["page_pdf"])
-        from ..core.types import EvidenceItem
 
         ev = EvidenceItem(id="E1", kind="row", source=src, table="system_matrix", score=1.0, row=mx[0],
                           text=f"{a.surface} marked: " + " | ".join(f"{r['substrate']}: {r['component_code']}" for r in mx))
@@ -223,7 +243,142 @@ def partners_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> 
     fam_code = (rows[0]["family_code"] if rows else None) or a.surface
     txt = PARTNERS[lang].format(p=fam_code, lst=", ".join(lst[:8]) + (", …" if len(lst) > 8 else ""))
     d = Draft(route="template", confidence="Hoch")
+    if screw_rows:
+        d.notes.append("no_buildup_question")  # a plate's screw list needs no CL (C40 SY-089, SY-139)
     d.evidence.append(ev)
     d.sentences.append(f"{txt} {label}.")
     d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    if screw_rows and _USE_Q.search(question):
+        # "IF-70x70 plate - membrane or just insulation?": the sheet's own Description sentence, quoted (C40 SY-089)
+        doc = screw_rows[0].get("doc_id")
+        pg = facts._q("SELECT doc_id, page_printed AS page, page_pdf, text FROM pages WHERE doc_id=? AND page_pdf=1",
+                      (doc,)) if doc else []
+        if pg:
+            m = re.search(r"Description\s+(.+?\.)\s", " ".join(pg[0]["text"].split()))
+            if m and len(m.group(1)) < 300:
+                src2 = facts.source_for(pg[0]["doc_id"], pg[0]["page"] or 1, 1)
+                ev2 = EvidenceItem(id="E2", kind="page", source=src2, text=m.group(1), score=1.0)
+                t2 = USE[lang].format(p=fam_code, q=m.group(1))
+                d.evidence.append(ev2)
+                d.sentences.insert(0, f"{t2} ({src2.label}).")
+                d.claims.insert(0, Claim(text=t2, evidence_ids=[ev2.id], quote=ev2.text))
     return d
+
+
+# ---- "Quali fissaggi per calcestruzzo cellulare?" (C37 SY-056: the writer listed 2 of 3 fasteners from plate sheets):
+# the System and Product Overview matrix lists every fastener per substrate and material
+_WHICH_FASTENER = re.compile(
+    r"(?<![^\W\d_])(?:welche[rns]?|which|what|quel(?:le)?s?|qual[ei]|che|alle|all|tutti|toutes|tous|liste?)\s+(?:\w+\s+){0,2}?(?:schraube|befestiger|befestigung|"
+    r"fastener|screw|fixation|fixations|vis\b|fissagg|vit[ei]\b)", re.I)
+_ALSO_PART = re.compile(r"tülle|tuelle|hülse|sleeve|douille|boccol|tulle|teller|plate|plaquette|rondell|piastr|"
+                        r"isotak|isofast|isoweld|membran|bahn|pvc|tpo|fpo|epdm", re.I)
+_FAST_SUB = {"steel": "Steel substrate", "timber": "Timber substrate", "concrete": "Concrete substrate",
+             "aerated": "Aerated concrete substrate"}
+_SUB_NAME = {
+    "steel": {"de": "Stahltrapezblech", "en": "steel deck", "fr": "tôle d'acier", "it": "lamiera grecata in acciaio"},
+    "timber": {"de": "Holz", "en": "timber", "fr": "bois", "it": "legno"},
+    "concrete": {"de": "Beton", "en": "concrete", "fr": "béton", "it": "calcestruzzo"},
+    "aerated": {"de": "Porenbeton", "en": "aerated concrete", "fr": "béton cellulaire", "it": "calcestruzzo cellulare"},
+}
+_MAT_NAME = {"Carbon steel": {"de": "Kohlenstoffstahl", "en": "carbon steel", "fr": "acier au carbone", "it": "acciaio al carbonio"},
+             "Stainless steel": {"de": "Edelstahl", "en": "stainless steel", "fr": "acier inoxydable", "it": "acciaio inox"}}
+SUB_FAST = {
+    "de": "Laut System- und Produktübersicht sind für {sub} diese Befestiger aufgeführt: {lst}",
+    "en": "Per the System and Product Overview, these fasteners are listed for {sub}: {lst}",
+    "fr": "Selon la vue d'ensemble des systèmes et produits, ces fixations sont indiquées pour {sub} : {lst}",
+    "it": "Secondo la panoramica sistemi e prodotti, per {sub} sono indicati questi fissaggi: {lst}",
+}
+
+
+def substrate_fasteners_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
+    """Which fasteners for a substrate, nothing else named: the overview matrix's fastener list per material."""
+    if pr.resolved or sl.build_up_mm is not None or sl.board or sl.substrate not in _FAST_SUB \
+            or not _WHICH_FASTENER.search(question) or _ALSO_PART.search(question):
+        # "Which screws and sleeve … on concrete?" (FS-X01): the selection tables' combinations answer both parts
+        return None
+    from .selection import _PUMICE_Q
+
+    if _PUMICE_Q.search(question):
+        # "pumice concrete deck – which fastener?" (C38 SY-034): the slot says concrete, but Bimsbeton is its own
+        # catalogue substrate and the overview matrix does not list it
+        return _pumice_fasteners(lang)
+    rows = [dict(r) for r in facts._q("SELECT * FROM system_matrix WHERE substrate=? ORDER BY id",
+                                      (_FAST_SUB[sl.substrate],))]
+    if not rows:
+        return None
+    by_mat: dict[str, list[str]] = {}
+    for r in rows:
+        by_mat.setdefault(r["fastener_material"] or "", [])
+        if r["fastener_code"] not in by_mat[r["fastener_material"] or ""]:
+            by_mat[r["fastener_material"] or ""].append(r["fastener_code"])
+    lst = "; ".join(f"{', '.join(v)} ({_MAT_NAME.get(k, {}).get(lang, k)})" for k, v in by_mat.items())
+
+    src = facts.source_for(rows[0]["doc_id"], rows[0]["page"], rows[0]["page_pdf"])
+    ev = EvidenceItem(id="E1", kind="row", source=src, table="system_matrix", score=1.0, row=rows[0],
+                      text=f"{_FAST_SUB[sl.substrate]} fasteners: "
+                           + " | ".join(f"{k}: {', '.join(v)}" for k, v in by_mat.items()))
+    txt = SUB_FAST[lang].format(sub=_SUB_NAME[sl.substrate][lang], lst=lst)
+    # the overview is not the whole range (FS-X07 gold: the catalogue's product index adds TI-6,3 for concrete), so
+    # add the catalogue index's extra fasteners for this substrate and say the list may be incomplete (Mittel)
+    d = Draft(route="template", confidence="Mittel")
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} ({src.label}).")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    have = {codes.key(c) for v in by_mat.values() for c in v}
+    extra = [dict(r) for r in facts._q("SELECT * FROM cat_product_index WHERE substrate=? ORDER BY cat_page",
+                                       (sl.substrate,)) if codes.key(r["code"]) not in have]
+    if extra:
+        src2 = facts.source_for(extra[0]["doc_id"], extra[0]["page_pdf"], extra[0]["page_pdf"])
+        ev2 = EvidenceItem(id="E2", kind="row", source=src2, table="cat_product_index", score=1.0, row=extra[0],
+                           text=f"Catalogue product index, {sl.substrate}: "
+                                + ", ".join(f"{r['code']} (p. {r['cat_page']})" for r in extra))
+        txt2 = CAT_EXTRA[lang].format(sub=_SUB_NAME[sl.substrate][lang], lst=", ".join(r["code"] for r in extra))
+        d.evidence.append(ev2)
+        d.sentences.append(f"{txt2} ({src2.label}).")
+        d.claims.append(Claim(text=txt2, evidence_ids=[ev2.id], quote=ev2.text))
+    d.sentences.append(INCOMPLETE[lang])
+    return d
+
+
+PUMICE = {
+    "de": "Für Bimsbeton führt der Flachdach-Katalog diese Befestiger: {lst}; die System- und Produktübersicht führt "
+          "Bimsbeton nicht",
+    "en": "For pumice concrete the flat roof catalogue lists these fasteners: {lst}; the System and Product Overview "
+          "does not cover pumice concrete",
+    "fr": "Pour le béton de ponce, le catalogue toiture plate indique ces fixations : {lst} ; la vue d'ensemble des "
+          "systèmes ne couvre pas le béton de ponce",
+    "it": "Per il calcestruzzo di pomice il catalogo tetti piani indica questi fissaggi: {lst}; la panoramica sistemi "
+          "non copre il calcestruzzo di pomice",
+}
+
+
+def _pumice_fasteners(lang: Lang) -> Draft | None:
+
+    rows = [dict(r) for r in facts._q("SELECT * FROM cat_product_index WHERE substrate='pumice' ORDER BY cat_page")]
+    if not rows:
+        return None
+    src = facts.source_for(rows[0]["doc_id"], rows[0]["page_pdf"], rows[0]["page_pdf"])
+    ev = EvidenceItem(id="E1", kind="row", source=src, table="cat_product_index", score=1.0, row=rows[0],
+                      text="Catalogue product index, pumice: " + ", ".join(f"{r['code']} (p. {r['cat_page']})"
+                                                                         for r in rows))
+    txt = PUMICE[lang].format(lst=", ".join(r["code"] for r in rows))
+    d = Draft(route="template", confidence="Mittel")
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} ({src.label}).")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+    d.sentences.append(INCOMPLETE[lang])
+    return d
+
+
+CAT_EXTRA = {
+    "de": "Der Flachdach-Katalog führt für {sub} zusätzlich: {lst}",
+    "en": "The flat roof catalogue additionally lists for {sub}: {lst}",
+    "fr": "Le catalogue toiture plate indique en plus pour {sub} : {lst}",
+    "it": "Il catalogo tetti piani indica inoltre per {sub}: {lst}",
+}
+INCOMPLETE = {
+    "de": "Die Liste ist möglicherweise nicht vollständig.",
+    "en": "The list may not be complete.",
+    "fr": "La liste n'est peut-être pas complète.",
+    "it": "L'elenco potrebbe non essere completo.",
+}

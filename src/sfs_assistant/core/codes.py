@@ -121,6 +121,11 @@ class CodeIndex:
         look like a known family + length are reported with exists=False (premise check)."""
         found: dict[str, Resolved] = {}
         for surf in candidates(text):
+            # "BS-6,1 300 mm": a space before the length reads as one number ("BS6,1300"); a code whose family ends in
+            # a diameter + space + 2-4 digits is family × length (product bench: "BS-6,1 300 mm Materialnummer?" refused)
+            m_sp = re.fullmatch(r"(.*\d(?:,\d+)?)\s+(\d{2,4})", surf)
+            if m_sp and split(key(f"{m_sp.group(1)}x{m_sp.group(2)}"))[0] in self.families:
+                surf = f"{m_sp.group(1)}×{m_sp.group(2)}"
             # try progressively shorter prefixes of the candidate (handles trailing words glued by regex)
             toks = surf
             k = key(toks)

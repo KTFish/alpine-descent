@@ -49,7 +49,7 @@ def source_for(doc_id: str, page: int | None, page_pdf: int | None = None) -> So
     lang = (m.get("lang") or "en").lower()
     p_word = "S." if lang == "de" and "katalog" in title.lower() else "p."
     parts = [title]
-    if m.get("version"):
+    if m.get("version") and str(m["version"]).lower() not in title.lower():  # "ETA-23/0859 v2, v2" otherwise
         parts.append(str(m["version"]))
     elif m.get("doc_date") and m.get("family") in {"hardboard", "fr_info", "eta"}:
         parts.append(str(m["doc_date"]))

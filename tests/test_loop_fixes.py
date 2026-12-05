@@ -967,3 +967,95 @@ def test_drill_through(q: str, hit: bool) -> None:
     from src.sfs_assistant.paths.applicability import _DRILL_THROUGH
 
     assert bool(_DRILL_THROUGH.search(q)) == hit
+
+
+# ---- night of 5 Dec: product benchmark (Jan's 34 questions) and the C37 adjudicated FPs
+@pytest.mark.parametrize(
+    ("q", "out"),
+    [
+        ("BS-6,1 in 30 cm Länge", "BS-6,1 in 300 mm Länge"),
+        ("12,5 cm Dämmung", "125 mm Dämmung"),
+        ("3cmx", "3cmx"),  # not a unit
+    ],
+)
+def test_cm_to_mm(q: str, out: str) -> None:
+    from src.sfs_assistant.pipeline import _cm_to_mm
+
+    assert _cm_to_mm(q) == out
+
+
+@pytest.mark.parametrize(
+    ("q", "memb"),
+    [
+        ("FI-P-16,0 for TPO/FPO membranes", {"tpo"}),
+        ("schwarze EPDM-Variante der FI-P-16,0", {"black", "epdm"}),
+        ("FI-P-16,0 für Bitumenbahnen", {"bit"}),
+        ("FI-P-16,0 Materialnummer", set()),
+    ],
+)
+def test_membrane_words(q: str, memb: set[str]) -> None:
+    from src.sfs_assistant.paths.template import _membranes
+
+    assert _membranes(q) == memb
+
+
+def test_membrane_row_pick() -> None:
+    from src.sfs_assistant.paths.template import _row_membrane
+
+    black = {"product_code": "FI-P-16,0-EPDM-BLACK"}
+    epdm = {"product_code": "FI-P-16,0-EPDM"}
+    tpo = {"product_code": "FI-P-16,0-TPO"}
+    assert _row_membrane(black, {"black", "epdm"}) and not _row_membrane(epdm, {"black", "epdm"})
+    assert _row_membrane(tpo, {"tpo"}) and not _row_membrane(tpo, {"bit"})
+
+
+@pytest.mark.parametrize(
+    ("q", "hit"),
+    [("Ich hab hier ne Schraube mit 2155075, passt die?", True), ("Which product is 2155075?", False),
+     ("2155075 va bene?", True)],
+)
+def test_fits_what(q: str, hit: bool) -> None:
+    from src.sfs_assistant.pipeline import _FITS_WHAT
+
+    assert bool(_FITS_WHAT.search(q)) is hit
+
+
+@pytest.mark.parametrize(
+    ("q", "hit"),
+    [("Quali fissaggi per calcestruzzo cellulare?", True), ("Welche Schrauben für Holz?", True),
+     ("Welche Tülle für Beton?", False)],
+)
+def test_which_fastener(q: str, hit: bool) -> None:
+    from src.sfs_assistant.paths.compat import _WHICH_FASTENER
+
+    assert bool(_WHICH_FASTENER.search(q)) is hit
+
+
+def test_paint_word_not_in_plaquette():
+    from src.sfs_assistant.paths.applicability import _PAINT
+
+    assert not _PAINT.search("Cette plaquette va avec quelle vis ?")  # C39 SY-211
+    assert _PAINT.search("vis laquées disponibles ?")
+    assert _PAINT.search("Sind lackierte Befestiger erhältlich?")
+
+
+def test_womit_setzen_is_a_tool_question():
+    from src.sfs_assistant.paths.tools import MACHINE
+
+    for q in ("Womit setze ich die TPR-6,3?", "Avec quoi poser le TPR-6,3 ?", "Peel Rivet TPR, womit setzen?"):
+        assert MACHINE.search(q), q
+    assert not MACHINE.search("Welche Länge TPR-6,3?")
+
+
+def test_eta_question_kinds():
+    from src.sfs_assistant.paths.eta import _ETA, _LIFE, _SUBS
+
+    assert _ETA.search("Wie lange halten die Befestiger laut ETA?") and _LIFE.search("Wie lange halten die Befestiger")
+    assert _ETA.search("Su quali supporti vale l'ETA dei fissaggi?") and _SUBS.search("Su quali supporti vale")
+    assert not _ETA.search("Wie lange ist die BETA-Version?")
+
+
+def test_clband_merged_cell_and_number():
+    from src.sfs_assistant.paths.clband import _num
+
+    assert _num("10*") == 10.0 and _num("102") == 102.0 and _num(None) is None

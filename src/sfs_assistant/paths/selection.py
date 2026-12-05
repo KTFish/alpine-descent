@@ -479,7 +479,15 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
             "ORDER BY length(p.text) - length(replace(p.text, 'Clamping length', '')) DESC LIMIT 1",
             (f"%{fam}%",),
         )
-        if pg:
+        loose = _tia_loose(cl, lang, n + 1) if fam.upper().startswith("TIA") else None
+        if loose:
+            # FS-X09: the expert answer is the loose TIA + sleeve combination from the product sheet's table, not
+            # only a pointer to it. Name it, next to the pre-assembled set.
+            ev, txt = loose
+            d.evidence.append(ev)
+            d.sentences.append(f"{txt} ({ev.source.label}).")
+            d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+        elif pg:
             src = facts.source_for(pg[0]["doc_id"], pg[0]["page"], pg[0]["page_pdf"])
             d.sentences.append(POINTER[lang].format(cite=f"({src.label})"))
     d.confidence = "Hoch" if len(hits) == 1 else "Mittel"
@@ -541,6 +549,45 @@ POINTER = {
     "fr": "D'autres combinaisons (non prémontées) figurent dans le tableau de combinaison {cite}.",
     "it": "Ulteriori combinazioni (non premontate) sono riportate nella tabella di combinazione {cite}.",
 }
+
+
+LOOSE = {
+    "de": "Lose Kombination: TIA-T25-6,3×{L} (Art.-Nr. {a}, VPE {pu}) mit Tülle {st} in {s} mm Länge, Klemmlänge CL {lo}–{hi} mm",
+    "en": "Loose combination: TIA-T25-6,3×{L} (art. no. {a}, PU {pu}) with sleeve {st}, length {s} mm, clamping length CL {lo}–{hi} mm",
+    "fr": "Combinaison non prémontée : TIA-T25-6,3×{L} (n° art. {a}, UE {pu}) avec douille {st} de {s} mm, longueur de serrage CL {lo}–{hi} mm",
+    "it": "Combinazione non premontata: TIA-T25-6,3×{L} (n. art. {a}, conf. {pu}) con boccola {st} da {s} mm, lunghezza di serraggio CL {lo}–{hi} mm",
+}
+
+
+def _tia_loose(cl: float, lang: Lang, n: int) -> tuple[Any, str] | None:
+    """The shortest TIA whose combination-table band holds the CL strictly above its lower end (sleeve fully
+    compressed at CL min), from the TIA product sheet's own table (paths/tia.py parse). None if nothing fits."""
+    from ..core.types import EvidenceItem
+    from .tia import _table, _tia_lengths
+
+    lens = _tia_lengths()
+    best = None
+    for st, s, pairs, doc_id, page in _table():
+        for i, (lo, hi) in enumerate(pairs):
+            if lo < cl <= hi and (best is None or (lens[i], s) < (best[0], best[2])):
+                best = (lens[i], st, s, lo, hi, doc_id, page)
+    if not best:
+        return None
+    L, st, s, lo, hi, doc_id, page = best
+    art = facts._q("SELECT material_no AS art_no, pu FROM product_range WHERE family_key LIKE 'TIAT25%' AND valid=1 AND length_mm=? "
+                   "LIMIT 1", (L,))
+    if not art or not art[0]["art_no"]:
+        return None
+    src = facts.source_for(doc_id, page, page)
+    ev = EvidenceItem(
+        id=f"E{n}", kind="row", source=src, table="tia_combination", score=1.0,
+        text=f"TIA-T25-6,3 Combination table: sleeve {st} length {s} mm: TIA-T25-6,3×{L} clamping length CL min. {lo} "
+             f"max. {hi} mm. Product range: TIA-T25-6,3×{L} material no. {art[0]['art_no']}, PU {art[0]['pu']}",
+        row={"doc_id": doc_id, "page_pdf": page},
+    )
+    txt = LOOSE[lang].format(L=L, a=art[0]["art_no"], pu=_fmt_int(art[0]["pu"], lang), st=st.replace(", ", "/"),
+                             s=s, lo=lo, hi=hi)
+    return ev, txt
 
 
 def _combo_row(r: dict[str, Any], lang: Lang) -> str:

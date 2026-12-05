@@ -743,3 +743,92 @@ def catalogue_spec_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lan
     d.sentences.append(f"{txt} ({src.label}).")
     d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
     return d
+
+
+# ---- drilling through a sleeve (C36/C37 SY-045 refused): FR Info 2019/008 releases it officially. The memo is the
+# newest document on the subject (only 2016/021 on SDS bits is older). Answer only when "through" + a sleeve word +
+# a drill word are all in the question; a plate or membrane is not covered by the memo.
+_THROUGH = re.compile(r"\b(?:durch|through|attraverso|à travers|a travers)\b", re.I)
+_SLEEVE_ONLY = re.compile(r"tülle|tuelle|hülse|sleeve|douille|boccol|\btull[ei]\b", re.I)
+DRILL_THROUGH = {
+    "de": "Ja: Laut FR Info 2019/008 ist das Durchbohren der Tüllen mit SDS-Bohrern bis max. 5,2 mm Durchmesser "
+          "offiziell freigegeben; in Tests (PA- und PP-Tüllen) wurde kein negativer Einfluss auf die Leistung festgestellt",
+    "en": "Yes: per FR Info 2019/008, drilling through the sleeves with SDS drill bits of max. 5.2 mm diameter is "
+          "officially released; tests (PA and PP sleeves) showed no negative influence on performance",
+    "fr": "Oui : selon la FR Info 2019/008, le perçage à travers les douilles avec des forets SDS de 5,2 mm de diamètre "
+          "max. est officiellement autorisé ; les essais (douilles PA et PP) n'ont montré aucune influence négative",
+    "it": "Sì: secondo la FR Info 2019/008 è ufficialmente consentito forare attraverso le tulle con punte SDS di "
+          "diametro max. 5,2 mm; nelle prove (tulle in PA e PP) non è stata riscontrata alcuna influenza negativa",
+}
+
+
+def drill_through_answer(question: str, lang: Lang) -> Draft | None:
+    if not (_THROUGH.search(question) and _SLEEVE_ONLY.search(question) and _ASKS_DRILL.search(question)):
+        return None
+    rows = facts._q("SELECT p.doc_id, p.page_printed AS page, p.page_pdf, p.text FROM pages p JOIN docs d "
+                    "ON d.doc_id=p.doc_id WHERE d.family='fr_info' AND p.text LIKE '%drill through sleeves%' "
+                    "AND p.text LIKE '%5,2mm%' ORDER BY d.doc_date DESC LIMIT 1")
+    if not rows:
+        return None
+    r = rows[0]
+    src = facts.source_for(r["doc_id"], r["page"] or 1, r["page_pdf"])
+    quote = ("No. 2019/008. Tests with PA and PP sleeves. Therefore please see this FR Info as official release to drill through sleeves with SDS drill bits with max. "
+             "diameter of 5,2mm. In summary we could not find any negative influence to the overall performance")
+    ev = EvidenceItem(id="E1", kind="page", source=src, table=None, score=1.0, text=quote, row=None)
+    txt = DRILL_THROUGH[lang]
+    d = Draft(route="template", confidence="Hoch")
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} ({src.label}).")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=quote))
+    return d
+
+
+# ---- corrosion protection / painted fasteners (FS-X08 "lackierte Befestiger?", SY-055 "corrosion protection per ETA?"
+# were refused): the current ETA (23/0859 v2) states the coating per material; a painted version is in no document
+_CORR = re.compile(r"korrosion|corros|beschicht|coating|revêtement|rivestiment|durocoat|rost|rust|ruggine|rouille", re.I)
+_PAINT = re.compile(r"lackiert|farbig|farblack|eingefärbt|painted|colou?red|peint|(?<!p)laqu|vernicia|colorat", re.I)
+_ENV = re.compile(r"meer|sea|marin|küste|coast|côte|costa|aggressiv|aggressive|chlor|schwimmbad|pool|piscin|salz|salt", re.I)
+CORR = {
+    "de": "Laut ETA haben Befestiger aus Kohlenstoffstahl den Chrom-VI-freien Korrosionsschutz Durocoat®; Edelstahl-"
+          "Befestiger sind aus SS304/A2 oder SS316/A4",
+    "en": "Per the ETA, carbon steel fasteners have the chrome-6-free corrosion protection Durocoat®; stainless steel "
+          "fasteners are made in grade SS304/A2 or SS316/A4",
+    "fr": "Selon l'ETA, les fixations en acier au carbone ont la protection anticorrosion Durocoat® sans chrome VI ; les "
+          "fixations inox sont en SS304/A2 ou SS316/A4",
+    "it": "Secondo l'ETA, i fissaggi in acciaio al carbonio hanno la protezione anticorrosione Durocoat® senza cromo VI; "
+          "i fissaggi inox sono in SS304/A2 o SS316/A4",
+}
+NO_PAINT = {
+    "de": "Eine farblackierte Ausführung ist in den geprüften Unterlagen nicht dokumentiert.",
+    "en": "A painted (coloured) version is not documented in the documents checked.",
+    "fr": "Une version laquée (colorée) n'est pas documentée dans les documents consultés.",
+    "it": "Una versione verniciata (colorata) non è documentata nei documenti consultati.",
+}
+
+
+def corrosion_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
+    paint = bool(_PAINT.search(question))
+    if pr.resolved or _ENV.search(question) or not (paint or _CORR.search(question)):
+        return None
+    rows = facts._q("SELECT p.doc_id, p.page_printed AS page, p.page_pdf, p.text FROM pages p JOIN docs d "
+                    "ON d.doc_id=p.doc_id WHERE d.family='eta' AND d.superseded_by IS NULL "
+                    "AND p.text LIKE '%Durocoat%' ORDER BY d.doc_date DESC LIMIT 1")
+    if not rows:
+        return None
+    r = rows[0]
+    m = re.search(r"Carbon steel\s+fasteners have a corrosion protection of.*?SS316/A4\.", r["text"], re.S)
+    if not m:
+        return None
+    quote = " ".join(m.group(0).split())
+    src = facts.source_for(r["doc_id"], r["page"] or r["page_pdf"], r["page_pdf"])
+    ev = EvidenceItem(id="E1", kind="page", source=src, table=None, score=1.0, text=quote, row=None)
+    d = Draft(route="template", confidence="Niedrig" if paint else "Hoch")
+    if paint:
+        # FS-X08 gold: "not documented" first, then what is documented, at Niedrig
+        d.sentences.append(NO_PAINT[lang])
+        d.notes.append("not_documented")
+    txt = CORR[lang]
+    d.evidence.append(ev)
+    d.sentences.append(f"{txt} ({src.label}).")
+    d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=quote))
+    return d

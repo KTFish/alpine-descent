@@ -36,9 +36,11 @@ class PremiseResult:
         return any(i.kind == "nonexistent" for i in self.issues)
 
 
+# "RP50n Tülle in 200 mm Länge" (bench PQ-027): the product noun may sit between the code and its length
+_NOUN = r"(?:\s+(?:tülle|tuelle|hülse|sleeve|douille|boccola|schraube|screw|befestiger|fastener|vis|vite|niete|rivet))?"
 # "TPR-6,3 en 300 mm ?", "BS-6,1 in 300 mm": a family code followed by a length in mm is a length request, unless
 # the number is a build-up / insulation thickness ("FI-R-20 für 160 mm Aufbau")
-_LEN_AFTER = r"{fam}" + r"\s*(?:en|in|à|a|mit|with|de|di|da|von|of|,|:)?\s*(\d{{2,3}})\s*mm" + (
+_LEN_AFTER = r"{fam}" + _NOUN + r"\s*(?:en|in|à|a|mit|with|de|di|da|von|of|,|:)?\s*(\d{{2,3}})\s*mm" + (
     r"(?!\s*(?:[\w']+\s+){{0,2}}?(?:aufbau|dachaufbau|build|dämm|insulation|isol|épaisseur|spessore|klemm|cl\b|"
     r"stärke|dicke|thick|"
     # a substrate thickness, not a screw length ("DT-4,8 in 50 mm Betondecke ok?", loop round 11)

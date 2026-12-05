@@ -24,6 +24,9 @@ _TOOL = re.compile(r"werkzeug|\btools?\b|outil|attrezz|zubehör|accessor|setzwer
                    re.I)
 # setting machines ("Welches Setzgerät für BS-4,8?" got the drill/rpm requirements, loop round 31)
 MACHINE = re.compile(r"setzger|setzautomat|installation tool|setting tool|outil de pose|attrezz\w* di posa|"
+                     # "Womit setze ich die TPR-6,3?" got an unrelated RAG answer in English at High (5 Dec night)
+                     r"womit.{0,30}(?:setz|montier|install)|(?:setz|montier)\w*\s+womit|with what.{0,30}(?:set|install)|"
+                     r"avec quoi.{0,30}(?:pos|install|mont)|con (?:cosa|che cosa).{0,30}(?:pos|install|mont)|"
                      r"automatic|automati[cq]|avvitatore automatico|"
                      # isoweld welding devices ("Brauche ich für isoweld eine Induktionsmaschine?", loop round 37)
                      r"schwei(?:ß|ss)ger|schwei(?:ß|ss)masch|indukt\w*(?:masch|ger)|weld\w* (?:machine|device|tool|unit)|"

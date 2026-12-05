@@ -82,6 +82,38 @@ L = {
         "fr": "Une {asked} n'est pas listée dans la documentation SFS – la {fam} existe de {lmin} mm à {lmax} mm.",
         "it": "Una {asked} non è elencata nella documentazione SFS – la {fam} esiste da {lmin} mm a {lmax} mm.",
     },
+    # expert style (practice/synth gold answers): over the max -> "only up to", under the min -> "only from", a gap
+    # between two lengths -> no range, the nearest lengths say it
+    "nonexistent_over": {
+        "de": "Eine {asked} ist in den SFS-Unterlagen nicht aufgeführt – die {fam} gibt es nur bis {lmax} mm.",
+        "en": "A {asked} is not listed in the SFS documents – the {fam} is only available up to {lmax} mm.",
+        "fr": "Une {asked} n'est pas listée dans la documentation SFS – la {fam} existe seulement jusqu'à {lmax} mm.",
+        "it": "Una {asked} non è elencata nella documentazione SFS – la {fam} arriva solo fino a {lmax} mm.",
+    },
+    "nonexistent_under": {
+        "de": "Eine {asked} ist in den SFS-Unterlagen nicht aufgeführt – die {fam} gibt es erst ab {lmin} mm.",
+        "en": "A {asked} is not listed in the SFS documents – the {fam} is only available from {lmin} mm.",
+        "fr": "Une {asked} n'est pas listée dans la documentation SFS – la {fam} existe seulement à partir de {lmin} mm.",
+        "it": "Una {asked} non è elencata nella documentazione SFS – la {fam} esiste solo da {lmin} mm.",
+    },
+    "range_over": {
+        "de": "Die {fam} gibt es nur bis {lmax} mm.",
+        "en": "The {fam} is only available up to {lmax} mm.",
+        "fr": "La {fam} existe seulement jusqu'à {lmax} mm.",
+        "it": "La {fam} arriva solo fino a {lmax} mm.",
+    },
+    "range_under": {
+        "de": "Die {fam} gibt es erst ab {lmin} mm.",
+        "en": "The {fam} is only available from {lmin} mm.",
+        "fr": "La {fam} existe seulement à partir de {lmin} mm.",
+        "it": "La {fam} esiste solo da {lmin} mm.",
+    },
+    "nonexistent_gap": {
+        "de": "Eine {asked} ist in den SFS-Unterlagen nicht aufgeführt.",
+        "en": "A {asked} is not listed in the SFS documents.",
+        "fr": "Une {asked} n'est pas listée dans la documentation SFS.",
+        "it": "Una {asked} non è elencata nella documentazione SFS.",
+    },
     "longest": {
         "de": "Längste Ausführung: {code}, Materialnummer {no}.",
         "en": "Longest version: {code}, material no. {no}.",
@@ -121,13 +153,21 @@ def premise_answer(pr: PremiseResult, lang: Lang) -> Draft | None:
     # (C35: SY-022/047/085/099/103 "R50-LN da 240 mm?" were scored as confident answers, i.e. FPs)
     d = Draft(route="template", evidence=[e1, e2], refusal_category="not_documented")
     single = lo["length_mm"] == hi["length_mm"]  # one documented length: "only in 38 mm", not "from 38 to 38"
+    a_len = issue.length if getattr(issue, "length", None) is not None else codes.split(codes.key(issue.surface))[1]
     if issue.kind == "nonexistent":
-        s1 = L["nonexistent_single" if single else "nonexistent"][lang].format(asked=asked, fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
+        key = "nonexistent_single" if single else "nonexistent"
+        if not single and a_len is not None:
+            key = ("nonexistent_over" if a_len > hi["length_mm"] else "nonexistent_under" if a_len < lo["length_mm"]
+                   else "nonexistent_gap")
+        s1 = L[key][lang].format(asked=asked, fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"]))
         d.confidence = "Hoch"
     else:
-        s1 = L["not_found"][lang].format(asked=asked) + " " + L["range_single" if single else "range"][lang].format(
+        rkey = "range_single" if single else "range"
+        if not single and a_len is not None:
+            rkey = "range_over" if a_len > hi["length_mm"] else "range_under" if a_len < lo["length_mm"] else ""
+        s1 = L["not_found"][lang].format(asked=asked) + (" " + L[rkey][lang].format(
             fam=fam, lmin=_fmt_mm(lo["length_mm"]), lmax=_fmt_mm(hi["length_mm"])
-        )
+        ) if rkey else "")
         d.confidence = "Mittel"
     # neighbouring documented lengths (below/above the asked length), like the SFS experts answer;
     # without an asked length: the longest version
@@ -276,7 +316,24 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
         if not (asks_range or not asked_lengths):
             continue
         if all(row.get("length_mm") is None for row in rows):
-            # no length dimension (stress plates, tools): list the variants instead of a length range
+            # no length dimension (stress plates, tools): list the variants instead of a length range. A membrane
+            # named in the question picks its variant; a membrane with no variant is "not documented", never the
+            # whole list (bench PQ-034: "FI-P-16,0 für Bitumenbahnen" got the PVC row at High)
+            memb = _membranes(question)
+            if memb:
+                picked = [row for row in rows if _row_membrane(row, memb)]
+                if not picked:
+                    n += 1
+                    e_all = _row_evidence(f"E{n}", rows[0], "product_range", "\n".join(row_text(row) for row in rows))
+                    s_ = NO_VARIANT[lang].format(fam=rows[0]["family_code"], m="/".join(sorted(memb)).upper()
+                                                 .replace("BIT", "Bitumen").replace("BLACK", "EPDM (schwarz)"),
+                                                 lst=", ".join(row["product_code"] for row in rows))
+                    d.evidence.append(e_all)
+                    d.sentences.append(f"{s_} {_cite(e_all)}.")
+                    d.claims.append(Claim(text=s_, evidence_ids=[e_all.id], quote=e_all.text))
+                    d.notes.append("not_documented")
+                    continue
+                rows = picked
             for row in rows[:4]:
                 add_row(row)
             continue
@@ -318,6 +375,37 @@ def range_answer(pr: PremiseResult, question: str, slots: Slots, lang: Lang) -> 
                 d.sentences.append(f"{s3} {_cite(ev)}.")
                 d.claims.append(Claim(text=s3, evidence_ids=[ev.id], quote=ev.text))
     return d if d.claims else None
+
+
+NO_VARIANT = {
+    "de": "Für {m} ist keine Variante der {fam} dokumentiert; dokumentierte Varianten: {lst}",
+    "en": "No {fam} variant for {m} is documented; documented variants: {lst}",
+    "fr": "Aucune variante {fam} pour {m} n'est documentée ; variantes documentées : {lst}",
+    "it": "Nessuna variante {fam} per {m} è documentata; varianti documentate: {lst}",
+}
+_MEMB_Q = (("pvc", r"\bPVC\b"), ("tpo", r"\b(?:TPO|FPO)\b"), ("epdm", r"\bEPDM\b"),
+           ("black", r"schwarz|\bblack\b|\bnoire?\b|\bner[oa]\b"), ("bit", r"bitum"))
+
+
+def _membranes(question: str) -> set[str]:
+    return {k for k, rx in _MEMB_Q if re.search(rx, question, re.I)}
+
+
+def _row_membrane(row: dict[str, Any], memb: set[str]) -> bool:
+    """Does this variant row belong to the membrane(s) named? 'black' alone or with EPDM picks the black EPDM row;
+    plain EPDM picks the EPDM rows (both colours)."""
+    code = (row.get("product_code") or "").upper()
+    desc = (row.get("description") or "").upper()
+    if "black" in memb:
+        return "BLACK" in code or "SCHWARZ" in desc
+    for m in memb:
+        if m == "tpo" and ("TPO" in code or "FPO" in code):
+            return True
+        if m in ("pvc", "epdm") and m.upper() in code:
+            return True
+        if m == "bit" and "BIT" in code:
+            return True
+    return False
 
 
 # asks WHICH screw ("…and which screw goes with it?"); a bare "vite" is just the noun ("la vite più corta", L1 diff)
