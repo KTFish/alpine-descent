@@ -854,6 +854,11 @@ const DIAGRAM_JAKOB_STD = `flowchart TD
   class SDB sql
 `;
 // engine -> [diagram source, language-independent?]; ours has a German version
+// The final pipeline has no G1 keyword rules since 5 Dec 14:55 (measured: 231 unchanged): Kev's category decides.
+const noKeywordRules = d => d.split('\n').filter(l => !l.startsWith('  N --> G1[')).join('\n')
+  .replace('  G1 --> RT{', '  G2 --> RT{').replace('\n  G2 --> RT\n', '\n')
+  .replace('<br/>category · question type · vague?', '<br/>decides price · shop · wind load · third-party (no keyword lists)<br/>category · question type · vague?')
+  .replace('<br/>Kategorie · Fragetyp · vage?', '<br/>entscheidet Preis · Shop · Windlast · Fremdprodukte (keine Wortlisten)<br/>Kategorie · Fragetyp · vage?');
 const DIAGRAMS = {
   jan: () => DIAGRAM_JAN, ghassen: () => DIAGRAM_GHASSEN('70B'), ghassen8b: () => DIAGRAM_GHASSEN('8B'),
   jan2: () => DIAGRAM_JAN2, jan_fields: () => DIAGRAM_JAN2, jakob: () => DIAGRAM_JAKOB, jakob_std8b: () => DIAGRAM_JAKOB_STD,
@@ -1152,7 +1157,7 @@ function ensureDiagram() {
   $('#lgAuxItem').style.display = ['ghassen', 'ghassen8b', 'jakob'].includes(eng) ? '' : 'none';
   mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict',
     themeVariables:{ fontFamily:getComputedStyle(document.body).fontFamily, fontSize:'13px' }, flowchart:{ htmlLabels:true, curve:'basis' } });
-  const src = DIAGRAMS[eng] ? DIAGRAMS[eng]() : (diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN);
+  const src = DIAGRAMS[eng] ? DIAGRAMS[eng]() : noKeywordRules(diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN);
   const ready = diagramReady = mermaid.render('pipe' + (++diagramN), src + CLASSDEF[dark ? 'dark' : 'light'])
     .then(({ svg }) => { if (ready !== diagramReady) return; mm.innerHTML = svg; applyZoom(); applyMarks(); })
     .catch(e => { mm.textContent = T().diagramFail + e.message; });
