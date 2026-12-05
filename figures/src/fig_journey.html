@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Kalam:wght@400;700&display=block">
+<style>html,body{margin:0;background:#fff}svg{display:block}</style>
+<script src="rough.js"></script><script src="figlib.js"></script></head>
+<body><svg id="s" width="1600" height="900" viewBox="0 0 1600 900"></svg>
+<script>
+// eval runs on the same 231 questions (docs/eval-history.md); ablation and side-branch runs left out
+const D = [['C4',8,27],['C6',17,28],['C7',19.5,27],['C8',16,28],['C10',26.5,32],['C11',20,32],['C12',34,26],['C13',54,24],
+  ['C14',58.5,22],['C15',55.5,23],['C16',63,22],['C17',64.5,23],['C18',75,20],['C19',72,21],['C20',71.5,20],['C21',74.5,21],
+  ['C22',78.5,20],['C23',74.5,21],['C24',70.5,22],['C25',74.5,21],['C26',73,21],['C27',75,21],['C28',75.5,21],['C29',78,20],
+  ['C30',82,20],['C31',86,19],['C32',92.5,18],['C33',89,19],['C34',82,20],['C35',89,19],['C36',104.5,15]];
+// numbered steps of the story (section 2 of the report)
+const STEPS = [['C4', 2], ['C6', 3], ['C7', 4], ['C13', 5], ['C22', 6], ['C31', 7], ['C36', 8]];
+const SERIES = '#257de0', GRID = '#dee2e6', MUTE = '#666666';
+const X0 = 110, X1 = 1540, X = i => X0 + i * (X1 - X0) / (D.length - 1);
+function axis(y0, h, ymin, ymax, ticks, idx, labelX) {
+  const Y = v => y0 + h - (v - ymin) / (ymax - ymin) * h;
+  ticks.forEach(t => {
+    add(RC.line(X0 - 30, Y(t), X1 + 20, Y(t), { stroke: GRID, strokeWidth: 1, roughness: 0.3 }));
+    text(X0 - 42, Y(t) + 7, String(t), { anchor: 'end', size: 19, color: MUTE });
+  });
+  add(RC.linearPath(D.map((d, i) => [X(i), Y(d[idx])]), { stroke: SERIES, strokeWidth: 2.4, roughness: 0.5, seed: 4 }));
+  D.forEach((d, i) => add(RC.circle(X(i), Y(d[idx]), 9, { stroke: '#fff', strokeWidth: 1.5, fill: SERIES, fillStyle: 'solid', roughness: 0.2 })));
+  if (labelX) ['C4', 'C13', 'C22', 'C31', 'C36'].forEach(c => { const i = D.findIndex(d => d[0] === c); text(X(i), y0 + h + 30, c, { size: 19, color: MUTE }); });
+  return Y;
+}
+function badge(x, y, n) {
+  add(RC.circle(x, y, 40, { stroke: RED, strokeWidth: 2.2, fill: '#fff', fillStyle: 'solid', roughness: 0.8, seed: 30 + n }));
+  text(x, y + 9, String(n), { font: "'Kalam', cursive", size: 27, color: RED, weight: 700 });
+}
+document.fonts.load("24px 'Architects Daughter'").then(() => document.fonts.load("700 30px 'Kalam'")).then(() => {
+  init('s');
+  title(40, 58, 'From baseline to final, step by step (231 questions)');
+  // score panel
+  head(40, 120, 'Score', { anchor: 'start', color: INK });
+  text(140, 120, 'correct +1, false positive -3, needless refusal or question -0.5', { anchor: 'start', size: 19, color: MUTE });
+  const Ys = axis(160, 360, -10, 110, [0, 25, 50, 75, 100], 1, false);
+  STEPS.forEach(([c, n]) => { const i = D.findIndex(d => d[0] === c); badge(X(i), Ys(D[i][1]) - 42, n); });
+  text(X(D.length - 1) - 30, Ys(104.5) + 10, '+104.5', { anchor: 'end', size: 21 });
+  text(X(0) + 30, Ys(8) + 8, '+8', { anchor: 'start', size: 21 });
+  // false-positive panel
+  head(40, 600, 'False positives', { anchor: 'start', color: INK });
+  text(250, 600, 'confident answers the documents do not support', { anchor: 'start', size: 19, color: MUTE });
+  const Yf = axis(630, 170, 10, 35, [15, 25, 35], 2, true);
+  text(X(D.length - 1) - 16, Yf(15) + 30, '15', { anchor: 'end', size: 21 });
+  text(X(0) + 16, Yf(27) + 32, '27', { anchor: 'start', size: 21 });
+  done();
+});
+</script></body></html>

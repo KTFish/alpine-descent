@@ -1,0 +1,92 @@
+{
+  "development": {
+    "cases": 108,
+    "grades": {
+      "incorrect_or_unsupported": 59,
+      "partial": 23,
+      "core_correct": 4,
+      "full_correct": 22
+    },
+    "outcome_accuracy": {
+      "count": 82,
+      "total": 108,
+      "rate": 0.759259
+    },
+    "clarification_outcome_accuracy": {
+      "count": 1,
+      "total": 4,
+      "rate": 0.25
+    },
+    "clarification_accuracy": {
+      "count": 0,
+      "total": 4,
+      "rate": 0.0
+    },
+    "core_assertion_accuracy": {
+      "count": 110,
+      "total": 198,
+      "rate": 0.555556
+    },
+    "supporting_assertion_accuracy": {
+      "count": 8,
+      "total": 51,
+      "rate": 0.156863
+    },
+    "core_answer_accuracy": {
+      "count": 43,
+      "total": 108,
+      "rate": 0.398148
+    },
+    "grounded_core_accuracy": {
+      "count": 26,
+      "total": 108,
+      "rate": 0.240741
+    },
+    "strict_pass": {
+      "count": 24,
+      "total": 108,
+      "rate": 0.222222
+    },
+    "citation_accuracy": {
+      "count": 48,
+      "total": 117,
+      "rate": 0.410256
+    },
+    "citation_coverage": {
+      "count": 47,
+      "total": 111,
+      "rate": 0.423423
+    },
+    "candidate_recall": {
+      "count": 0,
+      "total": 0,
+      "rate": null
+    },
+    "packet_recall": {
+      "count": 0,
+      "total": 0,
+      "rate": null
+    },
+    "unsupported_answer_rate": {
+      "count": 38,
+      "total": 108,
+      "rate": 0.351852
+    },
+    "needless_refusal_rate": {
+      "count": 18,
+      "total": 85,
+      "rate": 0.211765
+    },
+    "error_rate": {
+      "count": 0,
+      "total": 108,
+      "rate": 0.0
+    },
+    "latency_seconds": {
+      "count": 108,
+      "mean": 1.5522,
+      "p50": 1.5935,
+      "p95": 2.488
+    }
+  }
+}

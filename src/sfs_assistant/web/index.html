@@ -1,0 +1,1916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SFS Flachdach-Assistent · Alpine Descent</title>
+<!--
+  Look: SFS style by Ahlem (branch frontend: sfs.com fonts, colours, box buttons, headlines, square chips).
+  Function: live pipeline steps, 4 languages, engine compare, product pictures, job-site folders with notes/photos,
+  follow-up questions, crew-language button, printable site card / report.
+  Endpoints: GET /api/ask?q=…&engine=…&prev=…&asked=0|1&lang=…  (SSE) · GET /doc?path=… · /vendor/mermaid.min.js
+  Job sites, chats, notes and photos are stored in this browser only (localStorage).
+-->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23eb3c24'/%3E%3Cpath d='M5 23l8-11 4 5 3-4 7 10z' fill='white'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --f-light:"UniversLTPro-45Light","Univers LT Pro",Univers,"Helvetica Neue",Helvetica,Arial,sans-serif;
+    --f-bold:"UniversLTPro-65Bold","Univers LT Pro",Univers,"Helvetica Neue",Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    --red:#eb3c24; --ink:#000; --paper:#fff; --mist:#f2f2f2; --line:#e0e0e0; --mute:#6b6b6b; --sub:#4d4d4d;
+    --ok:#1f7a3a; --warn:#a15c00; --llm:#7b61ff; --sql:#1f9d6b;
+    --ease:cubic-bezier(.23,1,.32,1); --ease-drawer:cubic-bezier(.32,.72,0,1);
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font-family:var(--f-light); font-weight:300; font-size:15px; line-height:1.5; letter-spacing:.1px; color:var(--ink); background:var(--paper);
+         display:flex; flex-direction:column; -webkit-font-smoothing:antialiased; }
+  b, strong, .bold { font-family:var(--f-bold); font-weight:700; letter-spacing:normal; }
+  button, input, textarea, select { font:inherit; color:inherit; }
+  button { cursor:pointer; background:none; border:0; padding:0; }
+  ::selection { background:var(--red); color:#fff; }
+  :focus-visible { outline:3px solid var(--red); outline-offset:2px; }
+  [hidden] { display:none !important; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+  svg.i { width:16px; height:16px; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:square; stroke-linejoin:miter; }
+  .num { font-variant-numeric:tabular-nums; }
+
+  /* ---------- SFS building blocks (Ahlem) */
+  .headline { position:relative; font-family:var(--f-bold); font-weight:700; font-size:20px; line-height:26px; letter-spacing:-.4px; padding:0 0 0 30px; margin:0; }
+  .headline::before { content:""; position:absolute; left:0; top:11px; width:18px; height:4px; background:currentColor; }
+  .btn { position:relative; display:inline-flex; align-items:center; gap:8px; font-family:var(--f-bold); font-weight:700; font-size:13px; line-height:16px;
+         padding:6px 18px 6px 22px; border:4px solid var(--ink); border-left:0; background:var(--paper); white-space:nowrap; text-decoration:none; color:var(--ink);
+         transition:background-color 160ms var(--ease), color 160ms var(--ease), transform 120ms var(--ease); }
+  .btn::before { content:""; position:absolute; left:0; top:40%; bottom:0; width:4px; background:var(--ink); }
+  .btn:active { transform:scale(.97); }
+  .btn.dark { background:var(--ink); color:#fff; }
+  .langsw { display:inline-flex; border:2px solid var(--ink); margin-right:8px; }
+  .langsw button { font-family:var(--f-bold); font-weight:700; font-size:12px; padding:3px 9px; background:transparent; color:inherit; cursor:pointer; }
+  .langsw button + button { border-left:2px solid var(--ink); }
+  .langsw button.on { background:var(--ink); color:#fff; } .langsw button:not(.on):hover { background:var(--mist); }
+  .btn.sm { font-size:12px; padding:3px 12px 3px 16px; border-width:3px; } .btn.sm::before { width:3px; }
+  .btn.on { background:var(--ink); color:#fff; }
+  @media (hover:hover) { .btn:hover { background:var(--ink); color:#fff; } .btn.dark:hover { background:#fff; color:var(--ink); } }
+  .linkish { font-size:13px; color:var(--sub); text-decoration:underline; text-underline-offset:3px; min-height:24px; padding:2px 4px; display:inline-flex; align-items:center; gap:5px; }
+  .linkish:hover { color:var(--ink); }
+  .linkish.red { color:var(--red); }
+
+  /* ---------- header */
+  header.top { flex:none; display:flex; align-items:center; gap:24px; padding:14px 24px; border-bottom:1px solid var(--line); background:var(--paper); z-index:30; }
+  .logo-img { height:34px; display:block; }
+  .logo { font-family:var(--f-bold); font-weight:700; font-size:28px; line-height:1; color:var(--red); letter-spacing:1px; border-bottom:4px solid var(--red); padding-bottom:1px; }
+  .appname { font-family:var(--f-bold); font-weight:700; font-size:17px; line-height:18px; padding-bottom:4px; border-bottom:4px solid var(--ink); white-space:nowrap; }
+  .tagline { color:var(--sub); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  header.top .right { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  #sitesBtn { display:none; }
+  .menu-wrap { position:relative; }
+  .menu { position:absolute; right:0; top:calc(100% + 8px); z-index:60; min-width:260px; display:flex; flex-direction:column; background:var(--paper); border:2px solid var(--ink); box-shadow:0 12px 32px rgba(0,0,0,.14); padding:4px 0; }
+  .menu[hidden] { display:none; }
+  .mi { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:11px 16px; text-align:left; font-size:14px; cursor:pointer; }
+  .mi:hover { background:var(--mist); } a.mi { color:inherit; text-decoration:none; }
+  #demoBtn.on::after { content:"✓"; font-family:var(--f-bold); font-weight:700; }
+  .menu .engine { max-width:170px !important; }
+  @media (max-width:1180px) { .tagline { display:none; } }
+  @media (max-width:860px) { #sitesBtn { display:inline-flex; } header.top { gap:12px; padding:10px 14px; } #newBtn .lbl { display:none; } }
+  @media (max-width:560px) { .appname { display:none; } .logo-img { height:26px; } header.top { gap:10px; padding:10px; } header.top .right { gap:6px; } }
+
+  /* ---------- outdoor mode: sunlight and gloves (pure black on white, bigger type, 48 px targets) */
+  body.outdoor { --sub:#111; --mute:#222; --line:#000; --f-light:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:400; font-size:17px; }
+  body.outdoor .body { font-size:20px; line-height:31px; }
+  body.outdoor .msg-q { font-size:18px; background:#e6e6e6; }
+  body.outdoor .btn { font-size:15px; padding:12px 22px 12px 26px; }
+  body.outdoor .btn.sm { font-size:14px; padding:9px 16px 9px 20px; }
+  @media (max-width:560px) { body.outdoor header.top .btn.sm { padding:9px 10px 9px 12px; } .menu { position:fixed; left:10px; right:10px; top:64px; min-width:0; } }
+  body.outdoor .act, body.outdoor .linkish, body.outdoor .stab { font-size:15.5px; min-height:48px; padding:10px 6px; }
+  body.outdoor .langs button { font-size:15px; padding:10px 12px; }
+  body.outdoor .move { font-size:15px; min-height:44px; }
+  body.outdoor .cite { min-height:34px; font-size:14.5px; line-height:28px; }
+  body.outdoor .conf { font-size:14px; padding:5px 10px; }
+  body.outdoor .src .t { font-size:17px; line-height:22px; } body.outdoor .src { padding:14px 0; }
+  body.outdoor .taps .clf input { width:100px; font-size:24px; padding:8px 2px; }
+  body.outdoor textarea#q { font-size:20px; } body.outdoor .send { font-size:17px; padding:14px 6px; }
+  body.outdoor details.hist, body.outdoor .card-top .num { display:none; }
+  body.outdoor .site { padding:14px 10px 14px 16px; } body.outdoor .site b { font-size:17px; }
+  body.outdoor .noteform textarea { font-size:18px; } body.outdoor .note .txt { font-size:18px; }
+  body.outdoor .hint, body.outdoor .tagline { color:#000; }
+
+  /* ---------- layout */
+  .app { flex:1; min-height:0; display:flex; position:relative; overflow:hidden; }   /* clips the off-screen drawers on phones */
+  #sites { flex:none; width:250px; border-right:1px solid var(--line); overflow:auto; padding:22px 18px; display:flex; flex-direction:column; gap:14px; background:var(--paper); }
+  #chat { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #scroll { flex:1; overflow:auto; scroll-behavior:smooth; }
+  .col { max-width:860px; margin:0 auto; padding:0 28px; }
+  #log { display:flex; flex-direction:column; gap:26px; padding:8px 0 28px; }
+  @media (max-width:860px) {
+    #sites { position:absolute; left:0; top:0; bottom:0; z-index:25; transform:translateX(-100%); transition:transform .22s var(--ease); box-shadow:12px 0 40px rgba(0,0,0,.12); }
+    .app.sites-open #sites { transform:none; }
+    .col { padding:0 16px; }
+  }
+
+  /* ---------- job sites (left) */
+  .site { position:relative; display:flex; flex-direction:column; gap:1px; width:100%; text-align:left; padding:9px 10px 9px 16px; border-top:1px solid var(--line); }
+  .site::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:4px; background:var(--ink); transform:scaleY(0); transform-origin:top; transition:transform 220ms var(--ease); }
+  .site.on::before { transform:scaleY(1); background:var(--red); }
+  .site b { font-size:14.5px; line-height:19px; overflow-wrap:anywhere; }
+  .site small { font-size:12px; color:var(--sub); }
+  @media (hover:hover) { .site:hover { background:var(--mist); } }
+  .sitelist { display:flex; flex-direction:column; }
+  .newsite { display:flex; flex-direction:column; gap:8px; }
+  .newsite input { width:100%; border:0; border-bottom:3px solid var(--ink); padding:7px 2px; outline:0; font-size:14px; background:transparent; }
+  .newsite input:focus { border-bottom-color:var(--red); }
+  .sitenote { font-size:12px; color:var(--mute); margin-top:auto; }
+
+  /* ---------- site bar (top of chat) */
+  .sitebar { flex:none; border-bottom:1px solid var(--line); }
+  .sitebar .col { display:flex; align-items:flex-end; gap:18px; padding-top:18px; }
+  .sitebar .headline { flex:none; font-size:18px; padding-bottom:11px; max-width:40%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sitebar .headline::before { top:10px; background:var(--red); }
+  .stab { font-family:var(--f-bold); font-weight:700; font-size:14px; padding:0 2px 9px; border-bottom:4px solid transparent; color:var(--sub); white-space:nowrap; }
+  .stab.on { color:var(--ink); border-bottom-color:var(--ink); }
+  .stab:hover { color:var(--ink); }
+  .sitebar .grow { flex:1; }
+  .sitebar .linkish { margin-bottom:8px; }
+  @media (max-width:600px) { .sitebar .headline { display:none; } .sitebar .col { gap:14px; } }
+
+  /* ---------- intro (Ahlem) */
+  #hero { padding:30px 0 8px; }
+  #hero h1 { font-family:var(--f-bold); font-weight:700; font-size:40px; line-height:1.05; letter-spacing:-.8px; margin:12px 0 10px; }
+  #hero p.lead { font-size:17px; line-height:26px; max-width:640px; margin:0; }
+  .trust { display:flex; flex-wrap:wrap; gap:6px 18px; margin:16px 0 0; font-size:13px; color:var(--sub); }
+  .trust span { display:inline-flex; align-items:center; gap:7px; }
+  .trust span::before { content:""; width:8px; height:8px; background:var(--red); flex:none; }
+  .examples { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+  .examples .btn .tag { font-family:var(--f-light); font-weight:300; font-size:11px; color:var(--sub); margin-left:2px; }
+  @media (hover:hover) { .examples .btn:hover .tag { color:#ccc; } }
+  @media (max-width:860px) { #hero h1 { font-size:30px; } }
+
+  /* ---------- messages */
+  .msg-q { align-self:flex-end; background:var(--mist); padding:11px 15px; max-width:80%; white-space:pre-wrap; overflow-wrap:anywhere; font-size:15.5px; animation:in 260ms var(--ease) both; }
+  .msg-q .lg { font-family:var(--f-bold); font-weight:700; font-size:11px; background:var(--ink); color:#fff; padding:1px 6px; margin-right:8px; vertical-align:1px; }
+  .card { position:relative; animation:in 260ms var(--ease) both; }
+  @keyframes in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  .pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:22px; align-items:start; }
+  .card-top { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--sub); margin-bottom:6px; }
+  .card-top b { font-size:12px; color:var(--ink); }
+  .card-top .grow { flex:1; }
+  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen, .card-top .eng.ghassen8b { background:#2e9e5b; } .card-top .eng.jakob, .card-top .eng.jakob_std8b { background:#c47f12; } .card-top .eng.amine { background:#8a1c10; } .card-top .eng.jan_fields { background:#1c5fa8; }
+
+  /* live progress (squares, red = running) */
+  .prog { padding:2px 0 4px; }
+  .bar { height:4px; background:var(--mist); overflow:hidden; margin-bottom:10px; }
+  .bar i { display:block; height:100%; width:30%; background:var(--red); animation:slide 1.1s ease-in-out infinite; }
+  @keyframes slide { from { transform:translateX(-100%); } to { transform:translateX(340%); } }
+  .steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:3px; font-size:13px; color:var(--sub); }
+  .steps li { display:flex; align-items:center; gap:8px; animation:in .15s ease-out; }
+  .steps li .dot { width:8px; height:8px; background:var(--ink); flex:none; }
+  .steps li .dot svg { display:none; }
+  .steps li.live { color:var(--ink); font-family:var(--f-bold); font-weight:700; }
+  .steps li.live .dot { background:var(--red); animation:blink 900ms ease-in-out infinite; }
+  .steps li .t { margin-left:auto; color:var(--mute); font-size:12px; font-family:var(--f-light); font-weight:300; }
+  @keyframes blink { 50% { opacity:.25; } }
+  details.hist { font-size:12.5px; color:var(--sub); }
+  details.hist summary { cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:6px; padding:0 0 6px; user-select:none; }
+  details.hist summary::-webkit-details-marker { display:none; }
+  details.hist summary svg { width:12px; height:12px; transition:transform .15s; }
+  details.hist[open] summary svg { transform:rotate(90deg); }
+  details.hist .steps { padding:2px 0 8px; font-size:12.5px; }
+
+  /* answer body */
+  .understood { font-size:13px; color:var(--sub); margin:0 0 8px; display:flex; gap:8px; align-items:baseline; }
+  .understood::before { content:"↳"; color:var(--red); font-family:var(--f-bold); font-weight:700; }
+  .understood q { font-style:italic; color:var(--ink); }
+  .body { font-size:17px; line-height:27px; overflow-wrap:anywhere; }
+  .body p { margin:0 0 10px; }
+  .ask { font-family:var(--f-bold); font-weight:700; border-left:4px solid var(--red); padding:2px 0 2px 12px; margin:4px 0 10px; white-space:pre-wrap; }
+  .ask svg { display:none; }
+  .card.refuse .body { background:var(--mist); border-left:4px solid var(--ink); padding:12px 16px; }
+  .card.refuse .body p:last-child { margin-bottom:0; }
+  .cite { display:inline-flex; align-items:stretch; vertical-align:1px; margin:1px 2px; padding:0; border:2px solid var(--ink); background:var(--paper);
+          min-height:22px; max-width:100%; text-align:left; font-size:12px; line-height:20px; color:var(--ink);
+          transition:border-color 150ms var(--ease), background-color 150ms var(--ease), transform 120ms var(--ease); }
+  .cite b { flex:none; display:flex; align-items:center; background:var(--ink); color:#fff; padding:0 6px; transition:background-color 150ms var(--ease); }
+  .cite > span { padding:1px 0; overflow-wrap:anywhere; }
+  .cite:active { transform:scale(.97); }
+  @media (hover:hover) { button.cite:hover { border-color:var(--red); } button.cite:hover b { background:var(--red); } }
+  .cite.hl { border-color:var(--red); } .cite.hl b { background:var(--red); }
+  .cite + .cite { margin-left:0; }
+  .cite.nolink { cursor:default; border-color:var(--line); } .cite.nolink b { background:var(--mute); }
+
+  /* tap answers to a follow-up question */
+  .taps { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:2px 0 12px 16px; }
+  .taps .clf { display:inline-flex; align-items:center; gap:6px; border-bottom:3px solid var(--ink); padding:0 2px; }
+  .taps .clf:focus-within { border-bottom-color:var(--red); }
+  .taps .clf span { font-size:13px; color:var(--sub); white-space:nowrap; }
+  .taps .clf input { width:64px; border:0; outline:0; font-size:15px; padding:5px 2px; background:transparent; font-family:var(--f-bold); font-weight:700; }
+
+  /* product pictures (SFS image library, illustration only) */
+  .pics { margin:6px 0 4px; }
+  .pics h4, .srcs h4 { display:flex; align-items:baseline; gap:10px; margin:12px 0 10px; font-family:var(--f-bold); font-weight:700; font-size:14px; }
+  .pics h4 small { font-family:var(--f-light); font-weight:300; font-size:12px; color:var(--sub); }
+  .strip { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:12px; }
+  .pic { display:flex; flex-direction:column; text-align:left; border:2px solid var(--ink); background:#fff; cursor:zoom-in; overflow:hidden; transition:border-color .15s var(--ease); animation:in .3s var(--ease) both; }
+  .pic .ph { aspect-ratio:4/3; overflow:hidden; background:#fff; }
+  .pic img { display:block; width:100%; height:100%; object-fit:cover; transform:scale(1.18); transition:transform .3s var(--ease); }
+  .pic .cap { padding:7px 10px 9px; border-top:2px solid var(--ink); display:flex; flex-direction:column; gap:5px; }
+  .pic .sub { font-family:var(--f-bold); font-weight:700; font-size:12px; }
+  .pic .codes { display:flex; flex-wrap:wrap; gap:4px; }
+  .pic .codes span { font:11px/1.6 var(--mono); padding:0 5px; border:1px solid var(--line); color:var(--sub); }
+  .pic .codes span.hit { border-color:var(--ink); background:var(--ink); color:#fff; }
+  @media (hover:hover) { .pic:hover { border-color:var(--red); } .pic:hover img { transform:scale(1.26); } }
+
+  /* sources (Ahlem's source column style, inside the answer) */
+  .srclist { display:flex; flex-direction:column; border-top:2px solid var(--ink); }
+  .src { position:relative; display:grid; grid-template-columns:22px 1fr; gap:10px; align-items:center; width:100%; text-align:left; padding:7px 0; border-bottom:1px solid var(--line); }
+  .src > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; }
+  .src:hover .t { text-decoration:underline; text-underline-offset:3px; }
+  .src .n { width:20px; height:20px; display:flex; align-items:center; justify-content:center; border:2px solid var(--ink); font-family:var(--f-bold); font-weight:700; font-size:11px; transition:all 150ms var(--ease); }
+  .src .t { font-family:var(--f-bold); font-weight:700; font-size:14px; line-height:18px; overflow-wrap:anywhere; }
+  .src .t::after { content:" →"; display:inline-block; transition:transform 200ms var(--ease); }
+  .src.nolink .t::after { content:""; }
+  .src .d { font-size:12px; color:var(--sub); }
+  .src.nolink { cursor:default; }
+  @media (hover:hover) { button.src:hover { border-top-color:var(--red); } button.src:hover .n { background:var(--red); border-color:var(--red); color:#fff; } button.src:hover .t::after { transform:translateX(4px); } }
+  .src.hl { background:var(--mist); } .src.hl .n { background:var(--red); border-color:var(--red); color:#fff; } .src.hl .t { text-decoration:underline; text-underline-offset:3px; }
+
+  /* meta line */
+  .foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; font-size:13px; color:var(--sub); }
+  .conf { font-family:var(--f-bold); font-weight:700; font-size:11px; letter-spacing:.3px; padding:1px 8px; border:2px solid var(--ink); color:var(--ink); white-space:nowrap; }
+  .conf.Hoch { background:var(--ink); color:#fff; }
+  .conf.Mittel { border-color:var(--warn); color:var(--warn); }
+  .conf.Niedrig { border-color:var(--red); color:var(--red); }
+  .conf.none { border-color:var(--line); color:var(--sub); font-family:var(--f-light); font-weight:300; }
+  .conf .meter { display:none; }
+  .pill { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+  .pill svg { width:13px; height:13px; }
+  .foot .grow { flex:1; }
+  .more-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); font-size:13px; color:var(--sub); }
+  .more-row[hidden] { display:none; }
+  .act { font-size:13px; color:var(--sub); text-decoration:underline; text-underline-offset:3px; padding:2px 2px; display:inline-flex; align-items:center; gap:5px; }
+  .act svg { display:none; }
+  .act:hover { color:var(--ink); }
+  .icon-act { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; color:var(--sub); border:2px solid transparent; transition:color .15s, border-color .15s; }
+  .icon-act svg { width:18px; height:18px; }
+  .icon-act:hover, .icon-act:focus-visible { color:var(--ink); border-color:var(--ink); }
+  .btn.icon { padding-left:12px; padding-right:12px; } .btn.icon svg { width:20px; height:20px; }
+  @media (hover:hover) {
+    .foot .icon-act { opacity:0; transition:opacity .15s var(--ease), color .15s, border-color .15s; }
+    .card:hover .foot .icon-act, .card:focus-within .foot .icon-act, .card.more-open .foot .icon-act { opacity:1; }
+  }
+  body.outdoor .icon-act { width:48px; height:48px; } body.outdoor .icon-act svg { width:24px; height:24px; }
+  .langs { display:inline-flex; align-items:center; gap:4px; }
+  .langs button { font-family:var(--f-bold); font-weight:700; font-size:11px; padding:0 5px; border:2px solid var(--ink); line-height:16px; }
+  .langs button:hover { background:var(--ink); color:#fff; }
+  .move { font-size:13px; color:var(--sub); border:0; border-bottom:2px solid var(--line); background:transparent; padding:1px 0; max-width:170px; cursor:pointer; }
+  .err { margin:10px 0; padding:11px 13px; border-left:4px solid var(--red); background:var(--mist); color:var(--red); font-size:14px; }
+
+  /* ---------- notes & photos */
+  #notes { padding:24px 0 30px; display:flex; flex-direction:column; gap:22px; }
+  .noteform { display:flex; flex-direction:column; gap:10px; }
+  .noteform textarea { width:100%; min-height:84px; resize:vertical; border:0; border-bottom:4px solid var(--ink); background:var(--mist); padding:12px; outline:0; font-size:15.5px; }
+  .noteform textarea:focus { border-bottom-color:var(--red); }
+  .noteform .row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .noteform .prev { display:flex; gap:8px; flex-wrap:wrap; }
+  .noteform .prev img { width:84px; height:64px; object-fit:cover; border:2px solid var(--ink); }
+  .note { display:grid; grid-template-columns:1fr auto; gap:6px 14px; padding-top:12px; border-top:4px solid var(--ink); animation:in .25s var(--ease) both; }
+  .note .when { font-size:12px; color:var(--sub); }
+  .note .txt { grid-column:1 / -1; white-space:pre-wrap; overflow-wrap:anywhere; font-size:15.5px; }
+  .note .photos { grid-column:1 / -1; display:flex; gap:10px; flex-wrap:wrap; }
+  .note .photos img { width:160px; height:120px; object-fit:cover; border:2px solid var(--ink); cursor:zoom-in; }
+  .empty { font-size:14px; color:var(--sub); }
+
+  /* ---------- composer (Ahlem) */
+  .composer { flex:none; padding:8px 0 16px; background:var(--paper); }
+  .ctx { display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--sub); margin:0 0 4px; min-width:0; }
+  .ctx::before { content:"↳"; color:var(--red); font-family:var(--f-bold); font-weight:700; }
+  .ctx q { font-style:italic; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; }
+  .ctx button { font-size:16px; line-height:1; padding:0 4px; color:var(--sub); } .ctx button:hover { color:var(--red); }
+  .box { position:relative; display:flex; gap:12px; align-items:flex-end; }
+  .box::after { content:""; position:absolute; left:0; right:0; bottom:0; height:4px; background:var(--ink); }
+  .box::before { content:""; position:absolute; left:0; right:0; bottom:0; height:4px; background:var(--red); transform:scaleX(0); transform-origin:left; transition:transform 250ms var(--ease); z-index:1; }
+  .box:focus-within::before { transform:scaleX(1); }
+  textarea#q { flex:1; resize:none; border:0; outline:0; background:transparent; font-size:17px; line-height:1.45; padding:13px 2px; max-height:180px; min-height:24px; }
+  textarea#q::placeholder { color:#767676; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:opacity .3s var(--ease); }
+  textarea#q.ph-out::placeholder { opacity:0; }
+  .engine { flex:none; align-self:center; max-width:190px; border:0; border-bottom:2px solid var(--line); background:transparent; font-size:12.5px; color:var(--sub); padding:3px 0; cursor:pointer; }
+  .send { font-family:var(--f-bold); font-weight:700; font-size:14px; padding:13px 2px; white-space:nowrap; transition:color 150ms, opacity 150ms; }
+  .send:disabled { opacity:.3; cursor:default; }
+  @media (hover:hover) { .send:not(:disabled):hover { color:var(--red); } }
+  .hint { font-size:12px; color:var(--mute); margin-top:6px; }
+  .cam { flex:none; align-self:center; width:40px; height:40px; display:inline-flex; align-items:center; justify-content:center; border:3px solid var(--ink); cursor:pointer; margin-bottom:4px; transition:background .15s, color .15s; }
+  .cam svg { width:22px; height:22px; stroke-width:1.8; }
+  @media (hover:hover) { .cam:hover { background:var(--ink); color:#fff; } }
+  body.outdoor .cam { width:52px; height:52px; }
+  /* photo waiting in the composer while OCR runs */
+  .attach { display:flex; align-items:center; gap:12px; width:max-content; max-width:100%; margin:0 0 8px; padding:6px 6px 6px 6px; border:2px solid var(--ink); background:var(--paper); animation:in .2s var(--ease) both; }
+  .attach[hidden] { display:none; }
+  .attach img { width:76px; height:56px; object-fit:contain; background:var(--mist); flex:none; cursor:zoom-in; }
+  .attach .st { display:flex; align-items:center; gap:8px; min-width:0; font-size:13px; color:var(--sub); }
+  .attach .st b { color:var(--ink); font-family:var(--f-bold); font-weight:700; font-size:15px; overflow-wrap:anywhere; }
+  .attach .st.err { color:var(--red); }
+  .attach .x { flex:none; width:32px; height:32px; font-size:20px; line-height:1; color:var(--sub); } .attach .x:hover { color:var(--red); }
+  .spin { width:12px; height:12px; flex:none; border:2px solid var(--line); border-top-color:var(--red); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  body.outdoor .attach img { width:96px; height:72px; } body.outdoor .attach .x { width:48px; height:48px; }
+  /* box-label photo card */
+  .lbl-grid { display:grid; grid-template-columns:minmax(120px, 220px) 1fr; gap:18px; align-items:start; }
+  @media (max-width:560px) { .lbl-grid { grid-template-columns:1fr; } }
+  .lbl-grid > img { width:100%; border:2px solid var(--ink); cursor:zoom-in; }
+  .lbl-prod { border-top:4px solid var(--ink); padding:10px 0 12px; }
+  .lbl-prod .code { font-family:var(--f-bold); font-weight:700; font-size:24px; line-height:28px; }
+  .lbl-prod .why { font-size:13px; color:var(--sub); margin:3px 0 10px; }
+  .lbl-prod .qs { display:flex; flex-wrap:wrap; gap:8px; }
+  .lbl-none { background:var(--mist); border-left:4px solid var(--ink); padding:12px 16px; font-size:15.5px; }
+  .lbl-text { font:12px/1.5 var(--mono); color:var(--sub); white-space:pre-wrap; margin-top:10px; }
+  @media (max-width:560px) { .engine { max-width:96px; } textarea#q { min-width:0; } body.outdoor .send { font-size:15px; padding:14px 0; } body.outdoor .cam { width:46px; height:46px; } }
+
+  /* ---------- side panel: source viewer + pipeline (Ahlem's drawer look) */
+  #panel { width:0; flex:none; border-left:1px solid var(--line); background:var(--paper); display:flex; flex-direction:column; min-width:0; overflow:hidden; transition:width .3s var(--ease-drawer); }
+  .app.open #panel { width:min(46vw, 720px); }
+  .app.open.demo #panel { width:min(56vw, 960px); }
+  .app.open.pipe #panel { width:min(66vw, 1280px); }   /* the pipeline diagram needs room to be readable */
+  #backdrop { display:none; }
+  @media (max-width:1100px) {
+    #panel { position:absolute; right:0; top:0; bottom:0; z-index:40; width:min(100%, 640px) !important; transform:translateX(100%); transition:transform .32s var(--ease-drawer); box-shadow:-12px 0 40px rgba(0,0,0,.12); }
+    .app.open #panel { transform:none; }
+    #backdrop { position:absolute; inset:0; z-index:35; background:rgba(0,0,0,.3); }
+    .app.open #backdrop, .app.sites-open #backdrop { display:block; }
+  }
+  @media (max-width:860px) { .app.sites-open #backdrop { z-index:20; } }
+  .ptop { flex:none; display:flex; align-items:flex-end; gap:18px; padding:16px 20px 0; border-bottom:4px solid var(--ink); }
+  .tab { font-family:var(--f-bold); font-weight:700; font-size:14px; padding:0 2px 9px; color:var(--sub); border-bottom:4px solid transparent; margin-bottom:-4px; display:inline-flex; gap:7px; align-items:center; }
+  .tab svg { display:none; }
+  .tab:hover { color:var(--ink); } .tab.on { color:var(--ink); border-bottom-color:var(--red); }
+  .ptop .grow { flex:1; }
+  .x { font-size:30px; line-height:1; padding:0 4px 8px; transition:transform 120ms var(--ease); }
+  .x:active { transform:scale(.95); }
+  .pbody { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .pane { flex:1; min-height:0; display:none; flex-direction:column; } .pane.on { display:flex; }
+  .shead { flex:none; padding:16px 20px 14px; display:flex; gap:14px; align-items:flex-start; }
+  .shead .l { flex:1; min-width:0; } .shead b { display:block; font-size:19px; line-height:23px; }
+  .shead small { display:block; color:var(--sub); font-size:12.5px; margin-top:5px; overflow-wrap:anywhere; }
+  .viewer { flex:1; min-height:0; background:var(--mist); display:flex; padding:0 20px 20px; }
+  .viewer iframe { flex:1; border:1px solid #c8c8c8; width:100%; height:100%; background:#fff; }
+  .viewer img { max-width:100%; max-height:100%; margin:auto; object-fit:contain; background:#fff; border:1px solid #c8c8c8; }
+  .viewer .empty { margin:auto; padding:30px; text-align:center; max-width:340px; }
+  /* PDF reader (pdf.js): one calm page column, the cited page marked */
+  .viewer.pdfv { padding:0; flex-direction:column; background:var(--paper); }
+  .pdfbar { flex:none; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:8px 20px 10px; border-bottom:1px solid var(--line); font-size:13px; }
+  .pdfbar .grp { display:inline-flex; align-items:stretch; border:2px solid var(--ink); height:32px; }
+  .pdfbar .grp > * + * { border-left:2px solid var(--ink); }
+  .pdfbar .grp button { min-width:32px; padding:0 8px; font-family:var(--f-bold); font-weight:700; font-size:14px; line-height:1; }
+  .pdfbar .grp button:disabled { opacity:.3; cursor:default; }
+  @media (hover:hover) { .pdfbar .grp button:not(:disabled):hover { background:var(--ink); color:#fff; } }
+  .pdfbar .pgno { display:inline-flex; align-items:center; gap:5px; padding:0 9px; font-variant-numeric:tabular-nums; color:var(--sub); white-space:nowrap; }
+  .pdfbar .pgno input { width:3.4em; border:0; border-bottom:2px solid var(--line); background:transparent; text-align:right; font:inherit; font-family:var(--f-bold); font-weight:700; color:var(--ink); padding:2px 0; outline:0; }
+  .pdfbar .pgno input:focus { border-bottom-color:var(--red); }
+  .pdfbar .zl { min-width:62px !important; font-size:12.5px !important; font-variant-numeric:tabular-nums; }
+  .pdfbar .cit { font-family:var(--f-bold); font-weight:700; font-size:12.5px; color:var(--red); text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
+  .pdfbar .grow { flex:1; }
+  .pdfbar .icon-act { color:var(--ink); }
+  .pdfpages { position:relative; flex:1; min-height:0; overflow:auto; background:var(--mist); padding:22px 20px 40px; --pw:600px; overscroll-behavior:contain; }
+  .pg { position:relative; width:var(--pw); margin:0 auto 18px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.10), 0 10px 30px rgba(0,0,0,.08); }
+  .pg canvas { position:absolute; inset:0; width:100%; height:100%; display:block; animation:fadein .25s var(--ease) both; }
+  @keyframes fadein { from { opacity:0; } to { opacity:1; } }
+  .pg .no { position:absolute; right:0; bottom:-17px; font-size:11px; color:var(--mute); font-variant-numeric:tabular-nums; }
+  .pg.cited { outline:3px solid var(--red); outline-offset:5px; }
+  .pg .tag { position:absolute; left:-5px; top:-5px; transform:translateY(-100%); background:var(--red); color:#fff; font-family:var(--f-bold); font-weight:700; font-size:11px; letter-spacing:.04em; text-transform:uppercase; padding:3px 8px; z-index:1; }
+  .pdfload { display:flex; align-items:center; justify-content:center; gap:10px; height:100%; color:var(--sub); font-size:14px; }
+  #pp { flex:1; overflow:auto; padding:18px 20px; background:var(--mist); }
+  .dtitle { font-family:var(--f-bold); font-weight:700; font-size:13px; margin:0; }
+  .dhead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 8px; }
+  #diagSel { margin-left:auto; font-size:12.5px; padding:2px 4px; border:1px solid var(--line); background:var(--bg, #fff); color:inherit; }
+  #mm.pan { cursor:grab; } #mm.pan.drag { cursor:grabbing; user-select:none; }
+  #pp:fullscreen { background:var(--bg, #fff); padding:16px; overflow:auto; }
+  #pp:fullscreen #mm { max-height:calc(100vh - 140px); }
+  #why { font-size:16px; line-height:1.5; padding:10px 12px; background:#fff; border-left:4px solid var(--ink); margin-bottom:12px; }
+  #why.idle { border-left-color:var(--line); color:var(--sub); }
+  .legend { font-size:12px; color:var(--sub); display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-bottom:10px; }
+  .legend i { display:inline-block; width:10px; height:10px; margin-right:5px; vertical-align:-1px; }
+  #mm { min-height:200px; overflow:auto; border:1px solid var(--line); background:#fff; max-height:calc(100vh - 300px); }
+  #mm svg { height:auto; display:block; margin:0 auto; padding:10px; }
+  .zoom { display:inline-flex; margin-left:auto; border:2px solid var(--ink); }
+  .zoom button { background:#fff; padding:2px 10px; font-size:12.5px; min-width:32px; font-family:var(--f-bold); font-weight:700; }
+  .zoom button + button { border-left:2px solid var(--ink); } .zoom button:hover { background:var(--ink); color:#fff; }
+  #mm .node.hit rect, #mm .node.hit polygon, #mm .node.hit circle, #mm .node.hit path { stroke:var(--ink) !important; stroke-width:3px !important; }
+  #mm .node.live rect, #mm .node.live polygon, #mm .node.live path { stroke:var(--red) !important; stroke-width:3px !important; }
+  #mm .node.dim { opacity:.4; }
+  #mm .node.hit .nodeLabel, #mm .node.live .nodeLabel { font-weight:700; }
+  #mm .node.hit rect, #mm .node.hit polygon, #mm .node.hit path { filter:drop-shadow(0 2px 6px rgba(0,0,0,.25)); }
+  #mm path.flowchart-link { transition:opacity .2s; }
+  #mm.marked path.flowchart-link { opacity:.25; }
+  #mm.marked path.flowchart-link.on { opacity:1; stroke:var(--ink) !important; stroke-width:3.5px !important; }
+  #mm.marked .edgeLabel { opacity:.35; } #mm.marked .edgeLabel.on { opacity:1; font-weight:700; }
+  #mm .node { transition:opacity .2s; }
+  .timing { margin-top:16px; }
+  .timing h4 { font-family:var(--f-bold); font-weight:700; font-size:13px; margin:0 0 8px; }
+  .trow { display:grid; grid-template-columns:150px 1fr 64px; align-items:center; gap:10px; font-size:12.5px; padding:3px 0; color:var(--sub); }
+  .trow .tb { height:8px; background:#fff; overflow:hidden; } .trow .tb i { display:block; height:100%; background:var(--ink); min-width:2px; }
+  .trow .ms { text-align:right; }
+  details.raw { margin-top:14px; } details.raw summary { cursor:pointer; font-size:12.5px; color:var(--sub); }
+  details.raw pre { font:11px/1.45 var(--mono); white-space:pre-wrap; background:#fff; border:1px solid var(--line); padding:10px; max-height:360px; overflow:auto; color:var(--sub); }
+
+  .toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%) translateY(10px); background:var(--ink); color:#fff; font-size:13px; padding:8px 14px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:60; }
+  .toast.on { opacity:1; transform:translateX(-50%); }
+
+  /* ---------- print: site card / site report */
+  #print { display:none; }
+  @media print {
+    @page { margin:14mm; }
+    body { display:block; height:auto; font-size:11pt; }
+    body > *:not(#print) { display:none !important; }
+    #print { display:block; }
+    .pr-head { display:flex; align-items:center; gap:16px; border-bottom:4px solid #000; padding-bottom:8px; margin-bottom:14px; }
+    .pr-head .logo-img { height:26px; }
+    .pr-head h1 { font-family:var(--f-bold); font-size:18pt; margin:0; }
+    .pr-head .meta { margin-left:auto; text-align:right; font-size:9pt; color:#444; }
+    .pr-turn { break-inside:avoid; border-top:3px solid #000; padding:8px 0 12px; }
+    .pr-q { font-family:var(--f-bold); font-weight:700; margin:0 0 6px; }
+    .pr-a p { margin:0 0 5px; }
+    .pr-src { font-size:9pt; color:#333; margin:6px 0 0; padding-left:14px; }
+    .pr-pics { display:flex; gap:8px; margin-top:6px; } .pr-pics img { width:120px; height:90px; object-fit:cover; border:1px solid #000; }
+    .pr-conf { display:inline-block; font-family:var(--f-bold); font-size:8pt; border:1.5px solid #000; padding:0 5px; margin-top:5px; }
+    .pr-notes h2 { font-family:var(--f-bold); font-size:13pt; margin:16px 0 6px; }
+    .pr-note { break-inside:avoid; border-top:1px solid #999; padding:6px 0; white-space:pre-wrap; }
+    .pr-note img { width:200px; height:150px; object-fit:cover; margin:4px 6px 0 0; border:1px solid #000; }
+    .pr-foot { margin-top:16px; font-size:8.5pt; color:#444; border-top:1px solid #999; padding-top:6px; }
+  }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="5"/><rect x="14" y="16" width="7" height="5"/><rect x="3" y="16" width="7" height="5"/><path d="M6.5 8v8M10 18.5h4M6.5 12h8a3 3 0 0 1 3 3v1"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H3v-9h18v9h-3"/><rect x="6" y="14" width="12" height="7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M6.5 9.5L12 15l5.5-5.5M4 20h16"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12"/><path d="M5 15H4V4h11v1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8z"/><path d="M14 3v5h5"/></symbol>
+</svg>
+
+<header class="top">
+  <button class="btn sm" id="sitesBtn" type="button" data-i18n="sites"></button>
+  <!-- real SFS logo from sfs.com (as on Ahlem's page); text logo when it cannot load (offline) -->
+  <img class="logo-img" src="https://www.sfs.com/layout/assets/images/sfs_logosvg.svg" alt="SFS" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+  <span class="logo" aria-label="SFS" hidden>SFS</span>
+  <span class="appname" data-i18n="brand"></span>
+  <span class="tagline" data-i18n="status" data-i18n-title="statusTitle"></span>
+  <div class="right">
+    <div class="langsw" id="langSw" role="group" aria-label="Sprache / Language"><button type="button" data-l="de">DE</button><button type="button" data-l="en">EN</button><button type="button" data-l="fr">FR</button><button type="button" data-l="it">IT</button></div>
+    <button class="btn sm" id="sunBtn" type="button" data-i18n="outdoor" data-i18n-title="outdoorTitle"></button>
+    <div class="menu-wrap">
+      <button class="btn sm icon" id="moreBtn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-title="more"><svg class="i"><use href="#i-dots"/></svg></button>
+      <div class="menu" id="menu" hidden>
+        <button class="mi" id="pipeBtn" type="button" data-i18n-title="pipeTitle">Pipeline</button>
+        <a class="mi" id="batchLink" href="/batch" target="_blank" rel="noopener" title="Fragen als Datei (xlsx / json / xml) auswerten">Batch (Datei)</a>
+        <button class="mi" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
+        <label class="mi"><span data-i18n="engineLbl"></span>
+          <select id="engine" class="engine" data-i18n-title="engineTitle">
+            <option value="alpine">Kev-gated hybrid RAG · final pipeline</option>
+            <option value="amine">Amine · SQL templates + Kev router + 8B claims (before the fixes)</option>
+            <option value="jan">Jan · BM25 baseline (8B)</option>
+            <option value="ghassen">Ghassen · hybrid + 70B claims</option>
+            <option value="ghassen8b">Ghassen · hybrid + 8B claims</option>
+            <option value="jan2">Jan · Kev gate + BM25 (8B)</option>
+            <option value="jan_fields">Jan · Kev gate + BM25 on Jakob's DB (8B)</option>
+            <option value="jakob">Jakob · Clef gate + hybrid (8B)</option>
+            <option value="jakob_std8b">Jakob · Standard 8B</option>
+            <option value="compare" data-i18n="engCompare"></option>
+            <option value="compare_all">Compare all pipelines</option>
+          </select></label>
+      </div>
+    </div>
+    <button class="btn sm dark" id="newBtn" type="button" data-i18n-title="newSiteTitle" hidden>+ <span class="lbl" data-i18n="siteWord"></span></button>
+  </div>
+</header>
+
+<div class="app" id="app">
+  <aside id="sites" aria-label="Job sites">
+    <h3 class="headline" data-i18n="sites"></h3>
+    <div class="sitelist" id="sitelist"></div>
+    <form class="newsite" id="newsite" hidden>
+      <input id="siteName" maxlength="60" data-i18n-ph="sitePh" autocomplete="off">
+      <div><button class="btn sm dark" type="submit" data-i18n="create"></button> <button class="linkish" type="button" id="siteCancel" data-i18n="cancel"></button></div>
+    </form>
+    <button class="btn sm" id="addSite" type="button" data-i18n="newSite"></button>
+  </aside>
+
+  <main id="chat">
+    <div class="sitebar">
+      <div class="col">
+        <h2 class="headline" id="siteTitle"></h2>
+        <button class="stab on" data-view="chat" type="button" data-i18n="tabChat"></button>
+        <button class="stab" data-view="notes" type="button" id="notesTab"></button>
+        <div class="grow"></div>
+        <button class="linkish" id="reportBtn" type="button" data-i18n="report"></button>
+        <button class="linkish" id="clearBtn" type="button" data-i18n="clear"></button>
+      </div>
+    </div>
+    <div id="scroll">
+      <div class="col">
+        <section id="hero">
+          <h2 class="headline" data-i18n="kicker"></h2>
+          <h1 data-i18n="h1"></h1>
+          <p class="lead" data-i18n="lead"></p>
+          <div class="examples" id="examples"></div>
+        </section>
+        <div id="log"></div>
+        <section id="notes" hidden>
+          <form class="noteform" id="noteform">
+            <textarea id="noteText" data-i18n-ph="notePh"></textarea>
+            <div class="prev" id="notePrev"></div>
+            <div class="row">
+              <label class="btn sm"><span data-i18n="addPhoto"></span><input type="file" id="notePhoto" accept="image/*" capture="environment" multiple hidden></label>
+              <button class="btn sm dark" type="submit" data-i18n="save"></button>
+            </div>
+          </form>
+          <div id="notelist"></div>
+        </section>
+      </div>
+    </div>
+    <div class="composer" id="composer">
+      <div class="col">
+        <div class="ctx" id="ctx" hidden><span id="ctxLbl"></span><q id="ctxQ"></q><button type="button" id="ctxOff" data-i18n-title="ctxOff">×</button></div>
+        <div class="attach" id="attach" hidden></div>
+        <form class="box" id="f">
+          <label class="cam" data-i18n-title="camTitle"><svg class="i"><use href="#i-cam"/></svg><input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
+          <textarea id="q" rows="1" autocomplete="off" data-i18n-title="send"></textarea>
+          <button class="send" id="sendBtn"><span data-i18n="send"></span> →</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <div id="backdrop"></div>
+  <aside id="panel">
+    <div class="ptop">
+      <button class="tab on" data-tab="src"><span data-i18n="tabSrc"></span></button>
+      <button class="tab" data-tab="pipe"><span data-i18n="tabPipe"></span></button>
+      <div class="grow"></div>
+      <button class="x" id="closeBtn" type="button" data-i18n-title="close">×</button>
+    </div>
+    <div class="pbody">
+      <div class="pane on" id="pane-src">
+        <div class="viewer"><div class="empty" data-i18n="srcEmpty"></div></div>
+      </div>
+      <div class="pane" id="pane-pipe">
+        <div id="pp">
+          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Kev-gated hybrid RAG (final)</option><option value="amine">Amine · before the fixes</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan_fields">Jan · on Jakob's DB</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
+          <div id="why" class="idle"></div>
+          <div class="legend"><span><i style="border:3px solid #000"></i><span data-i18n="lgPassed"></span></span><span><i style="border:3px solid var(--red)"></i><span data-i18n="lgLive"></span></span><span><i style="background:#f0ecff;border:1px solid #7b61ff"></i><span data-i18n="lgLlm"></span></span><span id="lgSqlItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i><span data-i18n="lgSql"></span></span><span id="lgIdxItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i>Index / database</span><span id="lgAuxItem"><i style="background:#fff3e0;border:1px solid #e08a00"></i>other open model (embedder, reranker, gate)</span><span class="zoom"><button id="zOut" title="−">−</button><button id="zFit" data-i18n="fit"></button><button id="zIn" title="+">+</button><button id="zFull" title="Full screen">⤢</button></span></div>
+          <div id="mm"></div>
+          <div id="detail"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div id="sr" class="sr-only" role="status" aria-atomic="true"></div>
+<div id="print"></div>
+
+<script src="/vendor/mermaid.min.js"></script>
+<script>
+// ---------- UI strings. The interface starts in English and follows the language of the last question.
+const I18N = {
+  en: {
+    engineTitle:'Answer engine', engCompare:'Compare both', noConf:'No confidence score',
+    brand:'Flat Roof Assistant', brandSub:'SFS fastening technology · Team Alpine Descent', status:'Apertus v1.5 · SFS documents only',
+    statusTitle:'Core model: Apertus v1.5 (70B / 8B) via the hackathon gateway', demoTitle:'Demo mode: the pipeline stays open and shows each question’s path live',
+    pipeTitle:'Show pipeline', newTitle:'New conversation', new:'New', themeTitle:'Light / dark', send:'Ask', close:'Close',
+    h1a:'Fasteners, sleeves & stress plates.', h1b:'Backed by document and page.',
+    lead:'Ask by product number, substrate or build-up. The assistant answers only from SFS documents and says clearly when something isn’t documented.',
+    trust1:'Every statement with source & page', trust2:'“Not documented” instead of guessing', trust3:'Newest document version wins', examples:'Try an example',
+    tags:{ install:'Installation', trap:'Trap', ask:'Follow-up', cmp:'Comparison · EN', price:'Price → declined' },
+    placeholder:'Question, product or article number … e.g. “Can I use the BS-6,1 on wood?”',
+    hSend:'send', hNl:'new line', hSrc:'click a source to open the document at the cited page',
+    tabSrc:'Source', tabPipe:'Path through the pipeline', srcEmpty:'Click a citation in an answer to open the document here at the cited page.',
+    whyIdle:'Ask a question: its path through the pipeline is highlighted here. Click an earlier answer to see its path.', running:'running …',
+    fit:'Fit', lgPassed:'passed', lgLive:'running', lgLlm:'Apertus (gateway)', lgSql:'SQL fact tables', timing:'Time per step', raw:'Pipeline trace (JSON, all details)',
+    connecting:'Connecting …', page:'Page', newTab:'New tab', newTabTitle:'Open in new tab', citeTitle:'Open document at this page', img:'IMG',
+    pics:"What it looks like", picNote:"SFS image library · illustration, not a source", picKind:{ system:"System image", application:"Roof build-up" },
+    substrate:{"steel": "Steel deck", "concrete": "Concrete", "timber": "Timber", "aerated": "Aerated concrete", "critical": "Critical deck"}, variant:{"thick insulation": "thick insulation", "thin insulation": "thin insulation"},
+    source:'Source', sources:n => `Sources (${n})`, showPath:'Show path', copy:'Copy', copied:'Answer copied', copyFail:'Copy not possible',
+    durTitle:'measured pipeline run time', error:'Error: ', lost:'Connection to the server lost. Please try again.',
+    summary:(n, s, r) => `${n} steps · ${s} s · path: ${r}`, diagramFail:'Could not draw the diagram: ',
+    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filter gate: rejected', janClr:'Filter gate: clarify', janNone:'No excerpts found', availability:'Availability · SQL', warranty:'Warranty · SQL', template:'Fact tables · SQL', rag:'Document search + Apertus', refuse:'Declined with reason', clarify:'Follow-up question' },
+    done:{ index:'BM25 index loaded', filter_gate:'Filter gate decided (Apertus-8B)', bm25:'BM25 search done', generate8b:'Apertus-8B wrote the answer', cite:'Citations linked', start:'Question received', normalise:'Question analysed', gates:'Scope & product codes checked', route:'Answer path chosen', retrieve:'Documents searched',
+           generate:'Apertus drafted statements', verify:'Statements checked against sources', translate:'Statements translated into the question’s language', render:'Answer ready' },
+    next:{ j_start:'Running filter gate (Apertus-8B) …', j_index:'Running filter gate (Apertus-8B) …', j_filter_gate:'BM25 search …', j_bm25:'Apertus-8B is writing the answer …', j_generate8b:'Linking citations …', j_cite:'Showing answer …', start:'Analysing question …', normalise:'Checking scope & product codes …', gates:'Choosing answer path …', route_rag:'Searching documents …',
+           route_template:'Checking statements against sources …', retrieve:'Apertus is drafting statements …', generate:'Checking statements against sources …',
+           verify:'Assembling answer …', translate:'Assembling answer …', render:'Showing answer …', other:'Assembling answer …' },
+    stage:{ index:'BM25 index', filter_gate:'Filter gate (8B)', bm25:'BM25', generate8b:'Answer (8B)', cite:'Citations', normalise:'Normalise', gates:'Product check + Kev gate', route:'Choose path', retrieve:'Search', generate:'Statements (8B)', verify:'Verify', translate:'Translate', render:'Output' },
+    why:{ janRej:r => `Filter gate (Stage 1, Apertus-8B): rejected as “${r}”`, janClr:'Filter gate (Stage 1, Apertus-8B): flagged for clarification', janNone:'BM25 found no excerpts in the folders the gate chose', janAns:n => `Gate passed → BM25 over ${n} excerpts → Apertus-8B answers from the top 5 (no verification step)`, janFallback:n => `Gate call failed → default folders (fail-open) → BM25 over ${n} excerpts → Apertus-8B answers`, ragNd:'Search + verification: no statement passed the checks → “not documented”', rag:'No fixed path matched → document search, Apertus-8B writes, Apertus-70B verifies',
+          av:'Availability question: answer from the table of replaced / discontinued products (SQL)', war:'Warranty question for a product: answer from the warranty documents (SQL)',
+          prem:'Product check: the product / length asked for does not exist → answer straight from the database', tpl:'Fixed path: answer from the fact tables (SQL), no language model',
+          fail:'No answer: the request failed.', clr:'An input is missing → follow-up question instead of guessing', rule:r => `Keyword rule: “${r}”`, router:(c, p) => `Kev gate: ${({technical:'technical question → answer', commercial:'price / shop question → refuse with a pointer', calculation:'calculation (e.g. wind load) → refuse with a pointer', third_party:'third-party product → refuse', off_topic:'not about SFS flat roofs → refuse'})[c] || c} (sure to ${Math.round(p * 100)} %)`, off:'out of scope' },
+  },
+  de: {
+    engineTitle:'Antwort-Engine', engCompare:'Beide vergleichen', noConf:'Keine Konfidenz',
+    brand:'Flachdach-Assistent', brandSub:'SFS Befestigungstechnik · Team Alpine Descent', status:'Apertus v1.5 · nur aus SFS-Unterlagen',
+    statusTitle:'Kernmodell: Apertus v1.5 (70B / 8B) über das Hackathon-Gateway', demoTitle:'Demo-Modus: die Pipeline bleibt offen und zeigt den Weg jeder Frage live',
+    pipeTitle:'Pipeline anzeigen', newTitle:'Neue Unterhaltung', new:'Neu', themeTitle:'Hell / Dunkel', send:'Fragen', close:'Schließen',
+    h1a:'Befestiger, Tüllen & Teller.', h1b:'Belegt mit Dokument und Seite.',
+    lead:'Frag nach Produktnummer, Untergrund oder Aufbau. Der Assistent antwortet nur aus den SFS-Unterlagen und sagt klar, wenn etwas nicht dokumentiert ist.',
+    trust1:'Jede Aussage mit Quelle & Seite', trust2:'„Nicht dokumentiert“ statt raten', trust3:'Neueste Dokumentversion gewinnt', examples:'Beispiele zum Ausprobieren',
+    tags:{ install:'Montage', trap:'Falle', ask:'Rückfrage', cmp:'Vergleich · EN', price:'Preis → Ablehnung' },
+    placeholder:'Frage, Produkt- oder Artikelnummer … z. B. „Passt die BS-6,1 auf Holz?“',
+    hSend:'senden', hNl:'neue Zeile', hSrc:'Klick auf eine Quelle öffnet das Dokument an der zitierten Seite',
+    tabSrc:'Quelle', tabPipe:'Weg durch die Pipeline', srcEmpty:'Klick auf eine Quellenangabe in einer Antwort, um das Dokument hier an der zitierten Seite zu öffnen.',
+    whyIdle:'Stell eine Frage: ihr Weg durch die Pipeline wird hier markiert. Klick auf eine frühere Antwort zeigt deren Weg.', running:'läuft …',
+    fit:'Einpassen', lgPassed:'durchlaufen', lgLive:'läuft gerade', lgLlm:'Apertus (Gateway)', lgSql:'SQL-Faktentabellen', timing:'Zeit je Schritt', raw:'Pipeline-Trace (JSON, alle Details)',
+    connecting:'Verbinde …', page:'Seite', newTab:'Neuer Tab', newTabTitle:'In neuem Tab öffnen', citeTitle:'Dokument an dieser Seite öffnen', img:'BILD',
+    pics:"So sieht es aus", picNote:"SFS-Bilddatenbank · Illustration, keine Quelle", picKind:{ system:"Systembild", application:"Dachaufbau" },
+    substrate:{"steel": "Stahltrapezblech", "concrete": "Beton", "timber": "Holz", "aerated": "Porenbeton", "critical": "Kritischer Untergrund"}, variant:{"thick insulation": "dicke Dämmung", "thin insulation": "dünne Dämmung"},
+    source:'Quelle', sources:n => `Quellen (${n})`, showPath:'Weg anzeigen', copy:'Kopieren', copied:'Antwort kopiert', copyFail:'Kopieren nicht möglich',
+    durTitle:'gemessene Laufzeit der Pipeline', error:'Fehler: ', lost:'Verbindung zum Server unterbrochen. Bitte erneut versuchen.',
+    summary:(n, s, r) => `${n} Schritte · ${s} s · Weg: ${r}`, diagramFail:'Diagramm konnte nicht gezeichnet werden: ',
+    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filter-Gate: abgelehnt', janClr:'Filter-Gate: Rückfrage', janNone:'Keine Textstellen gefunden', availability:'Verfügbarkeit · SQL', warranty:'Garantie · SQL', template:'Faktentabellen · SQL', rag:'Dokumentsuche + Apertus', refuse:'Begründete Ablehnung', clarify:'Rückfrage' },
+    done:{ index:'BM25-Index geladen', filter_gate:'Filter-Gate entschieden (Apertus-8B)', bm25:'BM25-Suche fertig', generate8b:'Apertus-8B hat geantwortet', cite:'Quellen verknüpft', start:'Frage empfangen', normalise:'Frage analysiert', gates:'Zuständigkeit & Produktcodes geprüft', route:'Antwortweg gewählt', retrieve:'Dokumente durchsucht',
+           generate:'Apertus hat Aussagen formuliert', verify:'Aussagen gegen Quellen geprüft', translate:'Aussagen in die Fragesprache übersetzt', render:'Antwort fertig' },
+    next:{ j_start:'Filter-Gate läuft (Apertus-8B) …', j_index:'Filter-Gate läuft (Apertus-8B) …', j_filter_gate:'BM25-Suche …', j_bm25:'Apertus-8B schreibt die Antwort …', j_generate8b:'Quellen verknüpfen …', j_cite:'Antwort wird angezeigt …', start:'Frage analysieren …', normalise:'Zuständigkeit & Produktcodes prüfen …', gates:'Antwortweg wählen …', route_rag:'Dokumente durchsuchen …',
+           route_template:'Aussagen gegen Quellen prüfen …', retrieve:'Apertus formuliert Aussagen …', generate:'Aussagen gegen Quellen prüfen …',
+           verify:'Antwort zusammenstellen …', translate:'Antwort zusammenstellen …', render:'Antwort wird angezeigt …', other:'Antwort zusammenstellen …' },
+    stage:{ index:'BM25-Index', filter_gate:'Filter-Gate (8B)', bm25:'BM25', generate8b:'Antwort (8B)', cite:'Quellen', normalise:'Normalisieren', gates:'Produkt-Check + Kev-Gate', route:'Weg wählen', retrieve:'Suche', generate:'Aussagen (8B)', verify:'Prüfen', translate:'Übersetzen', render:'Ausgabe' },
+    why:{ janRej:r => `Filter-Gate (Stufe 1, Apertus-8B): abgelehnt als „${r}“`, janClr:'Filter-Gate (Stufe 1, Apertus-8B): als Rückfrage markiert', janNone:'BM25 hat in den vom Gate gewählten Ordnern keine Textstellen gefunden', janAns:n => `Gate durchgelassen → BM25 über ${n} Textstellen → Apertus-8B antwortet aus den Top 5 (ohne Prüfschritt)`, janFallback:n => `Gate-Aufruf fehlgeschlagen → Standardordner (fail-open) → BM25 über ${n} Textstellen → Apertus-8B antwortet`, ragNd:'Suche + Prüfung: keine Aussage hat die Prüfung bestanden → „nicht dokumentiert“', rag:'Kein fester Weg passte → Suche in den Dokumenten, Apertus-8B schreibt, Apertus-70B prüft',
+          av:'Frage nach Verfügbarkeit: Antwort aus der Tabelle ersetzter / gestrichener Produkte (SQL)', war:'Garantiefrage zu einem Produkt: Antwort aus den Garantiedokumenten (SQL)',
+          prem:'Produkt-Check: das gefragte Produkt / die Länge existiert so nicht → Antwort direkt aus der Datenbank', tpl:'Fester Weg: Antwort aus den Faktentabellen (SQL), ohne Sprachmodell',
+          fail:'Keine Antwort: die Anfrage ist fehlgeschlagen.', clr:'Es fehlt eine Angabe → Rückfrage statt Raten', rule:r => `Stichwort-Regel: „${r}“`, router:(c, p) => `Kev-Gate: ${({technical:'technische Frage → beantworten', commercial:'Preis- / Shop-Frage → ablehnen mit Verweis', calculation:'Berechnung (z. B. Windlast) → ablehnen mit Verweis', third_party:'Fremdprodukt → ablehnen', off_topic:'nicht SFS-Flachdach → ablehnen'})[c] || c} (zu ${Math.round(p * 100)} % sicher)`, off:'außerhalb des Themas' },
+  },
+  fr: {
+    engineTitle:'Moteur de réponse', engCompare:'Comparer les deux', noConf:'Pas de score de confiance',
+    brand:'Assistant toiture plate', brandSub:'Technique de fixation SFS · Team Alpine Descent', status:'Apertus v1.5 · uniquement documents SFS',
+    statusTitle:'Modèle principal : Apertus v1.5 (70B / 8B) via la passerelle du hackathon', demoTitle:'Mode démo : le pipeline reste ouvert et montre le parcours de chaque question en direct',
+    pipeTitle:'Afficher le pipeline', newTitle:'Nouvelle conversation', new:'Nouveau', themeTitle:'Clair / sombre', send:'Demander', close:'Fermer',
+    h1a:'Fixations pour toitures plates.', h1b:'Avec document et page à l’appui.',
+    lead:'Posez votre question par référence produit, support ou complexe. L’assistant répond uniquement à partir des documents SFS et indique clairement quand une information n’est pas documentée.',
+    trust1:'Chaque affirmation avec source et page', trust2:'« Non documenté » plutôt que deviner', trust3:'La version la plus récente prévaut', examples:'Exemples à essayer',
+    tags:{ install:'Pose', trap:'Piège', ask:'Précision', cmp:'Comparaison · EN', price:'Prix → refus' },
+    placeholder:'Question, référence produit ou n° d’article … p. ex. « La BS-6,1 convient-elle pour le bois ? »',
+    hSend:'envoyer', hNl:'nouvelle ligne', hSrc:'cliquez sur une source pour ouvrir le document à la page citée',
+    tabSrc:'Source', tabPipe:'Parcours dans le pipeline', srcEmpty:'Cliquez sur une référence dans une réponse pour ouvrir ici le document à la page citée.',
+    whyIdle:'Posez une question : son parcours dans le pipeline est mis en évidence ici. Cliquez sur une réponse précédente pour voir son parcours.', running:'en cours …',
+    fit:'Ajuster', lgPassed:'parcouru', lgLive:'en cours', lgLlm:'Apertus (passerelle)', lgSql:'Tables de faits SQL', timing:'Durée par étape', raw:'Trace du pipeline (JSON, tous les détails)',
+    connecting:'Connexion …', page:'Page', newTab:'Nouvel onglet', newTabTitle:'Ouvrir dans un nouvel onglet', citeTitle:'Ouvrir le document à cette page', img:'IMG',
+    pics:"Aperçu", picNote:"Photothèque SFS · illustration, pas une source", picKind:{ system:"Image système", application:"Complexe de toiture" },
+    substrate:{"steel": "Tôle d’acier", "concrete": "Béton", "timber": "Bois", "aerated": "Béton cellulaire", "critical": "Support critique"}, variant:{"thick insulation": "isolant épais", "thin insulation": "isolant mince"},
+    source:'Source', sources:n => `Sources (${n})`, showPath:'Voir le parcours', copy:'Copier', copied:'Réponse copiée', copyFail:'Copie impossible',
+    durTitle:'durée mesurée du pipeline', error:'Erreur : ', lost:'Connexion au serveur interrompue. Veuillez réessayer.',
+    summary:(n, s, r) => `${n} étapes · ${s} s · parcours : ${r}`, diagramFail:'Impossible de dessiner le diagramme : ',
+    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filtre : rejeté', janClr:'Filtre : précision', janNone:'Aucun extrait trouvé', availability:'Disponibilité · SQL', warranty:'Garantie · SQL', template:'Tables de faits · SQL', rag:'Recherche documentaire + Apertus', refuse:'Refus motivé', clarify:'Question de précision' },
+    done:{ index:'Index BM25 chargé', filter_gate:'Filtre décidé (Apertus-8B)', bm25:'Recherche BM25 terminée', generate8b:'Apertus-8B a répondu', cite:'Sources liées', start:'Question reçue', normalise:'Question analysée', gates:'Périmètre et codes produits vérifiés', route:'Parcours de réponse choisi', retrieve:'Documents parcourus',
+           generate:'Apertus a rédigé les affirmations', verify:'Affirmations vérifiées dans les sources', translate:'Affirmations traduites dans la langue de la question', render:'Réponse prête' },
+    next:{ j_start:'Filtre en cours (Apertus-8B) …', j_index:'Filtre en cours (Apertus-8B) …', j_filter_gate:'Recherche BM25 …', j_bm25:'Apertus-8B rédige la réponse …', j_generate8b:'Liaison des sources …', j_cite:'Affichage de la réponse …', start:'Analyse de la question …', normalise:'Vérification du périmètre et des codes produits …', gates:'Choix du parcours de réponse …', route_rag:'Recherche dans les documents …',
+           route_template:'Vérification des affirmations dans les sources …', retrieve:'Apertus rédige les affirmations …', generate:'Vérification des affirmations dans les sources …',
+           verify:'Assemblage de la réponse …', translate:'Assemblage de la réponse …', render:'Affichage de la réponse …', other:'Assemblage de la réponse …' },
+    stage:{ index:'Index BM25', filter_gate:'Filtre (8B)', bm25:'BM25', generate8b:'Réponse (8B)', cite:'Sources', normalise:'Normaliser', gates:'Contrôle produit + Kev', route:'Choix du parcours', retrieve:'Recherche', generate:'Affirmations (8B)', verify:'Vérifier', translate:'Traduire', render:'Sortie' },
+    why:{ janRej:r => `Filtre (étape 1, Apertus-8B) : rejeté comme « ${r} »`, janClr:'Filtre (étape 1, Apertus-8B) : demande de précision', janNone:'BM25 n’a trouvé aucun extrait dans les dossiers choisis par le filtre', janAns:n => `Filtre passé → BM25 sur ${n} extraits → Apertus-8B répond à partir des 5 meilleurs (sans vérification)`, janFallback:n => `Échec de l’appel du filtre → dossiers par défaut → BM25 sur ${n} extraits → Apertus-8B répond`, ragNd:'Recherche + vérification : aucune affirmation n’a passé les contrôles → « non documenté »', rag:'Aucun parcours fixe ne correspondait → recherche documentaire, Apertus-8B rédige, Apertus-70B vérifie',
+          av:'Question de disponibilité : réponse issue de la table des produits remplacés / supprimés (SQL)', war:'Question de garantie sur un produit : réponse issue des documents de garantie (SQL)',
+          prem:'Contrôle produit : le produit / la longueur demandé(e) n’existe pas → réponse directement depuis la base de données', tpl:'Parcours fixe : réponse issue des tables de faits (SQL), sans modèle de langage',
+          fail:'Pas de réponse : la requête a échoué.', clr:'Il manque une information → question de précision plutôt que deviner', rule:r => `Règle mot-clé : « ${r} »`, router:(c, p) => `Kev : ${c} (p = ${p})`, off:'hors sujet' },
+  },
+  it: {
+    engineTitle:'Motore di risposta', engCompare:'Confronta entrambi', noConf:'Nessun punteggio di confidenza',
+    brand:'Assistente tetti piani', brandSub:'Tecnica di fissaggio SFS · Team Alpine Descent', status:'Apertus v1.5 · solo documenti SFS',
+    statusTitle:'Modello principale: Apertus v1.5 (70B / 8B) tramite il gateway dell’hackathon', demoTitle:'Modalità demo: la pipeline resta aperta e mostra in diretta il percorso di ogni domanda',
+    pipeTitle:'Mostra pipeline', newTitle:'Nuova conversazione', new:'Nuovo', themeTitle:'Chiaro / scuro', send:'Chiedi', close:'Chiudi',
+    h1a:'Fissaggi per tetti piani.', h1b:'Con documento e pagina come fonte.',
+    lead:'Chiedi per codice prodotto, supporto o stratigrafia. L’assistente risponde solo dai documenti SFS e dice chiaramente quando un’informazione non è documentata.',
+    trust1:'Ogni affermazione con fonte e pagina', trust2:'«Non documentato» invece di indovinare', trust3:'Vale la versione più recente', examples:'Esempi da provare',
+    tags:{ install:'Posa', trap:'Trabocchetto', ask:'Chiarimento', cmp:'Confronto · EN', price:'Prezzo → rifiuto' },
+    placeholder:'Domanda, codice prodotto o articolo … es. «La BS-6,1 va bene sul legno?»',
+    hSend:'invia', hNl:'nuova riga', hSrc:'clicca su una fonte per aprire il documento alla pagina citata',
+    tabSrc:'Fonte', tabPipe:'Percorso nella pipeline', srcEmpty:'Clicca su un riferimento in una risposta per aprire qui il documento alla pagina citata.',
+    whyIdle:'Fai una domanda: il suo percorso nella pipeline viene evidenziato qui. Clicca su una risposta precedente per vederne il percorso.', running:'in corso …',
+    fit:'Adatta', lgPassed:'percorso', lgLive:'in corso', lgLlm:'Apertus (gateway)', lgSql:'Tabelle dati SQL', timing:'Tempo per fase', raw:'Traccia della pipeline (JSON, tutti i dettagli)',
+    connecting:'Connessione …', page:'Pagina', newTab:'Nuova scheda', newTabTitle:'Apri in una nuova scheda', citeTitle:'Apri il documento a questa pagina', img:'IMG',
+    pics:"Com’è fatto", picNote:"Archivio immagini SFS · illustrazione, non una fonte", picKind:{ system:"Immagine di sistema", application:"Pacchetto copertura" },
+    substrate:{"steel": "Lamiera grecata", "concrete": "Calcestruzzo", "timber": "Legno", "aerated": "Calcestruzzo cellulare", "critical": "Supporto critico"}, variant:{"thick insulation": "isolante spesso", "thin insulation": "isolante sottile"},
+    source:'Fonte', sources:n => `Fonti (${n})`, showPath:'Mostra percorso', copy:'Copia', copied:'Risposta copiata', copyFail:'Impossibile copiare',
+    durTitle:'durata misurata della pipeline', error:'Errore: ', lost:'Connessione al server interrotta. Riprova.',
+    summary:(n, s, r) => `${n} fasi · ${s} s · percorso: ${r}`, diagramFail:'Impossibile disegnare il diagramma: ',
+    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filtro: rifiutata', janClr:'Filtro: chiarimento', janNone:'Nessun estratto trovato', availability:'Disponibilità · SQL', warranty:'Garanzia · SQL', template:'Tabelle dati · SQL', rag:'Ricerca documenti + Apertus', refuse:'Rifiuto motivato', clarify:'Domanda di chiarimento' },
+    done:{ index:'Indice BM25 caricato', filter_gate:'Filtro deciso (Apertus-8B)', bm25:'Ricerca BM25 completata', generate8b:'Apertus-8B ha risposto', cite:'Fonti collegate', start:'Domanda ricevuta', normalise:'Domanda analizzata', gates:'Ambito e codici prodotto verificati', route:'Percorso di risposta scelto', retrieve:'Documenti consultati',
+           generate:'Apertus ha formulato le affermazioni', verify:'Affermazioni verificate sulle fonti', translate:'Affermazioni tradotte nella lingua della domanda', render:'Risposta pronta' },
+    next:{ j_start:'Filtro in corso (Apertus-8B) …', j_index:'Filtro in corso (Apertus-8B) …', j_filter_gate:'Ricerca BM25 …', j_bm25:'Apertus-8B scrive la risposta …', j_generate8b:'Collegamento delle fonti …', j_cite:'Visualizzazione della risposta …', start:'Analisi della domanda …', normalise:'Verifica di ambito e codici prodotto …', gates:'Scelta del percorso di risposta …', route_rag:'Ricerca nei documenti …',
+           route_template:'Verifica delle affermazioni sulle fonti …', retrieve:'Apertus formula le affermazioni …', generate:'Verifica delle affermazioni sulle fonti …',
+           verify:'Composizione della risposta …', translate:'Composizione della risposta …', render:'Visualizzazione della risposta …', other:'Composizione della risposta …' },
+    stage:{ index:'Indice BM25', filter_gate:'Filtro (8B)', bm25:'BM25', generate8b:'Risposta (8B)', cite:'Fonti', normalise:'Normalizzare', gates:'Controllo prodotto + Kev', route:'Scelta percorso', retrieve:'Ricerca', generate:'Affermazioni (8B)', verify:'Verifica', translate:'Traduzione', render:'Output' },
+    why:{ janRej:r => `Filtro (fase 1, Apertus-8B): rifiutata come «${r}»`, janClr:'Filtro (fase 1, Apertus-8B): segnalata per chiarimento', janNone:'BM25 non ha trovato estratti nelle cartelle scelte dal filtro', janAns:n => `Filtro superato → BM25 su ${n} estratti → Apertus-8B risponde dai primi 5 (senza verifica)`, janFallback:n => `Chiamata al filtro non riuscita → cartelle predefinite → BM25 su ${n} estratti → Apertus-8B risponde`, ragNd:'Ricerca + verifica: nessuna affermazione ha superato i controlli → «non documentato»', rag:'Nessun percorso fisso adatto → ricerca nei documenti, Apertus-8B scrive, Apertus-70B verifica',
+          av:'Domanda di disponibilità: risposta dalla tabella dei prodotti sostituiti / eliminati (SQL)', war:'Domanda di garanzia su un prodotto: risposta dai documenti di garanzia (SQL)',
+          prem:'Controllo prodotto: il prodotto / la lunghezza richiesti non esistono → risposta direttamente dal database', tpl:'Percorso fisso: risposta dalle tabelle dati (SQL), senza modello linguistico',
+          fail:'Nessuna risposta: la richiesta non è riuscita.', clr:'Manca un dato → domanda di chiarimento invece di indovinare', rule:r => `Regola parola chiave: «${r}»`, router:(c, p) => `Kev: ${c} (p = ${p})`, off:'fuori tema' },
+  },
+};
+let lang = 'de';
+const liveLists = new Set();   // step lists of the answers that are streaming
+const T = () => I18N[lang];
+
+// ---------- the pipeline, as built (src/sfs_assistant/pipeline.py). Node ids are used for highlighting; keep them in step with pathOf().
+const DIAGRAM_DE = `flowchart TD
+  Q(["Frage (DE / EN / FR / IT)"]) --> N["Normalisieren<br/>Sprache · Produktcodes · Mat.-Nr.<br/>Slots: Untergrund, Aufbau (CL), System · Fragetyp"]
+  N --> G1["G1 Regeln<br/>Preis / EAN = hart · lieferbar / bestellen = weich<br/>Windlast · Baustelle / Wetter"]
+  N --> G2["Produkt-Check (Datenbank)<br/>Gibt es dieses Produkt, diese Länge, diese Variante?<br/>Wurde es ersetzt?"]
+  N --> G3["Kev-Gate: antworten, nachfragen oder ablehnen?<br/>unser trainiertes Apertus-8B, auf eigenem GPU-Server · ~0,1 s<br/>lehnt Preis · Shop · Windlast · Fremdprodukte ab<br/>vage Frage → Rückfrage<br/>+ 2 Zusatzprüfungen mit Apertus-8B: gehört die Frage zu SFS?<br/>Server nicht erreichbar → Apertus-70B entscheidet"]
+  N --> RW["EN-Umschreibung · Apertus-8B<br/>(nur für die Suche)"]
+  G1 --> RT{"Weg wählen"}
+  G2 --> RT
+  G3 --> RT
+  RT -->|"„gibt's die noch?“ + Eintrag in Ersetzt-Tabelle"| AV["Verfügbarkeit aus SQL<br/>ersetzt / umbenannt / gestrichen<br/>mit Datum, Dokument, Seite"]
+  RT -->|"Garantie für Produkt X"| WAR["Garantie aus SQL<br/>Garantiedokumente des Produkts"]
+  RT -->|"Preis · Shop · Windlast · fremd"| REF["Begründete Ablehnung<br/>+ Verweis (Webshop, Roof Calculator)"]
+  RT -->|"Code / Länge / Variante (-B) existiert nicht<br/>(auch „RP75 in 380“)"| PREM["Fallen-Antwort aus SQL · „nicht dokumentiert“<br/>dokumentierte Spanne + nächste Längen"]
+  RT -->|"Produkt / Untergrund / Aufbau erkannt · Mat.-Nr. · Längen"| TPL["SQL-Vorlagen (deterministisch)<br/>Auswahl: CL → Tülle + Befestiger (inkl. Bimsbeton)<br/>rückwärts: Tülle → Befestiger / CL · Paar in Tabellen<br/>Untergrund: Dicke · Setztiefe · Vorbohren<br/>Kombinationen · Katalogwerte ohne Datenblatt<br/>Mat.-Nr. · Längen · VPE · Hartplatte<br/>Bedingung der Frage nicht in der Tabelle<br/>(Plattendicke, Bahndicke) → nicht dokumentiert"]
+  RT -->|"vage · „diese Schraube“ · Produkt / Untergrund / Aufbau fehlt"| CLR["Rückfrage"]
+  RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>+ ETA / DoP / Garantie-Dokumente, wenn gefragt<br/>+ Ghassens Liste: BM25 + BGE-M3 + bge-reranker auf seinem Index (Gewicht 2)<br/>RRF · neueste Version gewinnt · Top 8"]
+  RW -.-> RET
+  GHI[("Ghassens Ingestion + Index<br/>Docling + OCR · Tabellenzeilen als Chunks · Duplikate entfernt<br/>neueste Version gewinnt · BGE-M3-Vektoren<br/>Embedder + Reranker auf dem GPU-Server<br/>nicht erreichbar → nur unsere Suche")] -.-> RET
+  class GHI aux
+  RET --> GEN["Aussagen schreiben · Apertus-8B<br/>JSON: Text, Quelle, Zitat"]
+  GEN --> VER["Prüfen je Aussage<br/>Zitat passt · Zahlen / Codes in Quelle<br/>Stützt die Quelle? · Apertus-70B (bei Fehler: verwerfen)"]
+  VER --> GRD["Wächter nach der Suche<br/>Abdichtung · Untergrund · Eigenschaft · Marke<br/>passt die Aussage zur Frage?"]
+  TPL --> VER
+  AV --> VER
+  WAR --> VER
+  PREM --> VER
+  VER -->|"nichts übrig"| ND["Nicht dokumentiert<br/>+ Support-Verweis"]
+  GRD --> TR["Übersetzen in Fragesprache · Apertus-8B<br/>erneut geprüft"]
+  TR --> REN["Ausgabe im Expertenformat<br/>Zitate (Dokument, Seite) · Zahlen-Nachprüfung<br/>KI Konfidenz: Hoch / Mittel / Niedrig"]
+  REF --> REN
+  CLR --> REN
+  ND --> REN
+  class G3,RW,GEN,TR llm
+  class G2,PREM,TPL,AV,WAR sql
+`;
+const DIAGRAM_EN = `flowchart TD
+  Q(["Question (DE / EN / FR / IT)"]) --> N["Normalise<br/>language · product codes · mat. no.<br/>slots: substrate, build-up (CL), system · question type"]
+  N --> G1["G1 rules<br/>price / EAN = hard · available / order = soft<br/>wind load · site / weather"]
+  N --> G2["Product check (database)<br/>does this product, length or variant exist?<br/>has it been replaced?"]
+  N --> G3["Kev gate: answer, ask back or refuse?<br/>our fine-tuned Apertus-8B, on our own GPU server · ~0.1 s<br/>refuses price · shop · wind load · third-party<br/>vague question → ask back<br/>+ 2 extra checks with Apertus-8B: is it an SFS question?<br/>server unreachable → Apertus-70B decides"]
+  N --> RW["EN rewrite · Apertus-8B<br/>(for search only)"]
+  G1 --> RT{"Choose path"}
+  G2 --> RT
+  G3 --> RT
+  RT -->|"“still available?” + entry in replaced table"| AV["Availability from SQL<br/>replaced / renamed / discontinued<br/>with date, document, page"]
+  RT -->|"warranty for product X"| WAR["Warranty from SQL<br/>the product's warranty documents"]
+  RT -->|"price · shop · wind load · third-party"| REF["Reasoned refusal<br/>+ pointer (web shop, Roof Calculator)"]
+  RT -->|"code / length / variant (-B) does not exist<br/>(also “RP75 in 380”)"| PREM["Trap answer from SQL · “not documented”<br/>documented range + nearest lengths"]
+  RT -->|"product / substrate / build-up recognised · mat. no. · lengths"| TPL["SQL templates (deterministic)<br/>selection: CL → sleeve + fastener (incl. pumice concrete)<br/>reverse: sleeve → fasteners / CL · pair in tables<br/>substrate: thickness · setting depth · pre-drilling<br/>combinations · catalogue values without a sheet<br/>mat. no. · lengths · PU · hardboard<br/>a condition of the question not in the table<br/>(board thickness, membrane thickness) → not documented"]
+  RT -->|"vague · “this screw” · product / substrate / build-up missing"| CLR["Follow-up question"]
+  RT -->|"everything else"| RET["Search<br/>product pages + BM25 (question + EN)<br/>+ ETA / DoP / warranty documents when asked<br/>+ Ghassen's list: BM25 + BGE-M3 + bge-reranker on his index (weight 2)<br/>RRF · newest version wins · top 8"]
+  RW -.-> RET
+  GHI[("Ghassen's ingestion + index<br/>Docling + OCR · table rows as chunks · duplicates removed<br/>newest version wins · BGE-M3 vectors<br/>embedder + reranker on the GPU node<br/>unreachable → our search alone")] -.-> RET
+  class GHI aux
+  RET --> GEN["Write statements · Apertus-8B<br/>JSON: text, source, quote"]
+  GEN --> VER["Check each statement<br/>quote matches · numbers / codes in source<br/>does the source support it? · Apertus-70B (on failure: drop)"]
+  VER --> GRD["Guards after search<br/>membrane · substrate · property · brand<br/>does the statement fit the question?"]
+  TPL --> VER
+  AV --> VER
+  WAR --> VER
+  PREM --> VER
+  VER -->|"nothing left"| ND["Not documented<br/>+ support pointer"]
+  GRD --> TR["Translate into the question's language · Apertus-8B<br/>checked again"]
+  TR --> REN["Output in expert format<br/>citations (document, page) · number re-check<br/>AI confidence: High / Medium / Low"]
+  REF --> REN
+  CLR --> REN
+  ND --> REN
+  class G3,RW,GEN,TR llm
+  class G2,PREM,TPL,AV,WAR sql
+`;
+// Jan's baseline as built (engines/jan, copied from his branch feat/retrieval-baseline). Ids start with J.
+const DIAGRAM_JAN = `flowchart TD
+  JQ(["Question (any language)"]) --> JS1["Stage 1 · Apertus-8B tool call<br/>scope + sufficiency<br/>handle / reject / clarify"]
+  JS1 -->|"reject: price · wind load · not SFS · off-topic"| JREJ["Rejected by filter gate<br/>reason category, fixed English text"]
+  JS1 -->|"clarify: only generic nouns"| JCLR["Flagged for clarification<br/>fixed English text"]
+  JS1 -->|"handle"| JS2["Stage 2 · Apertus-8B tool call<br/>product / material / document-class tags<br/>+ product codes by regex"]
+  JS1 -.->|"call failed: fail-open"| JMAP
+  JS2 --> JMAP["Tags → folders / files<br/>(doc_mapper)"]
+  JMAP --> JBM["BM25 over Catalogues + Product Sheets<br/>page windows of 1200 chars, overlap 200<br/>masked to the gate's folders · top 5"]
+  JBM -->|"no excerpts"| JNONE["No relevant excerpts found"]
+  JBM --> JGEN["Answer · Apertus-8B, temperature 0<br/>only from the 5 excerpts · cite [file p.page]<br/>in the question's language"]
+  JGEN --> JOUT["Answer with citations<br/>no verification step · no confidence"]
+  class JS1,JS2,JGEN llm
+`;
+// Teammate pipelines as run in the dropdown (engines/remote.py, code untouched in ../wt-*). English only.
+// Ghassen @ 7c44f40 (5 Dec 13:26: Kev-only gate; 12:43: variant row resolver, narrowed citations, per-document spread, JSON recovery
+const DIAGRAM_GHASSEN = w => `flowchart TD
+  GQ(["Question (any language)"]) --> GG["Core gate · Kev only, no keyword rules (since 7f31df1)<br/>one Kev call (Apertus-8B + LoRA): category · type · vague?<br/>refuse when Kev ≥ 0.90 non-technical · ask back when vague ≥ 0.6 and no product"]
+  GQ --> GS["Searches start at once, in parallel with the gate<br/>exact code match · named rows (code + length, mat. no.)<br/>BM25 · BGE-M3 dense (GPU node)"]
+  GIDX[("Ghassen's index · sfs.sqlite<br/>docling layout + OCR · 560 documents<br/>one chunk per table row / sheet row / section<br/>14,905 searchable chunks · BGE-M3 vectors<br/>is_latest + 57 supersession rows")] -.-> GS
+  GS --> GSP["Speculative rerank<br/>bge-reranker-v2-m3 (GPU node)<br/>while the gate is still running"]
+  GG -->|"price · wind load · off-topic · Kev ≥ 0.90 sure"| GREF["Refusal<br/>fixed text per category"]
+  GG -->|"no known product and vague"| GCLR["“Which product?”<br/>fixed follow-up question"]
+  GG -->|"handle (all folders)"| GM
+  GSP --> GM["Merge lists · RRF<br/>collapse duplicate pages · max 2 chunks per page<br/>newest version wins · follow product links<br/>pin replaced / discontinued rows"]
+  GM --> GR["Rerank the rest<br/>chunk + section + whole-page context<br/>max 3 chunks per document ahead of others<br/>keep above the threshold"]
+  GR -->|"nothing kept"| GND["Not documented"]
+  GR --> GE["Evidence pack<br/>variant row first (product + colour / membrane named → V1)<br/>structured fact rows, then chunks"]
+  GE --> GW["Write claims · Apertus-${w}<br/>JSON: text, 1–3 evidence ids (best first), quote<br/>broken JSON read field by field"]
+  GW --> GV["Deterministic verify (no model)<br/>quote fuzzy match ≥ 0.75, or its words on one table row<br/>numbers and codes whitelisted · near-miss code (TI vs TIA)<br/>row of another product, length or variant (colour, PVC / TPO / EPDM)<br/>citations narrowed to items holding the fact · one number per item, best source"]
+  GV -->|"nothing left"| GND
+  GV --> GO["Render answer<br/>citations (file, page) · condition sentences<br/>number re-check · confidence"]
+  GREF --> GO
+  GCLR --> GO
+  GND --> GO
+  class GG,GW llm
+  class GIDX sql
+  class GS,GSP,GR aux
+`;
+const DIAGRAM_JAN2 = `flowchart TD
+  NQ(["Question (any language)"]) --> NK["Kev gate · Apertus-8B + LoRA (GPU node)<br/>6-way intent card + 15 scope cards<br/>(run here on our Kev weights: Jan's are private)"]
+  NK -->|"price · wind load · not SFS · off-topic"| NREF["Early refusal<br/>fixed text"]
+  NK -->|"too vague"| NCLR["Clarification<br/>fixed text"]
+  NK -->|"technical"| NB["Scope probability ≥ τ 0.5 → folder soft-boost × α 2.0<br/>+ product codes and material numbers"]
+  NIDX[("Ghassen's sfs.sqlite · 14,841 chunks<br/>(jan_fields: Jakob's fields DB)<br/>earlier: own PyMuPDF windows, 1,200 chars")] -.-> NBM
+  NB --> NBM["BM25, built per query<br/>material-number and mm / cm boosts<br/>Product Sheets prior · top 5"]
+  NBM -->|"no excerpts"| NND["No relevant excerpts found"]
+  NBM --> NGEN["Answer · Apertus-8B, temperature 0<br/>free text from the 5 excerpts<br/>domain overview in the prompt · cites [file p.N]"]
+  NGEN --> NGR["Guardrail<br/>table-length check"]
+  NGR --> NOUT["Answer with citations<br/>no claim verification"]
+  class NK,NGEN llm
+  class NIDX sql
+`;
+const DIAGRAM_JAKOB = `flowchart TD
+  KQ(["Question (any language)"]) --> KR1["Retrieval · field-weighted BM25 (SQLite FTS5)<br/>+ exact identifier lookup<br/>unit-aware routing (mm query, XLSX sheets) · max 8 passages"]
+  KDB[("Jakob's index · fields-repaired.sqlite<br/>all formats: Poppler text, Tesseract OCR, XLSX cells, DOCX / PPTX / SRT<br/>677 documents · 46,170 passages<br/>page · line · sheet · cell coordinates")] -.-> KR1
+  KR1 --> KC1{{"Clef gate · clef-flash (Qwen3.5-9B) + Jakob's LoRA<br/>GPU node, evidence packet over SSH<br/>pass · unclear · block"}}
+  KC1 -->|"pass"| KA["Answer-only prompt · Apertus-8B<br/>evidence is sufficient: answer or sourced correction"]
+  KC1 -->|"unclear"| KS["Standard prompt · Apertus-8B<br/>answer · sourced correction · insufficient evidence"]
+  KC1 -->|"block"| KR2["One retry · hybrid retrieval<br/>BM25 + multilingual E5-small (ONNX, CPU) · RRF"]
+  KR2 --> KC2{{"Clef gate again"}}
+  KC2 -->|"pass"| KA
+  KC2 -->|"unclear"| KS
+  KC2 -->|"block"| KAB["Abstain<br/>insufficient evidence (in the question's language)"]
+  KA --> KV["Verifier<br/>cited passage ids must be in the packet"]
+  KS --> KV
+  KV --> KO["Answer + passage citations<br/>(file, page, cells)"]
+  KAB --> KO
+  class KA,KS llm
+  class KDB sql
+  class KC1,KC2,KR2 aux
+`;
+const DIAGRAM_JAKOB_STD = `flowchart TD
+  SQ(["Question (any language)"]) --> SR["Retrieval · field-weighted BM25 (SQLite FTS5)<br/>+ exact identifier lookup<br/>unit-aware routing (mm query, XLSX sheets) · max 8 passages"]
+  SDB[("Jakob's index · fields-repaired.sqlite<br/>677 documents · 46,170 passages<br/>page · line · sheet · cell coordinates")] -.-> SR
+  SR --> SG["Standard prompt · Apertus-8B, temperature 0<br/>tool call submit_evidence_decision:<br/>answer · sourced correction · insufficient evidence"]
+  SG --> SV["Verifier<br/>cited passage ids must be in the packet"]
+  SV -->|"insufficient evidence"| SAB["Abstain<br/>(in the question's language)"]
+  SV --> SO["Answer + passage citations<br/>(file, page, cells)"]
+  SAB --> SO
+  class SG llm
+  class SDB sql
+`;
+// engine -> [diagram source, language-independent?]; ours has a German version
+// The final pipeline has no G1 keyword rules since 5 Dec 14:55 (measured: 231 unchanged): Kev's category decides.
+const noKeywordRules = d => d.split('\n').filter(l => !l.startsWith('  N --> G1[')).join('\n')
+  .replace('  G1 --> RT{', '  G2 --> RT{').replace('\n  G2 --> RT\n', '\n')
+  .replace('<br/>category · question type · vague?', '<br/>decides price · shop · wind load · third-party (no keyword lists)<br/>category · question type · vague?')
+  .replace('<br/>Kategorie · Fragetyp · vage?', '<br/>entscheidet Preis · Shop · Windlast · Fremdprodukte (keine Wortlisten)<br/>Kategorie · Fragetyp · vage?');
+const DIAGRAMS = {
+  jan: () => DIAGRAM_JAN, ghassen: () => DIAGRAM_GHASSEN('70B'), ghassen8b: () => DIAGRAM_GHASSEN('8B'),
+  jan2: () => DIAGRAM_JAN2, jan_fields: () => DIAGRAM_JAN2, jakob: () => DIAGRAM_JAKOB, jakob_std8b: () => DIAGRAM_JAKOB_STD,
+  // ours before the constraint fixes (5 Dec, 84b8826): the final diagram without the new checks
+  amine: () => (diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN).replace('<br/>a condition of the question not in the table<br/>(board thickness, membrane thickness) → not documented', '').replace('<br/>Bedingung der Frage nicht in der Tabelle<br/>(Plattendicke, Bahndicke) → nicht dokumentiert', '')
+    .replace(' / variant (-B)', '').replace(' / Variante (-B)', '').replace('<br/>(also “RP75 in 380”)', '').replace('<br/>(auch „RP75 in 380“)', '')
+    .replace("<br/>+ Ghassen's list: BM25 + BGE-M3 + bge-reranker on his index (weight 2)", '').replace('<br/>+ Ghassens Liste: BM25 + BGE-M3 + bge-reranker auf seinem Index (Gewicht 2)', '').replace('  GHI[("Ghassen\'s ingestion + index<br/>Docling + OCR · table rows as chunks · duplicates removed<br/>newest version wins · BGE-M3 vectors<br/>embedder + reranker on the GPU node<br/>unreachable → our search alone")] -.-> RET\n  class GHI aux\n', '').replace('  GHI[("Ghassens Ingestion + Index<br/>Docling + OCR · Tabellenzeilen als Chunks · Duplikate entfernt<br/>neueste Version gewinnt · BGE-M3-Vektoren<br/>Embedder + Reranker auf dem GPU-Server<br/>nicht erreichbar → nur unsere Suche")] -.-> RET\n  class GHI aux\n', ''),
+};
+const CLASSDEF = {
+  dark:  `\n  classDef llm fill:#2a2346,stroke:#a594ff,color:#ece9ff\n  classDef sql fill:#16322a,stroke:#3ccf91,color:#dcf7ea\n  classDef aux fill:#3a2a12,stroke:#f0a030,color:#fde9c8\n`,
+  light: `\n  classDef llm fill:#f0ecff,stroke:#7b61ff,color:#2a1f66\n  classDef sql fill:#e5f6ee,stroke:#1f9d6b,color:#0f3d2a\n  classDef aux fill:#fff3e0,stroke:#e08a00,color:#5a3700\n`,
+};
+
+
+// ---------- more UI strings: job sites, notes, follow-ups, print (merged into I18N above)
+const MORE = {
+  de: {
+    more:'Mehr', engineLbl:'Engine',
+    camTitle:'Foto vom Etikett oder Datenblatt: Produkt erkennen', lbTitle:'Etikett lesen', lbReading:'Lese Etikett (OCR) …', lbFound:'Erkannt', lbNone:'Kein SFS-Produkt auf dem Foto erkannt. Bitte Produktnummer eintippen oder näher fotografieren.', lbText:'Erkannter Text', lbViaArt:'über Art.-Nr.', lbViaCode:'Produktcode erkannt', lbOwn:'Eigene Frage', lbSave:'Foto zu Notizen', lbWord:'Etikett', lbSaved:'In Notizen gespeichert', lbRemove:'Foto entfernen', lbNoneShort:'Kein SFS-Produkt erkannt', lbPick:'Mehrere Produkte auf dem Foto: beim richtigen auf „Eigene Frage“ tippen', lbAskPh:'Frage zum Produkt auf dem Foto … (optional)', pdfPrint:'Drucken', pdfDownload:'Herunterladen', pdfCited:'Zitierte Seite', pdfPrev:'Vorherige Seite', pdfNext:'Nächste Seite', pdfZoomIn:'Vergrössern', pdfZoomOut:'Verkleinern', pdfFit:'Breite', pdfLoading:'PDF wird geladen …', pdfToCited:'Zur zitierten Seite', lbQs:p => [`Für welchen Untergrund ist die ${p} geeignet?`, `Welche Längen gibt es von der ${p}?`], 
+    outdoor:'☀ Draussen', outdoorTitle:'Draussen-Modus: schwarz auf weiss, grosse Schrift und Tasten (Sonne, Handschuhe)', asOf:'Stand', sites:'Baustellen', siteWord:'Baustelle', newSiteTitle:'Neue Baustelle anlegen', newSite:'+ Neue Baustelle', sitePh:'Name, z. B. Basel Messeplatz, Halle 3',
+    create:'Anlegen', cancel:'Abbrechen', general:'Allgemein', counts:(q, n) => `${q} ${q === 1 ? 'Frage' : 'Fragen'} · ${n} ${n === 1 ? 'Notiz' : 'Notizen'}`,
+    localNote:'Baustellen, Chats, Notizen und Fotos bleiben nur in diesem Browser.', tabChat:'Chat', tabNotes:n => `Notizen & Fotos (${n})`,
+    report:'Bericht drucken', clear:'Chat leeren', clearSure:'Wirklich leeren?', del:'Baustelle löschen', delSure:'Wirklich löschen?',
+    kicker:'Flachdach-Befestigung', h1:'Frag den Flachdach-Assistenten',
+    lead:'Produkte, Zulassungen, Längen und Verpackung. Jede Antwort nennt Dokument und Seite. Steht es nicht in den SFS-Unterlagen, sagt der Assistent das.',
+    footHint:'Antworten nur aus SFS-Unterlagen. Kritische Werte immer auf der zitierten Seite prüfen.',
+    notePh:'Notiz zur Baustelle … z. B. „Dachfläche Nord: Trapezblech 0,75 mm, 160 mm PIR“', addPhoto:'+ Foto', save:'Notiz speichern',
+    noNotes:'Noch keine Notizen. Notizen und Fotos erscheinen auch im Baustellenbericht.', full:'Speicher voll: bitte alte Fotos löschen.',
+    understood:'Verstanden als:', ctxReply:'Antwort auf die Rückfrage zu:', ctxFollow:'Folgefragen beziehen sich auf:', ctxOff:'Ohne Bezug fragen',
+    card:'Baustellenkarte', moveTo:'Verschieben nach …', moved:'Verschoben nach ', alsoIn:'Auch auf:', cl:'Aufbau (CL)', buildup:'Aufbau',
+    reportTitle:'Baustellenbericht', cardTitle:'Baustellenkarte', printed:'Erstellt', noteDel:'Notiz löschen', notesH:'Notizen & Fotos', qH:'Fragen & Antworten',
+    printFoot:'Flachdach-Assistent (Apertus v1.5, Team Alpine Descent): Antworten nur aus SFS-Unterlagen. Kritische Werte immer auf der zitierten Seite prüfen.',
+    ex:{ pic:'BS-4,8 auf Stahl, 160 mm', install:'Drehzahl BS-6,1 Holz', trap:'Falle: DT-14-4,8×51', ask:'Passt die Tülle?', sel:'Tülle für TI-T25-6,3 auf Beton', cmp:'isofast vs isotak', price:'Preisfrage' },
+  },
+  en: {
+    more:'More', engineLbl:'Engine',
+    camTitle:'Photo of a label or product sheet: recognise the product', lbTitle:'Reading label', lbReading:'Reading the label (OCR) …', lbFound:'Recognised', lbNone:'No SFS product recognised in the photo. Please type the product number or take a closer photo.', lbText:'Recognised text', lbViaArt:'via art. no.', lbViaCode:'product code recognised', lbOwn:'Own question', lbSave:'Save photo to notes', lbWord:'Label', lbSaved:'Saved to notes', lbRemove:'Remove photo', lbNoneShort:'No SFS product recognised', lbPick:'Several products on the photo: tap “Own question” on the right one', lbAskPh:'Ask about the product on the photo … (optional)', pdfPrint:'Print', pdfDownload:'Download', pdfCited:'Cited page', pdfPrev:'Previous page', pdfNext:'Next page', pdfZoomIn:'Zoom in', pdfZoomOut:'Zoom out', pdfFit:'Fit', pdfLoading:'Loading PDF …', pdfToCited:'Go to cited page', lbQs:p => [`Which substrates is the ${p} suitable for?`, `Which lengths are available for the ${p}?`], 
+    outdoor:'☀ Outdoor', outdoorTitle:'Outdoor mode: black on white, large type and buttons (sunlight, gloves)', asOf:'as of', sites:'Job sites', siteWord:'Job site', newSiteTitle:'Create a job site', newSite:'+ New job site', sitePh:'Name, e.g. Basel Messeplatz, hall 3',
+    create:'Create', cancel:'Cancel', general:'General', counts:(q, n) => `${q} ${q === 1 ? 'question' : 'questions'} · ${n} ${n === 1 ? 'note' : 'notes'}`,
+    localNote:'Job sites, chats, notes and photos stay in this browser only.', tabChat:'Chat', tabNotes:n => `Notes & photos (${n})`,
+    report:'Print report', clear:'Clear chat', clearSure:'Really clear?', del:'Delete job site', delSure:'Really delete?',
+    kicker:'Flat-roof fastening', h1:'Ask the flat-roof assistant',
+    lead:'Products, approvals, lengths and packaging. Every answer names document and page. If it is not in the SFS documents, the assistant says so.',
+    footHint:'Answers from SFS documents only. Always check critical values on the cited page.',
+    notePh:'Note for this job site … e.g. “North roof: steel deck 0.75 mm, 160 mm PIR”', addPhoto:'+ Photo', save:'Save note',
+    noNotes:'No notes yet. Notes and photos also appear in the job-site report.', full:'Storage full: please delete old photos.',
+    understood:'Understood as:', ctxReply:'Reply to the follow-up question on:', ctxFollow:'Follow-ups refer to:', ctxOff:'Ask without context',
+    card:'Site card', moveTo:'Move to …', moved:'Moved to ', alsoIn:'Also in:', cl:'Build-up (CL)', buildup:'build-up',
+    reportTitle:'Job-site report', cardTitle:'Site card', printed:'Created', noteDel:'Delete note', notesH:'Notes & photos', qH:'Questions & answers',
+    printFoot:'Flat-roof assistant (Apertus v1.5, team Alpine Descent): answers from SFS documents only. Always check critical values on the cited page.',
+    ex:{ pic:'BS-4,8 on steel, 160 mm', install:'BS-6,1 speed in wood', trap:'Trap: DT-14-4,8×51', ask:'Does the sleeve fit?', sel:'Sleeve for TI-T25-6,3 on concrete', cmp:'isofast vs isotak', price:'Price question' },
+  },
+  fr: {
+    more:'Plus', engineLbl:'Moteur',
+    camTitle:'Photo d’une étiquette ou d’une fiche : reconnaître le produit', lbTitle:'Lecture de l’étiquette', lbReading:'Lecture de l’étiquette (OCR) …', lbFound:'Reconnu', lbNone:'Aucun produit SFS reconnu sur la photo. Saisissez la référence ou rapprochez-vous.', lbText:'Texte reconnu', lbViaArt:'via n° d’article', lbViaCode:'code produit reconnu', lbOwn:'Ma question', lbSave:'Photo dans les notes', lbWord:'Étiquette', lbSaved:'Enregistré dans les notes', lbRemove:'Retirer la photo', lbNoneShort:'Aucun produit SFS reconnu', lbPick:'Plusieurs produits sur la photo : touchez « Ma question » sur le bon', lbAskPh:'Question sur le produit de la photo … (facultatif)', pdfPrint:'Imprimer', pdfDownload:'Télécharger', pdfCited:'Page citée', pdfPrev:'Page précédente', pdfNext:'Page suivante', pdfZoomIn:'Agrandir', pdfZoomOut:'Réduire', pdfFit:'Largeur', pdfLoading:'Chargement du PDF …', pdfToCited:'Aller à la page citée', lbQs:p => [`Pour quel support la ${p} convient-elle ?`, `Quelles longueurs existent pour la ${p} ?`], 
+    outdoor:'☀ Extérieur', outdoorTitle:'Mode extérieur : noir sur blanc, grands caractères et boutons (soleil, gants)', asOf:'version du', sites:'Chantiers', siteWord:'Chantier', newSiteTitle:'Créer un chantier', newSite:'+ Nouveau chantier', sitePh:'Nom, p. ex. Basel Messeplatz, halle 3',
+    create:'Créer', cancel:'Annuler', general:'Général', counts:(q, n) => `${q} question${q === 1 ? '' : 's'} · ${n} note${n === 1 ? '' : 's'}`,
+    localNote:'Chantiers, discussions, notes et photos restent uniquement dans ce navigateur.', tabChat:'Chat', tabNotes:n => `Notes et photos (${n})`,
+    report:'Imprimer le rapport', clear:'Vider le chat', clearSure:'Vraiment vider ?', del:'Supprimer le chantier', delSure:'Vraiment supprimer ?',
+    kicker:'Fixation de toitures plates', h1:'Demandez à l’assistant toiture plate',
+    lead:'Produits, agréments, longueurs et conditionnements. Chaque réponse cite document et page. Si ce n’est pas dans les documents SFS, l’assistant le dit.',
+    footHint:'Réponses uniquement à partir des documents SFS. Vérifiez toujours les valeurs critiques à la page citée.',
+    notePh:'Note de chantier … p. ex. « Toiture nord : bac acier 0,75 mm, 160 mm PIR »', addPhoto:'+ Photo', save:'Enregistrer',
+    noNotes:'Pas encore de notes. Les notes et photos figurent aussi dans le rapport de chantier.', full:'Mémoire pleine : supprimez d’anciennes photos.',
+    understood:'Compris comme :', ctxReply:'Réponse à la question de précision sur :', ctxFollow:'Les questions suivantes portent sur :', ctxOff:'Demander sans contexte',
+    card:'Fiche chantier', moveTo:'Déplacer vers …', moved:'Déplacé vers ', alsoIn:'Aussi en :', cl:'Épaisseur (CL)', buildup:'épaisseur',
+    reportTitle:'Rapport de chantier', cardTitle:'Fiche chantier', printed:'Créé le', noteDel:'Supprimer la note', notesH:'Notes et photos', qH:'Questions et réponses',
+    printFoot:'Assistant toiture plate (Apertus v1.5, team Alpine Descent) : réponses uniquement à partir des documents SFS. Vérifiez toujours les valeurs critiques à la page citée.',
+    ex:{ pic:'BS-4,8 sur acier, 160 mm', install:'Vitesse BS-6,1 bois', trap:'Piège : DT-14-4,8×51', ask:'La douille convient ?', sel:'Douille pour TI-T25-6,3 sur béton', cmp:'isofast vs isotak', price:'Question de prix' },
+  },
+  it: {
+    more:'Altro', engineLbl:'Motore',
+    camTitle:'Foto di un’etichetta o scheda: riconoscere il prodotto', lbTitle:'Lettura etichetta', lbReading:'Lettura dell’etichetta (OCR) …', lbFound:'Riconosciuto', lbNone:'Nessun prodotto SFS riconosciuto nella foto. Digita il codice o scatta più da vicino.', lbText:'Testo riconosciuto', lbViaArt:'tramite n. articolo', lbViaCode:'codice prodotto riconosciuto', lbOwn:'Domanda libera', lbSave:'Foto nelle note', lbWord:'Etichetta', lbSaved:'Salvato nelle note', lbRemove:'Rimuovi foto', lbNoneShort:'Nessun prodotto SFS riconosciuto', lbPick:'Più prodotti nella foto: tocca «Domanda libera» su quello giusto', lbAskPh:'Domanda sul prodotto nella foto … (facoltativa)', pdfPrint:'Stampa', pdfDownload:'Scarica', pdfCited:'Pagina citata', pdfPrev:'Pagina precedente', pdfNext:'Pagina successiva', pdfZoomIn:'Ingrandisci', pdfZoomOut:'Riduci', pdfFit:'Larghezza', pdfLoading:'Caricamento PDF …', pdfToCited:'Vai alla pagina citata', lbQs:p => [`Per quale supporto è adatta la ${p}?`, `Quali lunghezze esistono per la ${p}?`], 
+    outdoor:'☀ Esterno', outdoorTitle:'Modalità esterni: nero su bianco, testo e pulsanti grandi (sole, guanti)', asOf:'versione del', sites:'Cantieri', siteWord:'Cantiere', newSiteTitle:'Crea un cantiere', newSite:'+ Nuovo cantiere', sitePh:'Nome, es. Basel Messeplatz, capannone 3',
+    create:'Crea', cancel:'Annulla', general:'Generale', counts:(q, n) => `${q} domand${q === 1 ? 'a' : 'e'} · ${n} not${n === 1 ? 'a' : 'e'}`,
+    localNote:'Cantieri, chat, note e foto restano solo in questo browser.', tabChat:'Chat', tabNotes:n => `Note e foto (${n})`,
+    report:'Stampa rapporto', clear:'Svuota chat', clearSure:'Svuotare davvero?', del:'Elimina cantiere', delSure:'Eliminare davvero?',
+    kicker:'Fissaggio tetti piani', h1:'Chiedi all’assistente tetti piani',
+    lead:'Prodotti, omologazioni, lunghezze e confezioni. Ogni risposta cita documento e pagina. Se non è nei documenti SFS, l’assistente lo dice.',
+    footHint:'Risposte solo dai documenti SFS. Verifica sempre i valori critici alla pagina citata.',
+    notePh:'Nota di cantiere … es. «Tetto nord: lamiera grecata 0,75 mm, 160 mm PIR»', addPhoto:'+ Foto', save:'Salva nota',
+    noNotes:'Ancora nessuna nota. Note e foto compaiono anche nel rapporto di cantiere.', full:'Memoria piena: elimina vecchie foto.',
+    understood:'Inteso come:', ctxReply:'Risposta alla domanda di chiarimento su:', ctxFollow:'Le domande successive si riferiscono a:', ctxOff:'Chiedi senza contesto',
+    card:'Scheda cantiere', moveTo:'Sposta in …', moved:'Spostato in ', alsoIn:'Anche in:', cl:'Spessore (CL)', buildup:'spessore',
+    reportTitle:'Rapporto di cantiere', cardTitle:'Scheda cantiere', printed:'Creato il', noteDel:'Elimina nota', notesH:'Note e foto', qH:'Domande e risposte',
+    printFoot:'Assistente tetti piani (Apertus v1.5, team Alpine Descent): risposte solo dai documenti SFS. Verifica sempre i valori critici alla pagina citata.',
+    ex:{ pic:'BS-4,8 su acciaio, 160 mm', install:'Velocità BS-6,1 legno', trap:'Trabocchetto: DT-14-4,8×51', ask:'La boccola va bene?', sel:'Boccola per TI-T25-6,3 su calcestruzzo', cmp:'isofast vs isotak', price:'Domanda di prezzo' },
+  },
+};
+const HARDBOARD = { de:'Hartplatte', en:'Hardboard', fr:'Panneau dur', it:'Pannello rigido' };
+for (const l in MORE) { Object.assign(I18N[l], MORE[l]); I18N[l].substrate.hardboard = HARDBOARD[l]; }
+
+// ---------- helpers
+const $ = (s, r = document) => r.querySelector(s);
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function icon(name, cls) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i' + (cls ? ' ' + cls : ''));
+  const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + name); s.append(u); return s; }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800); }
+function say(msg) { $('#sr').textContent = msg; }   // screen-reader status line
+const theme = () => 'light';   // SFS look: light only
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const fmtDate = ts => new Date(ts).toLocaleString(lang === 'en' ? 'en-GB' : lang + '-CH', { dateStyle:'medium', timeStyle:'short' });
+// two clicks to confirm, no browser dialog
+function confirmClick(btn, sureText, action) {
+  if (btn.dataset.armed) { delete btn.dataset.armed; btn.classList.remove('red'); clearTimeout(btn._t); action(); return; }
+  btn.dataset.armed = '1'; btn.dataset.label = btn.textContent; btn.textContent = sureText; btn.classList.add('red');
+  btn._t = setTimeout(() => { delete btn.dataset.armed; btn.classList.remove('red'); btn.textContent = btn.dataset.label; }, 3000);
+}
+
+// ---------- language
+function setLang(l) {
+  if (!I18N[l]) l = 'en';
+  const changed = l !== lang; lang = l; document.documentElement.lang = l;
+  document.querySelectorAll('#langSw button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  document.querySelectorAll('[data-i18n]').forEach(e => { if (!e.dataset.armed) e.textContent = T()[e.dataset.i18n]; });
+  if (zoom) $('#zFit').textContent = Math.round(zoom * 100) + ' %';
+  document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = T()[e.dataset.i18nTitle]; });
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = T()[e.dataset.i18nPh]; });
+  if (typeof showPh === 'function') try { showPh(false); } catch { /* before the composer is set up */ }
+  document.querySelectorAll('#examples .btn').forEach(e => { e.textContent = T().ex[e.dataset.k]; e.title = exQ(e.dataset.k); });
+  liveLists.forEach(ul => ul.querySelectorAll('li[data-k]').forEach(li => { li.querySelector('.lbl').textContent = stepText(li.dataset.kind, li.dataset.k); }));
+  if (!selected) { why.className = 'idle'; why.textContent = T().whyIdle; }
+  else if (selected.path) showPath(selected);
+  else why.textContent = T().running;
+  syncSiteChrome();
+  if (changed && pipeVisible()) ensureDiagram();
+}
+function stepText(kind, k) { const t = T(); return kind === 'done' ? (t.done[k] || k) : kind === 'connect' ? t.connecting : (t.next[k] || t.next.other); }
+
+// ---------- panel (source viewer + pipeline)
+const app = $('#app'), mm = $('#mm'), why = $('#why'), detail = $('#detail');
+const narrow = () => matchMedia('(max-width: 640px)').matches;
+const wide = () => matchMedia('(min-width: 1101px)').matches;
+const pipeVisible = () => app.classList.contains('open') && $('#pane-pipe').classList.contains('on');
+function openPanel(tab) {
+  app.classList.add('open'); app.classList.remove('sites-open');
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + tab));
+  app.classList.toggle('pipe', tab === 'pipe');
+  if (tab === 'pipe') ensureDiagram();
+}
+function closePanel() { app.classList.remove('open', 'pipe'); }
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => openPanel(t.dataset.tab));
+$('#closeBtn').onclick = closePanel;
+$('#backdrop').onclick = () => { closePanel(); app.classList.remove('sites-open'); };
+$('#pipeBtn').onclick = () => pipeVisible() ? closePanel() : openPanel('pipe');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePanel(); app.classList.remove('sites-open'); } });
+
+function kindOf(path) {
+  const ext = (path || '').split('.').pop().toLowerCase();
+  if (ext === 'pdf') return 'pdf';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return 'img';
+  return 'doc';
+}
+function docUrl(s) { return '/doc?path=' + encodeURIComponent(s.path) + (kindOf(s.path) === 'pdf' && s.page_pdf ? '#page=' + s.page_pdf : ''); }
+// show a document page or a picture in the side panel (phones: new tab)
+function openViewer(url, kind, title, meta) {
+  if ((narrow() && kind !== 'pdf' && !url.startsWith('data:')) || kind === 'doc') { window.open(url, '_blank', 'noopener'); return; }
+  if (pdfDoc) { pdfDoc.destroy(); pdfDoc = null; } pdfTok = null;
+  const pane = $('#pane-src'); pane.replaceChildren();
+  const head = el('div', 'shead'), l = el('div', 'l');
+  l.append(el('b', null, title), el('small', null, meta || ''));
+  head.append(l);
+  if (!url.startsWith('data:') && kind !== 'pdf') {
+    const ext = el('a', 'btn sm dark'); ext.href = url; ext.target = '_blank'; ext.rel = 'noopener'; ext.title = T().newTabTitle; ext.textContent = T().newTab;
+    head.append(ext);
+  }
+  const v = el('div', 'viewer');
+  if (kind !== 'pdf') { const im = document.createElement('img'); im.src = url; im.alt = title; v.append(im); }
+  pane.append(head, v);
+  openPanel('src');
+  if (kind === 'pdf') showPdf(v, url, title);
+}
+
+// ---------- PDF reader: pdf.js 6 (Apache-2.0, vendor/pdfjs, works offline); pages are drawn only near the screen
+let pdfjsP = null, pdfDoc = null, pdfTok = null;
+const loadPdfjs = () => pdfjsP || (pdfjsP = import('/vendor/pdfjs/pdf.min.js').then(m => { m.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js'; return m; }).catch(e => { pdfjsP = null; throw e; }));
+function printPdf(url) {   // the original file in a hidden frame, so the print is the real document
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(url, '_blank', 'noopener'); } setTimeout(() => f.remove(), 120000); };
+  f.src = url; document.body.append(f);
+}
+async function showPdf(v, url, title) {
+  const tok = pdfTok = {}, base = url.split('#')[0], want = +((url.split('#')[1] || '').match(/page=(\d+)/) || [])[1] || 1;
+  const file = decodeURIComponent((base.match(/path=([^&]+)/) || [])[1] || 'document.pdf').split('/').pop();
+  v.classList.add('pdfv');
+  const bar = el('div', 'pdfbar'), sc = el('div', 'pdfpages'), load = el('div', 'pdfload');
+  load.append(el('span', 'spin'), document.createTextNode(T().pdfLoading)); sc.append(load);
+  const btn = (txt, title, cls) => { const b = el('button', cls || null, txt); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); return b; };
+  const icon = (tag, name, title) => { const b = el(tag, 'icon-act'); b.title = title; b.setAttribute('aria-label', title); b.innerHTML = `<svg class="i"><use href="#i-${name}"/></svg>`; if (tag === 'button') b.type = 'button'; return b; };
+  const prev = btn('‹', T().pdfPrev), next = btn('›', T().pdfNext), pgno = el('span', 'pgno'), inp = el('input'), tot = el('span');
+  inp.inputMode = 'numeric'; inp.setAttribute('aria-label', T().page); pgno.append(inp, tot);
+  const nav = el('div', 'grp'); nav.append(prev, pgno, next);
+  const zo = btn('−', T().pdfZoomOut), zl = btn(T().pdfFit, T().pdfFit, 'zl'), zi = btn('+', T().pdfZoomIn), zg = el('div', 'grp'); zg.append(zo, zl, zi);
+  const cit = el('button', 'cit', T().pdfCited + ' ' + want); cit.type = 'button'; cit.title = T().pdfToCited;
+  const pr = icon('button', 'print', T().pdfPrint), dl = icon('a', 'down', T().pdfDownload), nt = icon('a', 'ext', T().newTabTitle);
+  dl.href = base; dl.download = file; nt.href = url; nt.target = '_blank'; nt.rel = 'noopener';
+  pr.onclick = () => printPdf(base);
+  bar.append(nav, zg, cit, el('span', 'grow'), pr, dl, nt);
+  v.append(bar, sc);
+  let lib, doc;
+  try { lib = await loadPdfjs(); doc = await lib.getDocument({ url: base, standardFontDataUrl: '/vendor/pdfjs/standard_fonts/', wasmUrl: '/vendor/pdfjs/wasm/', iccUrl: '/vendor/pdfjs/iccs/' }).promise; }
+  catch (e) {   // fall back to the browser's own reader
+    if (pdfTok !== tok) return;
+    sc.replaceChildren(); const f = document.createElement('iframe'); f.src = url; f.title = title; f.style.cssText = 'width:100%;height:100%;border:0;background:#fff'; sc.style.padding = '0'; sc.append(f); return;
+  }
+  if (pdfTok !== tok) { doc.destroy(); return; }
+  pdfDoc = doc;
+  const N = doc.numPages, cited = Math.min(Math.max(want, 1), N);
+  if (want > N) cit.hidden = true;
+  tot.textContent = '/ ' + N;
+  const p0 = (await doc.getPage(cited)).getViewport({ scale: 1 });
+  if (pdfTok !== tok) return;
+  sc.replaceChildren();
+  const ZS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]; let zoom = 1, fitW = 0, cur = cited, pin = cited;   // pin: keep this page at the top while page sizes settle
+  const width = () => Math.round(fitW * zoom);
+  const slots = [];
+  for (let n = 1; n <= N; n++) {
+    const d = el('div', 'pg'); d.dataset.n = n; d.style.aspectRatio = `${p0.width} / ${p0.height}`; d.append(el('span', 'no', String(n)));
+    if (n === cited && want <= N) { d.classList.add('cited'); d.append(el('span', 'tag', T().pdfCited)); }
+    sc.append(d); slots.push({ n, d, real: false, drawn: 0, task: null });
+  }
+  const measure = () => { fitW = Math.max(220, Math.min(sc.clientWidth - 40, 1100)); sc.style.setProperty('--pw', width() + 'px'); };
+  const vis = new Set();
+  async function draw(s) {
+    const w = s.d.clientWidth; if (!w || s.drawn === w || s.task || !vis.has(s)) return;
+    const page = await doc.getPage(s.n); if (pdfTok !== tok || !vis.has(s)) return;
+    const vp1 = page.getViewport({ scale: 1 });
+    if (!s.real) {   // the real page size; keep the reading position if a page above the screen changes height
+      const h0 = s.d.offsetHeight; s.d.style.aspectRatio = `${vp1.width} / ${vp1.height}`; s.real = true;
+      const dh = s.d.offsetHeight - h0;
+      if (pin) sc.scrollTop = topOf(pin); else if (dh && s.d.offsetTop + h0 <= sc.scrollTop + 4) sc.scrollTop += dh;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), vp = page.getViewport({ scale: (s.d.clientWidth / vp1.width) * dpr });
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    s.task = page.render({ canvas: c, canvasContext: c.getContext('2d'), viewport: vp });
+    try { await s.task.promise; } catch { s.task = null; return; }
+    s.task = null; if (pdfTok !== tok || !vis.has(s)) return;   // scrolled away meanwhile
+    s.d.querySelector('canvas')?.remove(); s.d.prepend(c); s.drawn = s.d.clientWidth;
+    if (s.drawn !== w) draw(s);
+  }
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const s = slots[+e.target.dataset.n - 1];
+    if (e.isIntersecting) { vis.add(s); draw(s); }
+    else { vis.delete(s); if (s.task) { s.task.cancel(); s.task = null; } s.d.querySelector('canvas')?.remove(); s.drawn = 0; }
+  }), { root: sc, rootMargin: '900px 0px' });
+  const sync = () => { inp.value = cur; prev.disabled = cur <= 1; next.disabled = cur >= N; zl.textContent = zoom === 1 ? T().pdfFit : Math.round(zoom * 100) + ' %'; zo.disabled = zoom === ZS[0]; zi.disabled = zoom === ZS[ZS.length - 1]; };
+  const topOf = n => slots[n - 1].d.offsetTop - 22 - (n === cited ? 26 : 0);
+  const go = (n, smooth) => { n = Math.min(Math.max(1, n), N); cur = n; pin = smooth ? null : n; sync(); sc.scrollTo({ top: topOf(n), behavior: smooth ? 'smooth' : 'auto' }); };
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev => sc.addEventListener(ev, () => { pin = null; }, { passive: true }));
+  let raf = 0;
+  sc.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0;
+    const y = sc.scrollTop + sc.clientHeight * 0.35; let lo = 0, hi = N - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (slots[mid].d.offsetTop <= y) lo = mid; else hi = mid - 1; }
+    if (cur !== lo + 1) { cur = lo + 1; sync(); } }); });
+  const rezoom = z => { const keep = cur, off = sc.scrollTop - slots[keep - 1].d.offsetTop, h = slots[keep - 1].d.offsetHeight || 1;
+    zoom = z; measure(); sc.scrollTop = pin ? topOf(pin) : slots[keep - 1].d.offsetTop + off * (slots[keep - 1].d.offsetHeight / h); sync(); vis.forEach(draw); };
+  prev.onclick = () => go(cur - 1, true); next.onclick = () => go(cur + 1, true);
+  inp.onchange = () => { const n = parseInt(inp.value, 10); if (n) go(n, false); else sync(); };
+  inp.onfocus = () => inp.select();
+  zo.onclick = () => rezoom(ZS[Math.max(0, ZS.indexOf(zoom) - 1)]); zi.onclick = () => rezoom(ZS[Math.min(ZS.length - 1, ZS.indexOf(zoom) + 1)]); zl.onclick = () => rezoom(1);
+  cit.onclick = () => go(cited, true);
+  sc.addEventListener('keydown', e => { if (e.target === inp) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(cur + 1, true); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1, true); } });
+  sc.tabIndex = 0;
+  let rt = 0; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (pdfTok !== tok) { ro.disconnect(); return; } const w = fitW; measure(); if (fitW !== w) rezoom(zoom); }, 120); });
+  measure(); sync();
+  slots.forEach(s => io.observe(s.d));
+  go(cited, false);
+  ro.observe(sc);
+}
+function openSource(s) {
+  if (!s || !s.path) return;
+  const meta = [s.page ? T().page + ' ' + s.page : null, s.version, s.doc_date, s.path.split('/').pop()].filter(Boolean).join(' · ');
+  openViewer(docUrl(s), kindOf(s.path), s.label, meta);
+}
+// ---------- diagram
+let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
+const ENGINE_NAME = { alpine:"Kev-gated hybrid RAG (final) · Kev gate + SQL product check, SQL templates, Ghassen's ingestion + retrieval, fixes from Jakob's benchmark", amine:'Amine · SQL templates + Kev router + 8B claims (before the fixes)', jan_fields:"Jan · Kev gate + BM25 on Jakob's DB (8B)", jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
+  jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Clef gate + hybrid (8B)', jakob_std8b:'Jakob · Standard 8B' };
+// teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
+const REMOTE = new Set(['amine', 'ghassen', 'ghassen8b', 'jan2', 'jan_fields', 'jakob', 'jakob_std8b']);
+const ALL_ENGINES = ['alpine', 'amine', 'ghassen', 'jan2', 'jakob'];
+// which engine's diagram to show: the selected answer's, else the picker's
+const diagEngine = () => {   // the panel picker wins, else the selected answer's engine, else the dropdown's
+  const e = $('#diagSel').value || (selected ? selected.engine : $('#engine').value);
+  return DIAGRAMS[e] ? e : 'alpine';
+};
+const diagIs = e => !!mm.querySelector('svg') && !!diagramKey && diagramKey.split('|')[0] === e;
+function ensureDiagram() {
+  const eng = diagEngine(), dark = theme() === 'dark';
+  diagramLang = !['alpine', 'amine'].includes(eng) ? 'en' : (lang === 'de' ? 'de' : 'en');   // teammates': English only
+  const key = [eng, diagramLang, dark].join('|');
+  if (diagramReady && key === diagramKey) return diagramReady;
+  diagramKey = key; mm.replaceChildren();
+  $('#diagTitle').textContent = ENGINE_NAME[eng];
+  $('#lgSqlItem').style.display = ['alpine', 'amine'].includes(eng) ? '' : 'none';
+  $('#lgIdxItem').style.display = ['alpine', 'amine', 'jan'].includes(eng) ? 'none' : '';
+  $('#lgAuxItem').style.display = ['ghassen', 'ghassen8b', 'jakob'].includes(eng) ? '' : 'none';
+  mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict',
+    themeVariables:{ fontFamily:getComputedStyle(document.body).fontFamily, fontSize:'20px' }, flowchart:{ htmlLabels:true, curve:'basis' } });
+  const src = DIAGRAMS[eng] ? DIAGRAMS[eng]() : noKeywordRules(diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN);
+  const ready = diagramReady = mermaid.render('pipe' + (++diagramN), src + CLASSDEF[dark ? 'dark' : 'light'])
+    .then(({ svg }) => { if (ready !== diagramReady) return; mm.innerHTML = svg; applyZoom(); applyMarks(); })
+    .catch(e => { mm.textContent = T().diagramFail + e.message; });
+  return diagramReady;
+}
+function applyMarks() {
+  if (!selected || !diagIs(selected.engine)) { mark(null); return; }
+  if (selected.path) { if (selected.path.ids && selected.path.ids.length) { mark(selected.path.ids); focusNodes(); } else mark(null); }
+  else markLive(selected.live);
+}
+let zoom = 0;  // 0 = fit the panel width, else a scale of the diagram's natural size
+function applyZoom() {
+  const svg = mm.querySelector('svg'); if (!svg) return;
+  const nat = parseFloat((svg.getAttribute('viewBox') || '0 0 1000').split(' ')[2]) || 1000;
+  svg.style.maxWidth = 'none'; svg.style.width = zoom ? Math.round(nat * zoom) + 'px' : '100%';
+  $('#zFit').textContent = zoom ? Math.round(zoom * 100) + ' %' : T().fit;
+  mm.classList.toggle('pan', !!zoom);
+  focusNodes();
+}
+function focusNodes() {   // when zoomed in, keep the running (or last) step in view
+  if (!zoom) return;
+  const n = mm.querySelector('g.node.live') || [...mm.querySelectorAll('g.node.hit')].pop(); if (!n) return;
+  const r = n.getBoundingClientRect(), b = mm.getBoundingClientRect();
+  mm.scrollTo({ left: mm.scrollLeft + r.left - b.left - b.width / 2 + r.width / 2, top: mm.scrollTop + r.top - b.top - b.height / 2 + r.height / 2, behavior: 'smooth' });
+}
+const ZS = [0, 0.5, 0.65, 0.8, 1, 1.25, 1.5, 2, 2.5];
+$('#zIn').onclick = () => { zoom = ZS[Math.min(ZS.length - 1, ZS.indexOf(zoom) + 1)]; applyZoom(); };
+$('#zOut').onclick = () => { zoom = ZS[Math.max(0, ZS.indexOf(zoom) - 1)]; applyZoom(); };
+$('#zFit').onclick = () => { zoom = zoom ? 0 : 0.65; applyZoom(); };
+$('#zFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('#pp').requestFullscreen?.();
+$('#diagSel').onchange = () => { ensureDiagram(); };
+// Ctrl / ⌘ + wheel zooms around the pointer (plain wheel scrolls); drag pans when zoomed in
+mm.addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const svg = mm.querySelector('svg'); if (!svg) return;
+  e.preventDefault();
+  const b = mm.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+  const fx = (mm.scrollLeft + px) / mm.scrollWidth, fy = (mm.scrollTop + py) / mm.scrollHeight;
+  const nat = parseFloat((svg.getAttribute('viewBox') || '0 0 1000').split(' ')[2]) || 1000;
+  const now = zoom || svg.getBoundingClientRect().width / nat;
+  zoom = Math.min(3, Math.max(0.2, now * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  applyZoom();
+  mm.scrollLeft = fx * mm.scrollWidth - px; mm.scrollTop = fy * mm.scrollHeight - py;
+}, { passive: false });
+{ let d = null;
+  mm.addEventListener('pointerdown', e => { if (!zoom || e.button !== 0) return; d = { x: e.clientX, y: e.clientY, l: mm.scrollLeft, t: mm.scrollTop, moved: false }; mm.classList.add('drag'); });
+  addEventListener('pointermove', e => { if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true; mm.scrollLeft = d.l - dx; mm.scrollTop = d.t - dy; });
+  addEventListener('pointerup', () => { if (d) { mm.classList.remove('drag'); d = null; } });
+}
+function node(id) { return mm.querySelector(`g.node[id*="flowchart-${id}-"]`) || mm.querySelector(`g.node[data-id="${id}"]`); }
+function mark(ids, cls) {
+  mm.querySelectorAll('g.node').forEach(n => n.classList.remove('hit', 'live', 'dim'));
+  mm.querySelectorAll('.flowchart-link.on, .edgeLabel.on').forEach(e => e.classList.remove('on'));
+  mm.classList.toggle('marked', !!ids);
+  if (!ids) return;
+  mm.querySelectorAll('g.node').forEach(n => n.classList.add('dim'));
+  ids.forEach(id => { const n = node(id); if (n) { n.classList.remove('dim'); n.classList.add(cls || 'hit'); } });
+  // the arrows of the path: edge ids are L_<from>_<to>_<n> (mermaid 11); bold them and their labels
+  const on = new Set(ids);
+  mm.querySelectorAll('path.flowchart-link').forEach(e => {
+    const m = /(?:^|[-_])L[-_]([^-_]+)[-_]([^-_]+)(?:[-_]\d+)?$/.exec(e.id || ''); if (!m || !on.has(m[1]) || !on.has(m[2])) return;
+    e.classList.add('on');
+    mm.querySelectorAll(`.edgeLabel [data-id="${e.id}"]`).forEach(l => l.closest('.edgeLabel')?.classList.add('on'));
+  });
+}
+function markLive(r) { mark(r.seen); (r.last || []).forEach(i => { const n = node(i); if (n) n.classList.add('live'); }); focusNodes(); }
+
+// trace -> path through the diagram (reason is a key into I18N[lang].why, so it re-translates)
+function pathOf(trace, route, qlang) {
+  const st = Object.fromEntries(trace.map(t => [t.stage, t.info || {}]));
+  const ids = ['Q', 'N', 'G1', 'G2', 'G3', 'RT'];
+  if (qlang && qlang !== 'en') ids.push('RW');
+  const g = st.gates || {}, premiseHit = (g.premise || []).some(p => p[1] === 'nonexistent' || p[1] === 'not_found');
+  const routed = (st.route || {}).route;
+  let reason = null;
+  if (routed === 'rag') {
+    ids.push('RET');
+    if (st.generate) ids.push('GEN');
+    if (st.verify) ids.push('VER', 'GRD');
+    if (st.translate) ids.push('TR');
+    if (route === 'refuse') { ids.push('ND'); reason = ['ragNd']; } else reason = ['rag'];
+  } else if (routed === 'template' && (st.route || {}).path === 'availability') {
+    ids.push('AV', 'VER'); reason = ['av'];
+  } else if (routed === 'template' && (st.route || {}).path === 'warranty') {
+    ids.push('WAR', 'VER'); reason = ['war'];
+  } else if (routed === 'template') {
+    ids.push(premiseHit ? 'PREM' : 'TPL', 'VER', 'GRD');
+    if (route === 'refuse') ids.push('ND');
+    reason = [premiseHit ? 'prem' : 'tpl'];
+  } else if (routed === 'clarify') { ids.push('CLR'); reason = ['clr']; }
+  else if (routed === 'refuse') {
+    ids.push('REF');
+    const g3 = g.g3 || {}, top = Object.entries(g3).sort((a, b) => b[1] - a[1])[0];
+    reason = g.rule ? ['rule', g.rule] : (top ? ['router', top[0], top[1].toFixed(2)] : ['off']);
+  }
+  ids.push('REN');
+  return { ids, reason };
+}
+function pathOfJan(trace) {
+  const st = Object.fromEntries(trace.map(t => [t.stage, t.info || {}]));
+  const g = st.filter_gate || {}, ids = ['JQ', 'JS1'], failed = g.failed || [];
+  if (g.decision === 'reject') return { ids: [...ids, 'JREJ'], reason: ['janRej', g.reason] };
+  if (g.decision === 'clarify') return { ids: [...ids, 'JCLR'], reason: ['janClr'] };
+  if (!failed.includes('stage1')) ids.push('JS2');
+  ids.push('JMAP', 'JBM');
+  if (!st.generate8b) return { ids: [...ids, 'JNONE'], reason: ['janNone'] };
+  return { ids: [...ids, 'JGEN', 'JOUT'], reason: [failed.length ? 'janFallback' : 'janAns', (st.bm25 || {}).candidates] };
+}
+const LIVE_JAN = { index:['JQ'], filter_gate:['JS1','JS2','JMAP'], bm25:['JBM'], generate8b:['JGEN'], cite:['JOUT'] };
+function reasonText(r) { if (!r) return ''; const w = T().why[r[0]]; return typeof w === 'function' ? w(...r.slice(1)) : w; }
+const LIVE = { normalise:['Q','N'], gates:['G1','G2','G3','RW'], route:['RT'], retrieve:['RET'], generate:['GEN'], verify:['VER'], translate:['TR'], render:['REN'] };
+
+function showPath(item) {
+  selected = item;
+  document.querySelectorAll('.card.sel').forEach(c => c.classList.remove('sel')); item.card.classList.add('sel');
+  if (pipeVisible()) ensureDiagram();   // switches to this answer's engine diagram if needed
+  detail.replaceChildren();
+  if (!item.path) { why.className = ''; why.textContent = T().running; if (diagIs(item.engine)) markLive(item.live); return; }
+  why.className = ''; why.textContent = reasonText(item.path.reason);
+  if (diagIs(item.engine)) { mark(item.path.ids); focusNodes(); }
+  const tm = el('div', 'timing'); tm.append(el('h4', null, T().timing));
+  const max = Math.max(1, ...item.trace.map(t => t.ms || 0));
+  item.trace.forEach(t => { const r = el('div', 'trow'), b = el('div', 'tb'), i = el('i');
+    i.style.width = (100 * (t.ms || 0) / max) + '%'; b.append(i);
+    r.append(el('span', null, T().stage[t.stage] || t.stage), b, el('span', 'ms num', fmtMs(t.ms))); tm.append(r); });
+  const raw = el('details', 'raw'); raw.append(el('summary', null, T().raw), el('pre', null, JSON.stringify(item.trace, null, 1)));
+  detail.append(tm, raw);
+}
+const fmtMs = ms => ms == null ? '' : ms >= 1000 ? (ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms';
+
+// ---------- answer rendering
+const CONF_LINE = /^\s*(KI Konfidenz|AI Confidence|Confiance IA|Confidenza IA)\b.*$/i;
+const CONF = { de:['KI Konfidenz', { Hoch:'Hoch', Mittel:'Mittel', Niedrig:'Niedrig' }], en:['AI Confidence', { Hoch:'High', Mittel:'Medium', Niedrig:'Low' }],
+               fr:['Confiance IA', { Hoch:'Élevée', Mittel:'Moyenne', Niedrig:'Faible' }], it:['Confidenza IA', { Hoch:'Alta', Mittel:'Media', Niedrig:'Bassa' }] };
+function routeLabel(route, trace, engine, refusal) {
+  const r = ((trace.find(t => t.stage === 'route') || {}).info) || {}, L = T().route;
+  if (engine === 'jan') return route === 'rag' ? L.janRag : route === 'clarify' ? L.janClr : refusal === 'not_documented' ? L.janNone : L.janRej;
+  if (route === 'template') return L[r.path] || L.template;
+  return L[route] || route;
+}
+
+// split a line into text and citation chips; labels matched exactly, longest first ("p. 19" must not eat "p. 192")
+function inline(text, sources) {
+  const labels = sources.map((s, i) => ({ s, i, l: s.label })).filter(x => x.l).sort((a, b) => b.l.length - a.l.length);
+  const tok = []; let pos = 0;
+  while (pos < text.length) {
+    let best = null;
+    for (const x of labels) { const at = text.indexOf(x.l, pos); if (at >= 0 && (!best || at < best.at)) best = { at, x }; }
+    if (!best) { tok.push(text.slice(pos)); break; }
+    if (best.at > pos) tok.push(text.slice(pos, best.at));
+    tok.push(best.x); pos = best.at + best.x.l.length;
+  }
+  // drop the "(" ")" and "; " around chips, keep everything else verbatim
+  for (let k = 0; k < tok.length; k++) {
+    if (typeof tok[k] !== 'string') continue;
+    const prevChip = k > 0 && typeof tok[k - 1] !== 'string', nextChip = k + 1 < tok.length && typeof tok[k + 1] !== 'string';
+    let t = tok[k];
+    if (prevChip && nextChip && /^\s*;\s*$/.test(t)) t = ' ';
+    else { if (nextChip) t = t.replace(/\(\s*$/, ''); if (prevChip) t = t.replace(/^\s*\)/, ''); }
+    tok[k] = t;
+  }
+  const frag = document.createDocumentFragment();
+  // only the source number in the text; document and page are in the source list below (hovering one marks the other)
+  const chip = t => { const c = el(t.s.path ? 'button' : 'span', 'cite' + (t.s.path ? '' : ' nolink'));
+    c.append(el('b', null, String(t.i + 1))); c.dataset.src = t.i; c.title = t.s.label;
+    c.setAttribute('aria-label', `${T().source} ${t.i + 1}: ${t.s.label}`);
+    if (t.s.path) { c.type = 'button'; c.onclick = e => { e.stopPropagation(); openSource(t.s); }; }
+    return c; };
+  let run = [];
+  const flush = () => { run.forEach(t => frag.append(chip(t))); run = []; };
+  tok.forEach((t, k) => {
+    if (typeof t !== 'string') { run.push(t); return; }
+    if (run.length && !t.trim() && k + 1 < tok.length && typeof tok[k + 1] !== 'string') return;   // space between two chips
+    flush(); if (t) frag.append(document.createTextNode(t));
+  });
+  flush();
+  return frag;
+}
+
+
+// ---------- answer rendering
+const nonConf = d => d.answer.split('\n').filter(l => !CONF_LINE.test(l));
+// split an answer into body lines and the closing follow-up question (if any)
+function splitAnswer(d) {
+  const lines = nonConf(d);
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  let ask = null;
+  if (d.route === 'clarify' && lines.length) ask = lines.splice(0).join('\n');   // the whole answer is the follow-up question
+  else if (lines.length > 1 && /\?(\s|$)/.test(lines[lines.length - 1])) ask = lines.pop();   // "Wie dick …? Dann kann ich …"
+  return { lines, ask };
+}
+const askedBack = d => !!(d && !d.error && splitAnswer(d).ask);
+
+// SFS system pictures of the products the answer names; the server only sends them for real answers
+function renderPics(pics) {
+  const t = T(), box = el('div', 'pics'), h = el('h4', null, t.pics); h.append(el('small', null, t.picNote));
+  const strip = el('div', 'strip');
+  pics.forEach((p, i) => {
+    const sub = [t.substrate[p.substrate] || p.substrate, t.variant[p.variant]].filter(Boolean).join(' · ');
+    const label = `${t.picKind[p.kind] || ''} · ${sub} · ${p.codes.join(' + ')}`;
+    const b = el('button', 'pic'); b.type = 'button'; b.title = label; b.style.animationDelay = (i * 70) + 'ms';
+    const im = document.createElement('img'); im.loading = 'lazy'; im.alt = label; im.src = '/doc?path=' + encodeURIComponent(p.thumb);
+    const ph = el('div', 'ph'); ph.append(im);
+    const cap = el('div', 'cap'), codes = el('div', 'codes');
+    p.codes.forEach(c => codes.append(el('span', p.hits.includes(c) ? 'hit' : null, c)));
+    cap.append(el('span', 'sub', sub), codes);
+    b.append(ph, cap);
+    b.onclick = e => { e.stopPropagation(); openViewer('/doc?path=' + encodeURIComponent(p.path), 'img', label, t.picNote); };
+    strip.append(b);
+  });
+  box.append(h, strip);
+  return box;
+}
+
+// tap answers for the assistant's follow-up question, in the question's language
+function renderTaps(ask, d, qlang) {
+  const t = ask.toLowerCase(), L = I18N[qlang] || T(), box = el('div', 'taps');
+  const reply = text => send(text, { prev: d.question, asked: true });
+  if (/dick|aufbau|klemml|\bcl\b|thick|build-?up|épaisseur|spessore/.test(t)) {
+    const fm = el('form', 'clf'), inp = el('input'); inp.type = 'number'; inp.min = 20; inp.max = 600; inp.step = 5; inp.placeholder = '160'; inp.inputMode = 'numeric';
+    fm.append(el('span', null, L.cl), inp, el('span', null, 'mm'));
+    const ok = el('button', 'btn sm dark', 'OK'); ok.type = 'submit'; fm.append(ok);
+    fm.onsubmit = e => { e.preventDefault(); const v = parseInt(inp.value, 10); if (v > 0) reply(`${L.buildup} ${v} mm`); };
+    fm.onclick = e => e.stopPropagation();
+    box.append(fm);
+  }
+  if (/untergrund|substrat|substrate|support|supporto|unterkonstruktion/.test(t)) {
+    ['steel', 'concrete', 'timber', 'aerated', 'hardboard'].forEach(s => {
+      const b = el('button', 'btn sm', L.substrate[s]); b.type = 'button';
+      b.onclick = e => { e.stopPropagation(); reply(L.substrate[s]); }; box.append(b);
+    });
+  }
+  return box.children.length ? box : null;
+}
+
+function renderAnswer(item, d, qlang, turn) {
+  const { card } = item, { lines, ask } = splitAnswer(d);
+  if (d.followup) { const u = el('div', 'understood'); u.append(el('span', null, T().understood), el('q', null, d.question)); card.append(u); }
+  const body = el('div', 'body');
+  lines.forEach(l => { const p = el('p'); if (l.trim()) p.append(inline(l, d.sources)); else p.innerHTML = '&nbsp;'; body.append(p); });
+  if (ask) { const a = el('div', 'ask'), tx = el('div'); tx.append(inline(ask, d.sources)); a.append(tx); body.append(a); }
+  card.append(body);
+  if (ask && d.engine === 'alpine') { const tp = renderTaps(ask, d, qlang); if (tp) card.append(tp); }
+  if (d.route === 'refuse') card.classList.add('refuse');
+  if (d.images && d.images.length) card.append(renderPics(d.images));
+  if (d.sources.length) {
+    const box = el('div', 'srcs'); box.append(el('h4', null, d.sources.length === 1 ? T().source : T().sources(d.sources.length)));
+    const list = el('div', 'srclist');
+    d.sources.forEach((s, i) => {
+      const b = el(s.path ? 'button' : 'div', 'src' + (s.path ? '' : ' nolink'));
+      const k = s.path ? kindOf(s.path) : null, txt = el('div');
+      txt.append(el('div', 't', s.label), el('div', 'd', [s.doc_date ? T().asOf + ' ' + s.doc_date : null, s.version, k === 'pdf' && s.page_pdf ? 'PDF ' + T().page + ' ' + s.page_pdf : (k === 'img' ? T().img : null)].filter(Boolean).join(' · ')));
+      b.append(el('span', 'n', String(i + 1)), txt); b.dataset.src = i;
+      if (s.path) b.onclick = e => { e.stopPropagation(); openSource(s); };
+      list.append(b);
+    });
+    box.append(list); card.append(box);
+    const mark = (e, on) => { const t = e.target.closest('[data-src]'); if (!t || (!on && t.contains(e.relatedTarget))) return;
+      card.querySelectorAll(`[data-src="${t.dataset.src}"]`).forEach(x => x.classList.toggle('hl', on)); };
+    card.addEventListener('mouseover', e => mark(e, true)); card.addEventListener('mouseout', e => mark(e, false));
+    card.addEventListener('focusin', e => mark(e, true)); card.addEventListener('focusout', e => mark(e, false));
+  }
+  const foot = el('div', 'foot'), [cl, cv] = CONF[qlang] || CONF.en;
+  foot.append(el('span', 'conf ' + (d.confidence || 'none'), d.confidence ? `${cl}: ${cv[d.confidence] || d.confidence}` : T().noConf));
+  const tm = el('span', 'pill num', d.duration_s.toFixed(2) + ' s'); tm.title = T().durTitle; foot.append(tm, el('span', 'grow'));
+  const act = (parent, label, fn) => { const b = el('button', 'act', label); b.type = 'button'; b.onclick = e => { e.stopPropagation(); fn(b); }; parent.append(b); return b; };
+  const cp = el('button', 'icon-act'), ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+  cp.type = 'button'; cp.title = T().copy; cp.setAttribute('aria-label', T().copy); cp.innerHTML = ico('copy');
+  cp.onclick = e => { e.stopPropagation(); navigator.clipboard.writeText(d.answer).then(() => { toast(T().copied); cp.innerHTML = ico('check'); setTimeout(() => { cp.innerHTML = ico('copy'); }, 1500); }, () => toast(T().copyFail)); };
+  foot.append(cp);
+  const row = el('div', 'more-row'); row.hidden = true;
+  const mb = el('button', 'icon-act'); mb.type = 'button'; mb.title = T().more; mb.setAttribute('aria-label', T().more); mb.setAttribute('aria-expanded', 'false'); mb.innerHTML = ico('dots');
+  mb.onclick = e => { e.stopPropagation(); row.hidden = !row.hidden; mb.setAttribute('aria-expanded', String(!row.hidden)); card.classList.toggle('more-open', !row.hidden); };
+  foot.append(mb);
+  row.append(el('span', 'pill', routeLabel(d.route, d.trace, d.engine, d.refusal_category)));
+  act(row, T().showPath, () => { showPath(item); openPanel('pipe'); });
+  if (turn) act(row, T().card, () => printTurns([turn], T().cardTitle, false));
+  if (turn && d.engine === 'alpine') {   // the same answer for a crew member in another language
+    const ls = el('span', 'langs'); ls.append(el('span', null, T().alsoIn));
+    ['de', 'fr', 'it', 'en'].filter(l => l !== (d.lang || qlang)).forEach(l => {
+      const b = el('button', null, l.toUpperCase()); b.type = 'button'; b.title = l.toUpperCase();
+      b.onclick = e => { e.stopPropagation(); send(d.question, { lang: l, noCtx: true, engines: ['alpine'] }); };
+      ls.append(b);
+    });
+    row.append(ls);
+  }
+  if (turn && db.sites.length > 1) {   // file the answer under another job site
+    const sel = el('select', 'move'); sel.append(new Option(T().moveTo, ''));
+    db.sites.filter(s => s.id !== db.active).forEach(s => sel.append(new Option(siteName(s), s.id)));
+    sel.onclick = e => e.stopPropagation();
+    sel.onchange = () => { if (sel.value) moveTurn(turn, sel.value); };
+    row.append(sel);
+  }
+  card.append(foot, row);
+}
+
+// ---------- answer cards
+const ENGINE_NAME_SHORT = ENGINE_NAME;
+function makeCard(engine, parent, primary) {
+  const card = el('article', 'card'), top = el('div', 'card-top');
+  const clock = el('span', 'num', '0.0 s');
+  const named = engine !== 'alpine' || parent.classList.contains('pair');   // the default engine needs no name
+  if (named) top.append(el('span', 'eng' + (engine !== 'alpine' ? ' ' + engine : '')), el('b', null, ENGINE_NAME_SHORT[engine] || engine));
+  top.append(el('span', 'grow'), clock);
+  card.append(top); parent.append(card);
+  const first = engine === 'jan' ? 'JQ' : 'Q';
+  const item = { card, engine, path: null, trace: [], live: { seen: [first], last: [first] } };
+  if (primary) showPath(item);
+  return { item, clock };
+}
+// finished card: one-line history of the steps, then the answer
+function completeCard(item, clock, d, turn, steps) {
+  const engine = item.engine;
+  const qlang = (((d.trace.find(t => t.stage === 'normalise') || {}).info) || {}).lang || d.lang;
+  if (!steps) {   // rebuilt from storage: steps from the trace
+    steps = el('ul', 'steps');
+    d.trace.forEach(t => { const li = el('li'); li.dataset.kind = 'done'; li.dataset.k = t.stage;
+      li.append(el('span', 'dot'), el('span', 'lbl', stepText('done', t.stage)), el('span', 't num', fmtMs(t.ms))); steps.append(li); });
+  }
+  const prog = item.card.querySelector('.prog'); if (prog) prog.remove();   // live steps while it runs; "Mehr" -> "Weg anzeigen" afterwards
+  const top = item.card.querySelector('.card-top'); if (top && !top.querySelector('b')) top.remove();   // the time is in the footer
+  clock.textContent = d.duration_s.toFixed(2) + ' s';
+  item.trace = d.trace;
+  item.path = REMOTE.has(engine) ? { ids: [], reason: [] } : engine === 'jan' ? pathOfJan(d.trace) : pathOf(d.trace, d.route, qlang);
+  renderAnswer(item, d, qlang || lang, turn);
+  if (selected === item) showPath(item);
+  return qlang;
+}
+
+// one live answer card for one engine; resolves with the result (or {error}) when the stream ends
+function runCard(q, engine, parent, primary, opts, turn) {
+  return new Promise(resolveRun => {
+    const { item, clock } = makeCard(engine, parent, primary);
+    const card = item.card, prog = el('div', 'prog'), bar = el('div', 'bar'), steps = el('ul', 'steps');
+    bar.append(el('i')); prog.append(bar, steps); liveLists.add(steps); card.append(prog);
+    if (primary) running = item.live;
+    const t0 = performance.now(), secs = () => ((performance.now() - t0) / 1000).toFixed(1) + ' s';
+    let live = null, done = false;
+    const tick = setInterval(() => { clock.textContent = secs(); if (live) live.querySelector('.t').textContent = secs(); }, 100);
+    function step(kind, k) {
+      if (live) { live.classList.remove('live'); live.querySelector('.t').textContent = secs(); }
+      live = el('li', 'live'); live.dataset.kind = kind; live.dataset.k = k;
+      live.append(el('span', 'dot'), el('span', 'lbl', stepText(kind, k)), el('span', 't num', ''));
+      steps.append(live); if (nearBottom()) toBottom();
+    }
+    function settle(k) { if (!live) return; live.dataset.kind = 'done'; live.dataset.k = k; live.querySelector('.lbl').textContent = stepText('done', k); }
+    step('connect', 'connect');
+    function finish() { done = true; clearInterval(tick); liveLists.delete(steps); if (running === item.live) running = null; }
+    function fail(msg) { if (live) live.remove(); live = null; bar.remove(); card.append(el('div', 'err', msg));
+      item.trace = []; item.path = { ids: item.live.seen.slice(), reason: ['fail'] }; if (selected === item) showPath(item); resolveRun({ error: msg }); }
+    const qs = new URLSearchParams({ engine, q });
+    if (opts.prev) { qs.set('prev', opts.prev); qs.set('asked', opts.asked ? '1' : '0'); }
+    if (opts.lang) qs.set('lang', opts.lang);
+    const es = new EventSource('/api/ask?' + qs);
+    es.onmessage = (m) => {
+      const d = JSON.parse(m.data);
+      if (d.type === 'progress') {
+        if (d.stage === 'normalise' && d.info && d.info.lang && !opts.lang) setLang(d.info.lang);   // UI follows the question's language
+        settle(d.stage);
+        const info = d.info || {}, rejected = engine === 'jan' && d.stage === 'filter_gate' && info.decision && info.decision !== 'handle';
+        if (engine === 'jan') step('next', 'j_' + (rejected ? 'cite' : d.stage));
+        else step('next', d.stage === 'route' ? 'route_' + info.route : d.stage);
+        let ids = (engine === 'jan' ? LIVE_JAN : LIVE)[d.stage] || [];
+        if (rejected) ids = ['JS1', info.decision === 'reject' ? 'JREJ' : 'JCLR'];
+        item.live.seen.push(...ids); item.live.last = ids;
+        if (selected === item && diagIs(engine)) markLive(item.live);
+      } else if (d.type === 'result') {
+        es.close(); finish();
+        const stick = nearBottom();
+        if (live) live.remove(); live = null;
+        d.question = d.question || q;
+        const qlang = completeCard(item, clock, d, turn, steps);
+        if (qlang && !opts.lang) setLang(qlang);
+        say(T().done.render);
+        if (stick) toBottom();
+        resolveRun(d);
+      } else if (d.type === 'error') {
+        es.close(); finish(); fail(T().error + d.message);
+      }
+    };
+    es.onerror = () => { es.close(); if (!done) { finish(); fail(T().lost); } };
+  });
+}
+
+// ---------- job sites: chats, notes and photos, stored in this browser
+const DB_KEY = 'ad-sites-v1';
+let db = (() => { try { return JSON.parse(localStorage.getItem(DB_KEY)); } catch { return null; } })();
+if (!db || !Array.isArray(db.sites) || !db.sites.length) db = { sites: [{ id: 'general', name: null, created: Date.now(), turns: [], notes: [] }], active: 'general' };
+let view = 'chat', ctxOff = false;
+function persist() { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); return true; } catch { toast(T().full); return false; } }
+const site = () => db.sites.find(s => s.id === db.active) || db.sites[0];
+const siteName = s => s.name || T().general;
+const primaryResult = t => t.results.alpine || t.results.jan || Object.values(t.results)[0];
+
+function renderSites() {
+  const list = $('#sitelist'); list.replaceChildren();
+  db.sites.forEach(s => {
+    const b = el('button', 'site' + (s.id === db.active ? ' on' : '')); b.type = 'button';
+    b.append(el('b', null, siteName(s)), el('small', null, T().counts(s.turns.filter(t => !t.kind).length, s.notes.length)));
+    b.onclick = () => switchSite(s.id);
+    list.append(b);
+  });
+}
+function syncSiteChrome() {
+  const s = site();
+  $('#siteTitle').textContent = siteName(s); $('#siteTitle').title = siteName(s);
+  $('#notesTab').textContent = T().tabNotes(s.notes.length);
+  document.querySelectorAll('.stab').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  const clr = $('#clearBtn');
+  if (!clr.dataset.armed) clr.textContent = s.id === 'general' ? T().clear : T().del;
+  clr.hidden = s.id === 'general' && !s.turns.length;
+  renderSites(); syncCtx();
+}
+function switchSite(id) {
+  if (busy) return;
+  db.active = id; persist(); app.classList.remove('sites-open');
+  view = 'chat'; ctxOff = false; selected = null; detail.replaceChildren(); mark(null);
+  renderSite();
+}
+function renderSite() {
+  const s = site();
+  log.replaceChildren();
+  s.turns.forEach(renderStoredTurn);
+  hero.hidden = view !== 'chat' || s.turns.length > 0;
+  log.hidden = view !== 'chat'; $('#notes').hidden = view !== 'notes'; $('#composer').hidden = view !== 'chat';
+  if (view === 'notes') renderNotes();
+  syncSiteChrome();
+  if (view === 'chat') requestAnimationFrame(toBottom);
+}
+function qBubble(text, l) { const b = el('div', 'msg-q'); if (l) b.append(el('span', 'lg', l.toUpperCase())); b.append(document.createTextNode(text)); log.append(b); }
+function renderStoredTurn(turn) {
+  if (turn.kind === 'label') { renderLabelTurn(turn); return; }
+  qBubble(turn.q, turn.lang);
+  const engines = Object.keys(turn.results);
+  let parent = log; if (engines.length > 1) { parent = el('div', 'pair'); log.append(parent); }
+  engines.forEach(e => {
+    const d = turn.results[e], { item, clock } = makeCard(e, parent, false);
+    if (d.error) { item.card.append(el('div', 'err', d.error)); clock.textContent = ''; } else completeCard(item, clock, d, turn, null);
+  });
+}
+function moveTurn(turn, toId) {
+  const from = site(), to = db.sites.find(s => s.id === toId); if (!to) return;
+  from.turns = from.turns.filter(t => t.id !== turn.id); to.turns.push(turn); to.turns.sort((a, b) => a.at - b.at);
+  persist(); renderSite(); toast(T().moved + siteName(to));
+}
+$('#addSite').onclick = $('#newBtn').onclick = () => {
+  app.classList.add('sites-open'); $('#newsite').hidden = false; $('#addSite').hidden = true; $('#siteName').value = ''; $('#siteName').focus();
+};
+$('#siteCancel').onclick = () => { $('#newsite').hidden = true; $('#addSite').hidden = false; };
+$('#newsite').onsubmit = e => {
+  e.preventDefault(); const name = $('#siteName').value.trim(); if (!name) return;
+  const s = { id: uid(), name, created: Date.now(), turns: [], notes: [] }; db.sites.push(s);
+  $('#newsite').hidden = true; $('#addSite').hidden = false;
+  switchSite(s.id);
+};
+$('#sitesBtn').onclick = () => app.classList.toggle('sites-open');
+document.querySelectorAll('.stab').forEach(b => b.onclick = () => { view = b.dataset.view; renderSite(); });
+$('#clearBtn').onclick = function () {
+  const s = site();
+  confirmClick(this, s.id === 'general' ? T().clearSure : T().delSure, () => {
+    if (s.id === 'general') s.turns = []; else { db.sites = db.sites.filter(x => x.id !== s.id); db.active = 'general'; if (!db.sites.length) db.sites.push({ id: 'general', name: null, created: Date.now(), turns: [], notes: [] }); }
+    persist(); selected = null; renderSite();
+  });
+};
+
+// ---------- notes & photos
+let pending = [];
+function shrink(file, max = 1280, q = 0.72) {   // photo -> JPEG data URL (notes: 1280 px fits browser storage)
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', q)); };
+    im.onerror = () => { URL.revokeObjectURL(url); bad(); };
+    im.src = url;
+  });
+}
+$('#notePhoto').onchange = async e => {
+  for (const f of e.target.files) { try { pending.push(await shrink(f)); } catch { /* not an image */ } }
+  e.target.value = ''; const p = $('#notePrev'); p.replaceChildren(...pending.map(src => { const i = el('img'); i.src = src; return i; }));
+};
+$('#noteform').onsubmit = e => {
+  e.preventDefault();
+  const text = $('#noteText').value.trim(); if (!text && !pending.length) return;
+  const s = site(), note = { id: uid(), at: Date.now(), text, photos: pending };
+  s.notes.unshift(note);
+  if (!persist()) { s.notes.shift(); return; }
+  pending = []; $('#noteText').value = ''; $('#notePrev').replaceChildren(); renderNotes(); syncSiteChrome();
+};
+function renderNotes() {
+  const s = site(), list = $('#notelist'); list.replaceChildren();
+  if (!s.notes.length) { list.append(el('div', 'empty', T().noNotes)); return; }
+  s.notes.forEach(n => {
+    const box = el('article', 'note'), del = el('button', 'linkish', '×'); del.title = T().noteDel; del.type = 'button';
+    del.onclick = function () { confirmClick(this, T().delSure, () => { s.notes = s.notes.filter(x => x.id !== n.id); persist(); renderNotes(); syncSiteChrome(); }); };
+    box.append(el('div', 'when', fmtDate(n.at)), del);
+    if (n.text) box.append(el('div', 'txt', n.text));
+    if (n.photos.length) { const ph = el('div', 'photos');
+      n.photos.forEach(src => { const i = el('img'); i.src = src; i.alt = siteName(s); i.onclick = () => openViewer(src, 'img', siteName(s), fmtDate(n.at)); ph.append(i); });
+      box.append(ph); }
+    list.append(box);
+  });
+}
+
+// ---------- photo of a box label -> SFS product (OCR on the server, matched against article numbers and codes)
+// a scan is stored in the job site's chat as { kind:'label', results:{}, label:{ lines, products, model, ocr_ms, ms, thumb } }
+function labelCard() {
+  const card = el('article', 'card'), top = el('div', 'card-top'), clock = el('span', 'num', '');
+  top.append(el('span', 'eng'), el('b', null, T().lbWord), el('span', 'grow'), clock);
+  const grid = el('div', 'lbl-grid'), img = el('img'), right = el('div'); img.alt = T().lbWord;
+  img.onclick = () => openViewer(img.src, 'img', T().lbWord, '');
+  grid.append(img, right); card.append(top, grid); log.append(card);
+  return { img, right, clock };
+}
+function renderLabel(right, L, notePhoto) {   // notePhoto(): the larger copy for notes (live scan only)
+  right.replaceChildren();
+  if (L.products.length) {
+    right.append(el('h4', 'dtitle', T().lbFound));
+    L.products.forEach(p => {
+      const box = el('div', 'lbl-prod'), qs = el('div', 'qs');
+      if (L.asked) { box.append(el('div', 'code', p.code), el('div', 'why', p.via === 'art_no' ? `${T().lbViaArt} ${p.art_no}${p.source ? ' · ' + p.source : ''}` : T().lbViaCode)); right.append(box); return; }
+      box.append(el('div', 'code', p.code), el('div', 'why', p.via === 'art_no' ? `${T().lbViaArt} ${p.art_no}${p.source ? ' · ' + p.source : ''}` : T().lbViaCode));
+      T().lbQs(p.code).forEach(q => { const b = el('button', 'btn sm', q); b.type = 'button'; b.onclick = e => { e.stopPropagation(); send(q, { noCtx: true }); }; qs.append(b); });
+      const own = el('button', 'btn sm dark', T().lbOwn); own.type = 'button';
+      own.onclick = e => { e.stopPropagation(); qi.value = p.code + ': ' + qi.value.replace(/^[^\s:]+:\s*/, ''); autosize(); qi.focus(); };
+      qs.append(own); box.append(qs); right.append(box);
+    });
+  } else right.append(el('div', 'lbl-none', T().lbNone));
+  if (L.lines.length) { const d = el('details'); d.append(el('summary', 'linkish', T().lbText), el('div', 'lbl-text', L.lines.join('\n'))); right.append(d); }
+  const foot = el('div', 'foot'); foot.append(el('span', 'pill', `PP-OCR · ${(L.ms / 1000).toFixed(2)} s`), el('span', 'grow'));
+  const save = el('button', 'act', T().lbSave); save.type = 'button';
+  save.onclick = async e => { e.stopPropagation(); save.disabled = true; const s = site();
+    let photo = L.thumb; if (notePhoto) { try { photo = await notePhoto(); } catch { /* keep the thumbnail */ } }
+    s.notes.unshift({ id: uid(), at: Date.now(), text: `${T().lbWord}: ` + (L.products.map(p => p.code + (p.art_no ? ` (Art.-Nr. ${p.art_no})` : '')).join(', ') || '–'), photos: [photo] });
+    if (persist()) { toast(T().lbSaved); syncSiteChrome(); } else { s.notes.shift(); save.disabled = false; } };
+  foot.append(save); right.append(foot);
+}
+function renderLabelTurn(turn) {
+  const { img, right, clock } = labelCard();
+  img.src = turn.label.thumb; clock.textContent = (turn.label.ms / 1000).toFixed(2) + ' s';
+  renderLabel(right, turn.label, null);
+}
+// the photo waits in the composer: OCR starts at once, the user can type meanwhile, "Ask" sends both
+let att = null;   // { src, thumb, file, r, err, ms, done }
+function renderAttach() {
+  const box = $('#attach'); box.replaceChildren(); box.hidden = !att;
+  showPh(false);
+  if (!att) return;
+  const img = el('img'); img.src = att.thumb; img.alt = T().lbWord; img.onclick = () => openViewer(att.src, 'img', T().lbWord, '');
+  const st = el('span', 'st');
+  if (att.err) { st.classList.add('err'); st.textContent = T().error + att.err; }
+  else if (!att.r) st.append(el('span', 'spin'), document.createTextNode(T().lbReading));
+  else if (att.r.products.length) st.append(el('span', null, '✓'), el('b', null, att.r.products.map(p => p.code).join(', ')), document.createTextNode(T().lbFound.toLowerCase()));
+  else st.textContent = T().lbNoneShort;
+  const x = el('button', 'x', '×'); x.type = 'button'; x.title = T().lbRemove; x.setAttribute('aria-label', T().lbRemove);
+  x.onclick = () => { att = null; renderAttach(); qi.focus(); };
+  box.append(img, st, x);
+}
+async function attachPhoto(file) {
+  if (!file || !/^image\//.test(file.type)) return;
+  let src, thumb; try { src = await shrink(file, 1600, 0.85); thumb = await shrink(file, 480, 0.7); } catch { toast(T().lbNoneShort); return; }
+  const a = { src, thumb, file, r: null, err: null, ms: 0 }, t0 = performance.now();
+  att = a; renderAttach(); qi.focus();
+  a.done = (async () => {
+    try {
+      const res = await fetch('/api/label', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: await (await fetch(src)).blob() });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.status);
+      a.r = await res.json();
+    } catch (e) { a.err = e.message || String(e); }
+    a.ms = Math.round(performance.now() - t0);
+    if (att === a) renderAttach();
+  })();
+}
+// the scan goes into the job site's chat as its own turn (kept on reload, skipped by the report)
+function postLabel(a, asked) {
+  if (view !== 'chat') { view = 'chat'; renderSite(); }
+  hero.hidden = true;
+  const { img, right, clock } = labelCard(); img.src = a.src; clock.textContent = (a.ms / 1000).toFixed(2) + ' s';
+  const s = site(), turn = { id: uid(), kind: 'label', q: T().lbWord, at: Date.now(), lang: null, results: {},
+    label: { lines: a.r.lines, products: a.r.products, model: a.r.model, ocr_ms: a.r.ocr_ms, ms: a.ms, thumb: a.thumb, asked } };
+  s.turns.push(turn); if (!persist()) s.turns.pop();
+  renderLabel(right, turn.label, () => shrink(a.file));
+  syncSiteChrome(); toBottom();
+}
+const normCode = c => c.toLowerCase().replace(/×/g, 'x').replace(/\s+/g, '');
+async function submitPhoto(text) {
+  const a = att; setBusy(true);
+  await a.done;
+  setBusy(false);
+  if (att !== a) return;                                  // removed while reading
+  if (a.err) { renderAttach(); return; }                  // keep photo and text, the error shows in the box
+  att = null; renderAttach();
+  const P = a.r.products;
+  postLabel(a, !!text && P.length === 1);
+  if (!text) { say(P.length ? T().lbFound : T().lbNoneShort); return; }
+  if (P.length !== 1) { toast(P.length ? T().lbPick : T().lbNoneShort); qi.focus(); return; }   // never guess which product
+  const p = P[0], named = normCode(text).includes(normCode(p.code)) || (p.art_no && text.includes(p.art_no));
+  qi.value = ''; autosize();
+  send(named ? text : `${p.code}: ${text}`, { noCtx: true });
+}
+$('#camIn').onchange = e => { const file = e.target.files[0]; e.target.value = ''; attachPhoto(file); };
+$('#q').addEventListener('paste', e => { const it = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith('image/')); if (it) { e.preventDefault(); attachPhoto(it.getAsFile()); } });
+
+// ---------- print: site card (one answer) or site report (all answers + notes)
+function printTurns(turns, title, withNotes) {
+  const s = site(), pr = $('#print'); pr.replaceChildren();
+  const head = el('div', 'pr-head'), logo = el('img', 'logo-img'); logo.src = $('.logo-img').src; logo.alt = 'SFS'; logo.onerror = () => logo.remove();
+  const meta = el('div', 'meta'); meta.append(el('div', null, siteName(s)), el('div', null, T().printed + ' ' + fmtDate(Date.now())));
+  head.append(logo, el('h1', null, title), meta); pr.append(head);
+  if (withNotes && turns.length) { const h = el('div', 'pr-notes'); h.append(el('h2', null, T().qH)); pr.append(h); }
+  turns.forEach(t => {
+    const d = primaryResult(t); if (!d || d.error) return;
+    const box = el('section', 'pr-turn');
+    box.append(el('p', 'pr-q', (t.lang ? `[${t.lang.toUpperCase()}] ` : '') + d.question + '  ·  ' + fmtDate(t.at)));
+    const a = el('div', 'pr-a'); nonConf(d).filter(l => l.trim()).forEach(l => a.append(el('p', null, l))); box.append(a);
+    const [cl, cv] = CONF[d.lang] || CONF.en;
+    if (d.confidence) box.append(el('span', 'pr-conf', `${cl}: ${cv[d.confidence] || d.confidence}`));
+    if (d.sources.length) { const ol = el('ol', 'pr-src'); d.sources.forEach(x => ol.append(el('li', null, [x.label, x.version, x.doc_date].filter(Boolean).join(' · ')))); box.append(ol); }
+    if (d.images && d.images.length) { const p = el('div', 'pr-pics'); d.images.forEach(im => { const i = el('img'); i.src = '/doc?path=' + encodeURIComponent(im.thumb); p.append(i); }); box.append(p); }
+    pr.append(box);
+  });
+  if (withNotes && s.notes.length) {
+    const ns = el('div', 'pr-notes'); ns.append(el('h2', null, T().notesH));
+    s.notes.forEach(n => { const b = el('div', 'pr-note'); b.append(el('b', null, fmtDate(n.at)), document.createTextNode('\n' + (n.text || '')));
+      n.photos.forEach(src => { const i = el('img'); i.src = src; b.append(i); }); ns.append(b); });
+    pr.append(ns);
+  }
+  pr.append(el('div', 'pr-foot', T().printFoot));
+  const imgs = [...pr.querySelectorAll('img')].map(i => i.decode ? i.decode().catch(() => {}) : null);
+  Promise.all(imgs).then(() => { if (!window.__noPrint) window.print(); });
+}
+$('#reportBtn').onclick = () => printTurns(site().turns, T().reportTitle, true);
+
+// ---------- chat
+const log = $('#log'), f = $('#f'), qi = $('#q'), sc = $('#scroll'), sendBtn = $('#sendBtn'), hero = $('#hero');
+const EXAMPLES = {   // a picture answer, an ask-back, a trap and a refusal; asked in the UI language (FR/IT: English)
+  pic: { de: 'Welche Tülle für BS-4,8 auf Stahltrapezblech bei 160 mm?', en: 'Which sleeve for BS-4,8 on steel deck at 160 mm?' },
+  sel: { de: 'Welche Tülle passt zur TI-T25-6,3 auf Beton?', en: 'Which sleeve fits the TI-T25-6,3 on concrete?' },
+  trap: { de: 'Gibt es die DT-14-4,8x51?', en: 'Is there a DT-14-4,8x51?' },
+  price: { de: 'Was kostet die BS-6,1×100 pro 100 Stück?', en: 'How much does the BS-6,1×100 cost per 100 pieces?' },
+};
+const exQ = k => EXAMPLES[k][lang] || EXAMPLES[k].en;
+Object.keys(EXAMPLES).forEach(k => { const b = el('button', 'btn'); b.type = 'button'; b.dataset.k = k;
+  b.onclick = () => send(exQ(k), { noCtx: true }); $('#examples').append(b); });
+
+// the empty input shows a different example question every 5 s
+const PH = {
+  en: ['Can I use the BS-6,1 on wood?', 'Which sleeve fits the TI-T25-6,3 on concrete?', 'Which fastener for steel deck with 160 mm insulation?', 'Is there a DT-14-4,8x51?',
+       'What is article number 2155075?', 'What is the difference between isofast and isotak?', 'Which lengths does the TS-5,2 come in?', 'Which stress plate goes with the IR2-4,8?',
+       'How many pieces are in a box of BS-4,8×80?', 'Which fastener for aerated concrete?', 'Which sleeve for 200 mm insulation on concrete?', 'Can I use the RP50 on hardboard?'],
+  de: ['Passt die BS-6,1 auf Holz?', 'Welche Tülle passt zur TI-T25-6,3 auf Beton?', 'Welche Schraube für Stahltrapez bei 160 mm Dämmung?', 'Gibt es die DT-14-4,8x51?',
+       'Was ist Artikelnummer 2155075?', 'Was ist der Unterschied zwischen isofast und isotak?', 'Welche Längen gibt es von der TS-5,2?', 'Welcher Teller passt zur IR2-4,8?',
+       'Wie viele Stück sind in einer Packung BS-4,8×80?', 'Welche Befestigung für Porenbeton?', 'Welche Tülle bei 200 mm Dämmung auf Beton?', 'Passt die RP50 auf Hartfaserplatte?'],
+  fr: ['La BS-6,1 convient-elle pour le bois ?', 'Quelle douille pour la TI-T25-6,3 sur béton ?', 'Quelle fixation pour bac acier avec 160 mm d’isolant ?', 'La DT-14-4,8x51 existe-t-elle ?',
+       'Qu’est-ce que l’article 2155075 ?', 'Quelle différence entre isofast et isotak ?', 'Quelles longueurs pour la TS-5,2 ?', 'Quelle plaquette pour l’IR2-4,8 ?',
+       'Combien de pièces par boîte de BS-4,8×80 ?', 'Quelle fixation pour le béton cellulaire ?', 'Quelle douille pour 200 mm d’isolant sur béton ?', 'La RP50 convient-elle sur panneau dur ?'],
+  it: ['La BS-6,1 va bene sul legno?', 'Quale boccola per la TI-T25-6,3 su calcestruzzo?', 'Quale fissaggio per lamiera grecata con 160 mm di isolante?', 'Esiste la DT-14-4,8x51?',
+       'Che cos’è l’articolo 2155075?', 'Differenza tra isofast e isotak?', 'Quali lunghezze per la TS-5,2?', 'Quale piastrina per la IR2-4,8?',
+       'Quanti pezzi in una confezione di BS-4,8×80?', 'Quale fissaggio per calcestruzzo cellulare?', 'Quale boccola per 200 mm di isolante su calcestruzzo?', 'La RP50 va bene su pannello duro?'],
+};
+let phI = 0;
+function showPh(next) { const L = PH[lang] || PH.en; if (next) phI = (phI + 1) % L.length; qi.placeholder = att ? T().lbAskPh : L[phI % L.length]; }
+setInterval(() => {
+  if (att || qi.value || document.hidden) return;
+  qi.classList.add('ph-out'); setTimeout(() => { showPh(true); qi.classList.remove('ph-out'); }, 300);
+}, 5000);
+function autosize() { qi.style.height = 'auto'; qi.style.height = Math.min(qi.scrollHeight, 180) + 'px'; }
+qi.addEventListener('input', autosize);
+qi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } });
+const nearBottom = () => sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+const toBottom = () => { sc.scrollTop = sc.scrollHeight; };
+let busy = false;
+function setBusy(b) { busy = b; sendBtn.disabled = b; }
+
+const engineSel = $('#engine');
+engineSel.value = 'alpine';  // every visit starts on the final pipeline (cross-pipeline benchmark, 5 Dec); others stay one click away
+// teammate engines whose service is not running are shown but disabled
+fetch('/api/engines').then(r => r.json()).then(av => {
+  REMOTE.forEach(e => { const o = engineSel.querySelector(`option[value="${e}"]`); if (o && !av[e]) { o.disabled = true; o.textContent = ENGINE_NAME[e] + ' (offline)'; } });
+  if (engineSel.selectedOptions[0] && engineSel.selectedOptions[0].disabled) engineSel.value = 'alpine';
+}).catch(() => {});
+engineSel.onchange = () => { localStorage.setItem('ad-engine', engineSel.value); if (!selected && pipeVisible()) ensureDiagram(); };
+
+// what a follow-up refers to: the last answered question of this job site
+function lastCtx() {
+  for (const t of [...site().turns].reverse()) {
+    if (t.kind) return null;   // a label scan starts something new
+    const d = primaryResult(t);
+    if (d && !d.error && d.route !== 'refuse') return { prev: d.question || t.q, asked: askedBack(d) };   // refusals are no reference
+  }
+  return null;
+}
+function syncCtx() {
+  const c = view === 'chat' && !ctxOff ? lastCtx() : null, box = $('#ctx');
+  box.hidden = !(c && c.asked); if (box.hidden) return;
+  $('#ctxLbl').textContent = c.asked ? T().ctxReply : T().ctxFollow; $('#ctxQ').textContent = c.prev;
+}
+$('#ctxOff').onclick = () => { ctxOff = true; syncCtx(); qi.focus(); };
+
+// ask one question (typed, tapped, an example, or a language repeat); opts: prev, asked, lang, noCtx, engines
+function send(q, opts = {}) {
+  if (!q || busy) return;
+  if (view !== 'chat') { view = 'chat'; renderSite(); }
+  if (opts.prev === undefined && !opts.noCtx && !ctxOff) { const c = lastCtx(); if (c) { opts.prev = c.prev; opts.asked = c.asked; } }
+  hero.hidden = true; setBusy(true); ctxOff = false; $('#ctx').hidden = true;
+  qBubble(q, opts.lang);
+  const engines = opts.engines || (engineSel.value === 'compare' ? ['alpine', 'jan']
+    : engineSel.value === 'compare_all' ? ALL_ENGINES.filter(e => { const o = engineSel.querySelector(`option[value="${e}"]`); return !o || !o.disabled; })
+    : [engineSel.value]);
+  let parent = log;
+  if (engines.length > 1) { parent = el('div', 'pair'); log.append(parent); }
+  const s = site(), turn = { id: uid(), q, at: Date.now(), lang: opts.lang || null, results: {} };
+  const runs = engines.map((e, i) => runCard(q, e, parent, i === 0, opts, turn).then(d => { turn.results[e] = d; }));
+  if (demo && wide()) openPanel('pipe');
+  toBottom();
+  Promise.allSettled(runs).then(() => {
+    s.turns.push(turn); persist(); setBusy(false); syncSiteChrome(); qi.focus();
+  });
+}
+f.onsubmit = (ev) => { ev.preventDefault(); if (busy) return; const q = qi.value.trim();
+  if (att) { submitPhoto(q); return; }
+  if (!q) return; qi.value = ''; autosize(); send(q); };
+
+// ---------- header actions
+const menu = $('#menu');
+$('#moreBtn').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; $('#moreBtn').setAttribute('aria-expanded', String(!menu.hidden)); };
+document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('.menu-wrap')) { menu.hidden = true; $('#moreBtn').setAttribute('aria-expanded', 'false'); } });
+menu.addEventListener('click', e => { if (e.target.closest('button')) menu.hidden = true; });
+let demo = localStorage.getItem('ad-demo') === '1';
+function syncDemo() { $('#demoBtn').classList.toggle('on', demo); app.classList.toggle('demo', demo); }
+$('#demoBtn').onclick = () => { demo = !demo; localStorage.setItem('ad-demo', demo ? '1' : '0'); syncDemo(); if (demo) openPanel('pipe'); else closePanel(); };
+let outdoor = localStorage.getItem('ad-outdoor') === '1';
+function syncOutdoor() { document.body.classList.toggle('outdoor', outdoor); $('#sunBtn').classList.toggle('on', outdoor); }
+$('#sunBtn').onclick = () => { outdoor = !outdoor; localStorage.setItem('ad-outdoor', outdoor ? '1' : '0'); syncOutdoor(); };
+document.querySelectorAll('#langSw button').forEach(b => b.onclick = () => setLang(b.dataset.l));   // manual switch; questions still switch it automatically
+syncOutdoor(); syncDemo(); setLang('de'); renderSite();
+if (demo && wide()) openPanel('pipe');
+qi.focus();
+</script>
+</body>
+</html>

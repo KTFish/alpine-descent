@@ -139,7 +139,7 @@ The raw dataset covers **SFS Flat Roofing (`FR`) fastening systems**: screws/fas
 | `LICENSE` | Apache-2.0 |
 | `pyproject.toml`, `Makefile` | Dependencies, tooling, and task runners |
 | `resources.py`, `resources/` | Resource path helper and local SFS dataset (gitignored) |
-| `src/` | Filter gate (`gate.py`, `kev_gate.py`, `doc_mapper.py`) and RAG pipeline (`rag.py`); the full `alpine` engine (`src.sfs_assistant`) is on branch `feat/core-pipeline` (commit `ad40700`) |
+| `src/` | Filter gate (`gate.py`, `kev_gate.py`, `doc_mapper.py`) and RAG pipeline (`rag.py`); the final `alpine` engine, the Kev-gated hybrid RAG, is `src/sfs_assistant/` |
 | `scripts/` | Evaluation, benchmarking, and PDF export scripts |
 | `tests/` | Unit tests |
 | `practice_set/` | Training and test QA sets |
@@ -155,7 +155,7 @@ LLM_API_KEY=<API key>
 SFS_DATA_DIR=<path to SFS documents outside the repository>
 ```
 
-The final `alpine` pipeline (`src.sfs_assistant`, on branch `feat/core-pipeline` at commit `ad40700`) runs with Python 3.12 and `uv`:
+The final `alpine` pipeline (`src.sfs_assistant`) runs with Python 3.12 and `uv`. The chat is at `/`, the pitch page (film, live chat, slides) at `/show`, and file upload for batch questions (xlsx / csv / json / xml, xlsx / json download) at `/batch`:
 
 ```bash
 # Build SQLite pages, fact tables, and supersession table once per release
