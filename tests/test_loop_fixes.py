@@ -1173,3 +1173,11 @@ def test_osb_below_timber_minimum():
 
     d = dt.deck_thickness_answer("Welche Schraube für OSB 15 mm?", "de")
     assert d is not None and d.refusal_category == "not_documented"
+
+
+def test_steel_above_single_sheet_max_is_not_allowed():
+    from src.sfs_assistant.paths import deck_thickness as dt
+
+    d = dt.deck_thickness_answer("Which fastener for a 2 mm steel deck?", "en")
+    assert d is not None and d.refusal_category == "not_documented" and "allow" not in d.sentences[0]
+    assert dt.deck_thickness_answer("Welche Schraube für Holz 60 mm?", "de") is None  # may be the build-up

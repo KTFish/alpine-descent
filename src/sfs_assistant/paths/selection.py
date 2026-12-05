@@ -344,7 +344,13 @@ def _selection(question: str, sl: Slots, pr: PremiseResult, lang: Lang, allowed:
 
     if _STAINLESS.search(question) and not pr.resolved:
         # "Welche Schraube für Holz bei 300 mm Aufbau in Edelstahl?" also got the carbon-steel BS-4,8 row (fresh v4)
-        inox = [g for g in cand if "-S-" in (g[1] or "")]  # g = (substrate, fastener_family, ...)
+        # per ROW: a group can hold both materials ("IR2-4,8, IR2-S-4,8"; advisor check, 5 Dec)
+        inox = []
+        for g in cand:
+            rs = [r for r in groups[g] if "-S-" in (r.get("fastener_code") or "")]
+            if rs:
+                groups[g] = rs
+                inox.append(g)
         if inox:
             cand = inox
     if _NO_SLEEVE.search(question):

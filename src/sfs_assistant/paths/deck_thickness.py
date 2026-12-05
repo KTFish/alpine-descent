@@ -39,6 +39,7 @@ _NOT_FASTENER = re.compile(r"tülle|sleeve|douille|boccol|hülse|teller|plate|pl
 # a "which fastener" question; "La vite va bene per lamiera da 1 mm?" means one unnamed screw: ask which (C49 SY-165)
 _WHICH = re.compile(r"welche|which|what|was für|quel(?:le)?s?(?![a-z])|qual[ei]?(?![a-z])|wofür|womit|"
                     r"gibt es (?:eine|einen)? ?(?:schraube|befestiger)", re.I)
+_BOARD = re.compile(r"schalung|brett|bohle|board|plank|osb|sperrholz|plywood|planche|voligeo|tavol|pannell|perlina", re.I)
 _MM = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s*mm", re.I)
 _GRADE = re.compile(r"(?<![A-Za-z])C\s?(\d{1,2})\s?/\s?(\d{1,2})(?!\d)")
 _MIN = re.compile(r"min\.?\s*(?:C\s?)?(\d+(?:[.,]\d+)?)", re.I)
@@ -66,6 +67,12 @@ T_NONE = {
     "en": "No fastener is documented for {sub}{v}{inox}. The product sheets require: {lst}",
     "fr": "Aucune fixation n'est documentée pour {sub}{v}{inox}. Les fiches produit exigent : {lst}",
     "it": "Nessun fissaggio è documentato per {sub}{v}{inox}. Le schede prodotto richiedono: {lst}",
+}
+T_ABOVE = {
+    "de": "{v} liegt über dem Einzelwert der Maximalangabe; damit nicht eindeutig dokumentiert für: {lst}",
+    "en": "{v} exceeds the per-sheet figure of the stated maximum, so it is not clearly documented for: {lst}",
+    "fr": "{v} dépasse la valeur par tôle du maximum indiqué ; donc pas clairement documenté pour : {lst}",
+    "it": "{v} supera il valore per lamiera del massimo indicato; quindi non chiaramente documentato per: {lst}",
 }
 T_NOVAL = {
     "de": "Ohne Angabe zur {w} im Produktdatenblatt: {lst}",
@@ -125,7 +132,8 @@ def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
             t = vs[0]
     elif not _INSUL.search(q):
         vs = [v for v in vals if (v <= 60 if sub == "Timber" else 10 <= v <= 300)]
-        if len(vs) == 1 and (sub == "Timber" or _SLAB.search(q)):
+        # a board / slab noun next to the number: "Holz 60 mm" alone may be the build-up (advisor check, 5 Dec)
+        if len(vs) == 1 and (_SLAB.search(q) or (sub == "Timber" and _BOARD.search(q))):
             t = vs[0]
     if sub == "Structural concrete":
         g = _GRADE.search(q)
@@ -142,7 +150,7 @@ def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
     if not rows:
         return None
     field = "quality" if grade is not None else "thickness"
-    ok, no, noval = [], [], []
+    ok, no, noval, above = [], [], [], []
     for r in rows:
         raw = r.get(field) or ""
         mn = _MIN.search(raw)
@@ -155,6 +163,11 @@ def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
         r["_min"] = _num(mn.group(1))
         val = grade if grade is not None else t
         good = r["_min"] <= val + 1e-9
+        mx = re.search(r"max\.?\s*(?:\d\s*[×x]\s*)?(\d+(?:[.,]\d+)?)", raw, re.I) if sub == "Steel" else None
+        if good and mx and val > _num(mx.group(1)) + 1e-9:
+            # "max. 2×1.25 mm" does not say whether a single 2 mm deck is covered: quote it, do not allow it
+            above.append(r)
+            continue
         (ok if good else no).append(r)
 
     d = Draft(route="template", confidence="Hoch")
@@ -189,7 +202,12 @@ def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
     elif no:
         group(no, T_NONE[lang], **fmt)
         d.refusal_category = "not_documented"
-    else:
+    elif not above:
         return None
+    if above:
+        group(above, T_ABOVE[lang], v=fmt["v"].strip())
+        if not ok:
+            d.refusal_category = "not_documented"
+            d.confidence = "Mittel"
     group(noval, T_NOVAL[lang], w=WHAT["grade" if grade is not None else "thick"][lang])
     return d
