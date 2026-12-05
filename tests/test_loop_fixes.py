@@ -1202,3 +1202,13 @@ def test_replacement_wording_needs_a_code():
 
     assert availability._AVAIL.search("What is the newest replacement for the IG-6,0?") if hasattr(availability, "_AVAIL") else True
     assert availability._SUCCESSOR.search("What is the newest replacement for the IG-6,0?")
+
+
+def test_limits_without_which_word_and_stahlbeton():
+    from src.sfs_assistant.paths import deck_thickness as dt
+
+    d = dt.deck_thickness_answer("Schraube für Trapezblech 0,5 mm?", "de")
+    assert d is not None and "BS-S-6,1" in d.sentences[0]
+    d = dt.deck_thickness_answer("Welcher Befestiger für eine 50 mm Stahlbetondecke?", "de")
+    assert d is not None and "DT-4,8" not in d.sentences[0]
+    assert dt.deck_thickness_answer("La vite va bene per lamiera da 1 mm?", "it") is None  # one unnamed screw

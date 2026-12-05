@@ -25,7 +25,7 @@ from .base import Draft
 from .template import _cite, _row_evidence
 
 _ALU = re.compile(r"alu(?:minium|minum|minio)?(?![a-z])|alluminio", re.I)
-_STEEL = re.compile(r"trapez|(?<!edel)stahl|(?<!stainless )(?<!stainless-)steel|tôle|bac acier|lamiera|grecata|(?<![a-z])blech", re.I)
+_STEEL = re.compile(r"trapez|(?<!edel)stahl(?!beton)|(?<!stainless )(?<!stainless-)steel|tôle|bac acier|lamiera|grecata|(?<![a-z])blech", re.I)
 # OSB / plywood like core/slots.py (timber); CEN TS 17659 (FR Info 2022_004) also asks OSB t >= 18 mm
 _TIMBER = re.compile(r"holz|timber|wood|bois|legno|schalung|(?<![a-z])osb(?![a-z])|sperrholz|plywood|brett", re.I)
 _CONCRETE = re.compile(r"beton|concrete|béton|calcestruzzo", re.I)
@@ -36,9 +36,10 @@ _SLAB = re.compile(r"platte|decke|slab|dalle|soletta|dick|thick|stark|stärke|é
 # a sleeve, plate, tool or bit question is not a "which fastener" question ("Gibt es Edelstahl-Tüllen für Holz?")
 _NOT_FASTENER = re.compile(r"tülle|sleeve|douille|boccol|hülse|teller|plate|plaquette|rondelle|piastr|rondell|bit|"
                            r"bohrer|drill|foret|punta|werkzeug|tool|outil|utensil|setzger|gerät", re.I)
-# a "which fastener" question; "La vite va bene per lamiera da 1 mm?" means one unnamed screw: ask which (C49 SY-165)
-_WHICH = re.compile(r"welche|which|what|was für|quel(?:le)?s?(?![a-z])|qual[ei]?(?![a-z])|wofür|womit|"
-                    r"gibt es (?:eine|einen)? ?(?:schraube|befestiger)", re.I)
+# one unnamed screw ("La vite va bene per lamiera da 1 mm?", C49 SY-165): ask which, do not list. Any other wording
+# with a limit is a "which fastener" question ("Schraube für Trapezblech 0,5 mm?" was refused, advisor probe)
+_ONE = re.compile(r"(?<![a-zäöü])(?:la|die|the|le|il|der|das|diese|this|cette|questa)\s+(?:vite|schraube|screw|vis|"
+                  r"befestiger|fastener|fixation|fissaggio|dübel|anker)(?![a-z])", re.I)
 _BOARD = re.compile(r"schalung|brett|bohle|board|plank|osb|sperrholz|plywood|planche|voligeo|tavol|pannell|perlina", re.I)
 _MM = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s*mm", re.I)
 _GRADE = re.compile(r"(?<![A-Za-z])C\s?(\d{1,2})\s?/\s?(\d{1,2})(?!\d)")
@@ -120,7 +121,7 @@ def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
         d.sentences.append(NOT_ALU[lang])
         return d
     sub = _substrate(q)
-    if sub is None or _NOT_FASTENER.search(q) or not _WHICH.search(q):
+    if sub is None or _NOT_FASTENER.search(q) or _ONE.search(q):
         return None
     inox = bool(_STAINLESS.search(q))
     vals = [_num(m.group(1)) for m in _MM.finditer(q)]
