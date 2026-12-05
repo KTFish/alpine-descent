@@ -33,8 +33,7 @@ team (Ghassen's) finds the pages, Apertus writes, and every statement is checked
 
 1. **Understand the question.** Language, product codes (`BS-6,1×300`, `RP75 in 380`), material numbers and the "slots"
    a fastening answer needs: substrate (steel, concrete, wood…), build-up thickness, system.
-2. **Three checks run at the same time.**
-   - *Rules:* price, EAN, web shop, wind-load calculation → politely declined with a pointer (web shop, Roof Calculator).
+2. **Two checks run at the same time** (no keyword lists: since 14:55 Kev's category decides price, web-shop, wind-load and third-party refusals; measured without loss).
    - *Does the product exist?* A SQL lookup: is this code, this length, this variant in the tables? Was it replaced?
    - *Kev router*: our fine-tuned Apertus-8B (LoRA + pointer heads, `alpine-descent/sfs-kev-apertus8b`), **self-hosted on
      the team's GPU server and reached over an SSH tunnel** (port 8009). One call, about 0.1 s: category, question
