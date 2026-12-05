@@ -177,6 +177,12 @@ def premise_answer(pr: PremiseResult, lang: Lang) -> Draft | None:
     below = [r for r in rows if asked_len is not None and r["length_mm"] < asked_len]
     above = [r for r in rows if asked_len is not None and r["length_mm"] > asked_len]
     neigh = ([below[-1]] if below else []) + ([above[0]] if above else [])
+    # a variant letter that does not exist on an existing length ("BS-6,1×60-B"): the plain row of that length is the
+    # documented article, not the lengths around it (which read as if ×60 did not exist)
+    variant = re.search(r"-\s?(?:B|P|SP)$", asked)
+    plain = [r for r in rows if asked_len is not None and r["length_mm"] == asked_len] if variant else []
+    if plain:
+        neigh = plain[:1]
     if neigh:
         e3 = _row_evidence("E3", neigh[0], "product_range", "\n".join(
             L["row"]["en"].format(code=r["product_code"], L=_fmt_mm(r["length_mm"]), no=r["material_no"], pu=r["pu"]) for r in neigh))
@@ -184,7 +190,7 @@ def premise_answer(pr: PremiseResult, lang: Lang) -> Draft | None:
         items = ", ".join(
             f"{r['product_code']} ({NO_WORD[lang]} {r['material_no']}, {PU_WORD[lang]} {_fmt_int(r['pu'], lang)})" for r in neigh
         )
-        s2 = NEIGH[lang].format(items=items)
+        s2 = (PLAIN if plain else NEIGH)[lang].format(items=items)
         s2_ev = ["E3"]
     else:
         s2 = L["longest"][lang].format(code=hi["product_code"], no=hi["material_no"])
@@ -231,6 +237,12 @@ NEIGH = {
     "en": "Nearest documented lengths: {items}.",
     "fr": "Longueurs documentées les plus proches : {items}.",
     "it": "Lunghezze documentate più vicine: {items}.",
+}
+PLAIN = {
+    "de": "Dokumentiert ist diese Länge ohne Variante: {items}.",
+    "en": "This length is documented without the variant: {items}.",
+    "fr": "Cette longueur est documentée sans la variante : {items}.",
+    "it": "Questa lunghezza è documentata senza la variante: {items}.",
 }
 NO_WORD = {"de": "Mat.-Nr.", "en": "material no.", "fr": "n° matériel", "it": "n. materiale"}
 PU_WORD = {"de": "VPE", "en": "PU", "fr": "UE", "it": "conf."}

@@ -40,7 +40,7 @@ No SFS document text is on this page: only question IDs, counts and short descri
    | everything except our templates | +91.5 / 27 FP | +67.5 / 34 FP |
    | our RAG answers and our "not documented" refusals | +127.5 / 16 FP | +97.0 / 25 FP |
 
-   On the 108, "templates ours, rest Ghassen 70B" raises outcome 71 → 87, but it keeps our 10 wrong facts and 13 answered traps.
+   On the 108, "templates ours, rest Ghassen 70B" raised outcome 71 → 87 (old adapter rule), but kept our wrong facts and answered traps.
    Gains have to come from **components** (retrieval list, fixes), not from switching whole pipelines.
 
 **Recommendation (done, §7):** ship our pipeline as the single final system. Before the freeze, fix the 3 constraint FPs and narrow the
@@ -63,7 +63,8 @@ right **and** a supporting citation. Wrong fact = a forbidden claim or a technic
 | **Ghassen 70B** | **91** | 61 | 33† | 30† | 4 | 5/23 | **8/85** | 9.4 / 29.4 s‡ |
 | Ghassen 8B | 82 | 43 | 26† | 24† | **2** | **4/23** | 18/85 | 1.59 / 2.49 s |
 | Jakob Standard 8B | 75 | 54 | 35 | 21 | 4 | 11/23 | 19/85 | 0.65 / 1.20 s |
-| **Ours** | 71 | 48 | 29† | **30†** | 9 | 13/23 | 21/85 | 0.35 / 1.72 s |
+| **Ours** (before the fixes)§ | 77 | 54 | 35† | 31† | 9 | 7/23 | 21/85 | 0.35 / 1.72 s |
+| **Ours, final** (§7)§ | 79 | 57 | 37† | 33† | 7 | 5/23 | 21/85 | 0.33 / 1.47 s |
 | Jan (Ghassen's index) | 68 | 42 | 32† | 27† | 4 | 7/23 | 29/85 | 1.30 / 2.26 s |
 | Jan (Jakob's DB) | 63 | 42 | 14 | 11 | 2 | 11/23 | 30/85 | 1.13 / 2.15 s |
 | Jakob typed-facts kit | 45 | 30 | 30 | 28 | n/a | n/a | 60/85 | 0.29 / 0.45 s |
@@ -71,6 +72,9 @@ right **and** a supporting citation. Wrong fact = a forbidden claim or a technic
 † **Lower bound.** These engines cite pages from their own index. Each cited page is mapped to one passage of Jakob's DB
 (`scripts/bench_jakob.py`), which loses some citations: several passages can share a page, our xlsx citations have no page,
 and documents missing from his index can't be mapped. Outcome, core and wrong-fact counts don't depend on this mapping.
+§ Scored with the corrected adapter rule (a sourced "not documented" answer = `insufficient_evidence`, §7). With the old
+rule, which the other rows still use, "before the fixes" read 71 / 48 / 29 / 30 with 13 answered traps.
+The final version's gain on this set is in-sample: the fixes were written from these labels.
 ‡ Measured while five benchmark runs shared the gateway. The 70B writer alone took 8 to 17 s per answer on an idle gateway.
 
 **By question origin.** Jakob's own cases (D-, B-, V1-, DEV-, 63) were only tuned on by Jakob. The practice and product
@@ -295,6 +299,11 @@ Paired runs, same machine and gateway, all three started at once: **A** = `feat/
 The 108 numbers here are higher than in §2.1 (71 / 48) for A as well: `bench_jakob.py` now maps an answer that carries a
 `refusal_category` (our sourced "not documented: … lists X, not Y") to `insufficient_evidence`, the same rule as our
 own scorer. Before, those trap answers counted as answers. The other engines in §2.1 were scored with the old rule.
+
+**Final re-run of B** (after the wording fix for a nonexistent variant: "BS-6,1×60-B is not listed; this length is
+documented without the variant: BS-6,1×60 …", 12:20): 231 **+154.5 / 6 FP**, 63 correct answers, 16 needless refusals,
+p50 0.36 s / p95 1.57 s; products 34/34, 0 FP. A vs B per item on the 231: 7 of 231 differ, no regression (4 hardboard
+traps now say "not documented: documented thicknesses …" instead of a generic refusal; 3 RAG answers reworded).
 
 **What B changes** (all deterministic, no model change):
 - `core/codes.py`: a variant letter after the length is read ("BS-4.8×50-B" → its own row 2143937 / PU 3,000 instead of
