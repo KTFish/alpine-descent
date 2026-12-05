@@ -5,6 +5,9 @@ the same Apertus gateway, on three benchmarks. This page has every number, compa
 and ends with the plan for the one pipeline we ship.
 No SFS document text is on this page: only question IDs, counts and short descriptions of the question constraints.
 
+Also in this folder: [benchmarks/](benchmarks/README.md) (the raw metrics of every run), [the final pipeline as a
+diagram](final-pipeline-diagram.pdf), and [the session log](session-log-2026-12-05.md) (what was asked and done).
+
 | Pipeline | Branch @ commit | Engine name in the chat dropdown |
 |---|---|---|
 | **Amine** (Alpine Descent core) | `feat/core-pipeline` @ `2d4985b` | `alpine` |
