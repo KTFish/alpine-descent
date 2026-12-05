@@ -371,7 +371,12 @@
   .pg .tag { position:absolute; left:-5px; top:-5px; transform:translateY(-100%); background:var(--red); color:#fff; font-family:var(--f-bold); font-weight:700; font-size:11px; letter-spacing:.04em; text-transform:uppercase; padding:3px 8px; z-index:1; }
   .pdfload { display:flex; align-items:center; justify-content:center; gap:10px; height:100%; color:var(--sub); font-size:14px; }
   #pp { flex:1; overflow:auto; padding:18px 20px; background:var(--mist); }
-  .dtitle { font-family:var(--f-bold); font-weight:700; font-size:13px; margin:0 0 8px; }
+  .dtitle { font-family:var(--f-bold); font-weight:700; font-size:13px; margin:0; }
+  .dhead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 8px; }
+  #diagSel { margin-left:auto; font-size:12.5px; padding:2px 4px; border:1px solid var(--line); background:var(--bg, #fff); color:inherit; }
+  #mm.pan { cursor:grab; } #mm.pan.drag { cursor:grabbing; user-select:none; }
+  #pp:fullscreen { background:var(--bg, #fff); padding:16px; overflow:auto; }
+  #pp:fullscreen #mm { max-height:calc(100vh - 140px); }
   #why { font-size:14px; line-height:1.5; padding:10px 12px; background:#fff; border-left:4px solid var(--ink); margin-bottom:12px; }
   #why.idle { border-left-color:var(--line); color:var(--sub); }
   .legend { font-size:12px; color:var(--sub); display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-bottom:10px; }
@@ -541,9 +546,9 @@
       </div>
       <div class="pane" id="pane-pipe">
         <div id="pp">
-          <div id="diagTitle" class="dtitle"></div>
+          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Alpine Descent (ours)</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
           <div id="why" class="idle"></div>
-          <div class="legend"><span><i style="border:3px solid #000"></i><span data-i18n="lgPassed"></span></span><span><i style="border:3px solid var(--red)"></i><span data-i18n="lgLive"></span></span><span><i style="background:#f0ecff;border:1px solid #7b61ff"></i><span data-i18n="lgLlm"></span></span><span id="lgSqlItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i><span data-i18n="lgSql"></span></span><span class="zoom"><button id="zOut" title="−">−</button><button id="zFit" data-i18n="fit"></button><button id="zIn" title="+">+</button></span></div>
+          <div class="legend"><span><i style="border:3px solid #000"></i><span data-i18n="lgPassed"></span></span><span><i style="border:3px solid var(--red)"></i><span data-i18n="lgLive"></span></span><span><i style="background:#f0ecff;border:1px solid #7b61ff"></i><span data-i18n="lgLlm"></span></span><span id="lgSqlItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i><span data-i18n="lgSql"></span></span><span id="lgIdxItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i>Index / database</span><span id="lgAuxItem"><i style="background:#fff3e0;border:1px solid #e08a00"></i>other open model (embedder, reranker, gate)</span><span class="zoom"><button id="zOut" title="−">−</button><button id="zFit" data-i18n="fit"></button><button id="zIn" title="+">+</button><button id="zFull" title="Full screen">⤢</button></span></div>
           <div id="mm"></div>
           <div id="detail"></div>
         </div>
@@ -773,9 +778,82 @@ const DIAGRAM_JAN = `flowchart TD
   JGEN --> JOUT["Answer with citations<br/>no verification step · no confidence"]
   class JS1,JS2,JGEN llm
 `;
+// Teammate pipelines as run in the dropdown (engines/remote.py, code untouched in ../wt-*). English only.
+const DIAGRAM_GHASSEN = w => `flowchart TD
+  GQ(["Question (any language)"]) --> GG["Core gate<br/>our G1 rules: price · EAN · wind load · third-party goods<br/>+ one Kev call (Apertus-8B + LoRA): category · type · vague?"]
+  GQ --> GS["Searches start at once, in parallel with the gate<br/>exact code match · named rows (code + length, mat. no.)<br/>BM25 · BGE-M3 dense (GPU node)"]
+  GIDX[("Ghassen's index · sfs.sqlite<br/>docling layout + OCR · 560 documents<br/>one chunk per table row / sheet row / section<br/>14,905 searchable chunks · BGE-M3 vectors<br/>is_latest + 57 supersession rows")] -.-> GS
+  GS --> GSP["Speculative rerank<br/>bge-reranker-v2-m3 (GPU node)<br/>while the gate is still running"]
+  GG -->|"price · wind load · off-topic · Kev ≥ 0.90 sure"| GREF["Refusal<br/>fixed text per category"]
+  GG -->|"no known product and vague"| GCLR["“Which product?”<br/>fixed follow-up question"]
+  GG -->|"handle (all folders)"| GM
+  GSP --> GM["Merge lists · RRF<br/>collapse duplicate pages · max 2 chunks per page<br/>newest version wins · follow product links<br/>pin replaced / discontinued rows"]
+  GM --> GR["Rerank the rest<br/>chunk + section + whole-page context<br/>keep above the threshold"]
+  GR -->|"nothing kept"| GND["Not documented"]
+  GR --> GE["Evidence pack<br/>structured fact rows first, then chunks"]
+  GE --> GW["Write claims · Apertus-${w}<br/>JSON: text, evidence ids, quote"]
+  GW --> GV["Deterministic verify (no model)<br/>quote fuzzy match ≥ 0.75 · numbers and codes whitelisted<br/>near-miss code (TI vs TIA) · row of another product or length"]
+  GV -->|"nothing left"| GND
+  GV --> GO["Render answer<br/>citations (file, page) · condition sentences<br/>number re-check · confidence"]
+  GREF --> GO
+  GCLR --> GO
+  GND --> GO
+  class GG,GW llm
+  class GIDX sql
+  class GS,GSP,GR aux
+`;
+const DIAGRAM_JAN2 = `flowchart TD
+  NQ(["Question (any language)"]) --> NK["Kev gate · Apertus-8B + LoRA (GPU node)<br/>6-way intent card + 15 scope cards<br/>(run here on our Kev weights: Jan's are private)"]
+  NK -->|"price · wind load · not SFS · off-topic"| NREF["Early refusal<br/>fixed text"]
+  NK -->|"too vague"| NCLR["Clarification<br/>fixed text"]
+  NK -->|"technical"| NB["Scope probability ≥ τ 0.5 → folder soft-boost × α 2.0<br/>+ product codes and material numbers"]
+  NIDX[("Ghassen's sfs.sqlite · 14,841 chunks<br/>(jan_fields: Jakob's fields DB)<br/>earlier: own PyMuPDF windows, 1,200 chars")] -.-> NBM
+  NB --> NBM["BM25, built per query<br/>material-number and mm / cm boosts<br/>Product Sheets prior · top 5"]
+  NBM -->|"no excerpts"| NND["No relevant excerpts found"]
+  NBM --> NGEN["Answer · Apertus-8B, temperature 0<br/>free text from the 5 excerpts<br/>domain overview in the prompt · cites [file p.N]"]
+  NGEN --> NGR["Guardrail<br/>table-length check"]
+  NGR --> NOUT["Answer with citations<br/>no claim verification"]
+  class NK,NGEN llm
+  class NIDX sql
+`;
+const DIAGRAM_JAKOB = `flowchart TD
+  KQ(["Question (any language)"]) --> KR1["Retrieval · field-weighted BM25 (SQLite FTS5)<br/>+ exact identifier lookup<br/>unit-aware routing (mm query, XLSX sheets) · max 8 passages"]
+  KDB[("Jakob's index · fields-repaired.sqlite<br/>all formats: Poppler text, Tesseract OCR, XLSX cells, DOCX / PPTX / SRT<br/>677 documents · 46,170 passages<br/>page · line · sheet · cell coordinates")] -.-> KR1
+  KR1 --> KC1{{"Clef gate · clef-flash (Qwen3.5-9B) + Jakob's LoRA<br/>GPU node, evidence packet over SSH<br/>pass · unclear · block"}}
+  KC1 -->|"pass"| KA["Answer-only prompt · Apertus-8B<br/>evidence is sufficient: answer or sourced correction"]
+  KC1 -->|"unclear"| KS["Standard prompt · Apertus-8B<br/>answer · sourced correction · insufficient evidence"]
+  KC1 -->|"block"| KR2["One retry · hybrid retrieval<br/>BM25 + multilingual E5-small (ONNX, CPU) · RRF"]
+  KR2 --> KC2{{"Clef gate again"}}
+  KC2 -->|"pass"| KA
+  KC2 -->|"unclear"| KS
+  KC2 -->|"block"| KAB["Abstain<br/>insufficient evidence (in the question's language)"]
+  KA --> KV["Verifier<br/>cited passage ids must be in the packet"]
+  KS --> KV
+  KV --> KO["Answer + passage citations<br/>(file, page, cells)"]
+  KAB --> KO
+  class KA,KS llm
+  class KDB sql
+  class KC1,KC2,KR2 aux
+`;
+const DIAGRAM_JAKOB_STD = `flowchart TD
+  SQ(["Question (any language)"]) --> SR["Retrieval · field-weighted BM25 (SQLite FTS5)<br/>+ exact identifier lookup<br/>unit-aware routing (mm query, XLSX sheets) · max 8 passages"]
+  SDB[("Jakob's index · fields-repaired.sqlite<br/>677 documents · 46,170 passages<br/>page · line · sheet · cell coordinates")] -.-> SR
+  SR --> SG["Standard prompt · Apertus-8B, temperature 0<br/>tool call submit_evidence_decision:<br/>answer · sourced correction · insufficient evidence"]
+  SG --> SV["Verifier<br/>cited passage ids must be in the packet"]
+  SV -->|"insufficient evidence"| SAB["Abstain<br/>(in the question's language)"]
+  SV --> SO["Answer + passage citations<br/>(file, page, cells)"]
+  SAB --> SO
+  class SG llm
+  class SDB sql
+`;
+// engine -> [diagram source, language-independent?]; ours has a German version
+const DIAGRAMS = {
+  jan: () => DIAGRAM_JAN, ghassen: () => DIAGRAM_GHASSEN('70B'), ghassen8b: () => DIAGRAM_GHASSEN('8B'),
+  jan2: () => DIAGRAM_JAN2, jakob: () => DIAGRAM_JAKOB, jakob_std8b: () => DIAGRAM_JAKOB_STD,
+};
 const CLASSDEF = {
-  dark:  `\n  classDef llm fill:#2a2346,stroke:#a594ff,color:#ece9ff\n  classDef sql fill:#16322a,stroke:#3ccf91,color:#dcf7ea\n`,
-  light: `\n  classDef llm fill:#f0ecff,stroke:#7b61ff,color:#2a1f66\n  classDef sql fill:#e5f6ee,stroke:#1f9d6b,color:#0f3d2a\n`,
+  dark:  `\n  classDef llm fill:#2a2346,stroke:#a594ff,color:#ece9ff\n  classDef sql fill:#16322a,stroke:#3ccf91,color:#dcf7ea\n  classDef aux fill:#3a2a12,stroke:#f0a030,color:#fde9c8\n`,
+  light: `\n  classDef llm fill:#f0ecff,stroke:#7b61ff,color:#2a1f66\n  classDef sql fill:#e5f6ee,stroke:#1f9d6b,color:#0f3d2a\n  classDef aux fill:#fff3e0,stroke:#e08a00,color:#5a3700\n`,
 };
 
 
@@ -1046,19 +1124,24 @@ const ENGINE_NAME = { alpine:'Alpine Descent engine', jan:'Jan · BM25 baseline 
 const REMOTE = new Set(['ghassen', 'ghassen8b', 'jan2', 'jakob', 'jakob_std8b']);
 const ALL_ENGINES = ['alpine', 'ghassen', 'jan2', 'jakob'];
 // which engine's diagram to show: the selected answer's, else the picker's
-const diagEngine = () => { const e = selected ? selected.engine : $('#engine').value; return e === 'jan' ? 'jan' : 'alpine'; };
+const diagEngine = () => {   // the panel picker wins, else the selected answer's engine, else the dropdown's
+  const e = $('#diagSel').value || (selected ? selected.engine : $('#engine').value);
+  return DIAGRAMS[e] ? e : 'alpine';
+};
 const diagIs = e => !!mm.querySelector('svg') && !!diagramKey && diagramKey.split('|')[0] === e;
 function ensureDiagram() {
   const eng = diagEngine(), dark = theme() === 'dark';
-  diagramLang = eng === 'jan' ? 'en' : (lang === 'de' ? 'de' : 'en');   // Jan's diagram exists in English only
+  diagramLang = eng !== 'alpine' ? 'en' : (lang === 'de' ? 'de' : 'en');   // teammates' diagrams exist in English only
   const key = [eng, diagramLang, dark].join('|');
   if (diagramReady && key === diagramKey) return diagramReady;
   diagramKey = key; mm.replaceChildren();
   $('#diagTitle').textContent = ENGINE_NAME[eng];
-  $('#lgSqlItem').style.display = eng === 'jan' ? 'none' : '';
+  $('#lgSqlItem').style.display = eng === 'alpine' ? '' : 'none';
+  $('#lgIdxItem').style.display = eng === 'alpine' || eng === 'jan' ? 'none' : '';
+  $('#lgAuxItem').style.display = ['ghassen', 'ghassen8b', 'jakob'].includes(eng) ? '' : 'none';
   mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict',
     themeVariables:{ fontFamily:getComputedStyle(document.body).fontFamily, fontSize:'13px' }, flowchart:{ htmlLabels:true, curve:'basis' } });
-  const src = eng === 'jan' ? DIAGRAM_JAN : (diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN);
+  const src = DIAGRAMS[eng] ? DIAGRAMS[eng]() : (diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN);
   const ready = diagramReady = mermaid.render('pipe' + (++diagramN), src + CLASSDEF[dark ? 'dark' : 'light'])
     .then(({ svg }) => { if (ready !== diagramReady) return; mm.innerHTML = svg; applyZoom(); applyMarks(); })
     .catch(e => { mm.textContent = T().diagramFail + e.message; });
@@ -1066,7 +1149,8 @@ function ensureDiagram() {
 }
 function applyMarks() {
   if (!selected || !diagIs(selected.engine)) { mark(null); return; }
-  if (selected.path) { mark(selected.path.ids); focusNodes(); } else markLive(selected.live);
+  if (selected.path) { if (selected.path.ids && selected.path.ids.length) { mark(selected.path.ids); focusNodes(); } else mark(null); }
+  else markLive(selected.live);
 }
 let zoom = 0;  // 0 = fit the panel width, else a scale of the diagram's natural size
 function applyZoom() {
@@ -1074,6 +1158,7 @@ function applyZoom() {
   const nat = parseFloat((svg.getAttribute('viewBox') || '0 0 1000').split(' ')[2]) || 1000;
   svg.style.maxWidth = 'none'; svg.style.width = zoom ? Math.round(nat * zoom) + 'px' : '100%';
   $('#zFit').textContent = zoom ? Math.round(zoom * 100) + ' %' : T().fit;
+  mm.classList.toggle('pan', !!zoom);
   focusNodes();
 }
 function focusNodes() {   // when zoomed in, keep the running (or last) step in view
@@ -1082,10 +1167,30 @@ function focusNodes() {   // when zoomed in, keep the running (or last) step in 
   const r = n.getBoundingClientRect(), b = mm.getBoundingClientRect();
   mm.scrollTo({ left: mm.scrollLeft + r.left - b.left - b.width / 2 + r.width / 2, top: mm.scrollTop + r.top - b.top - b.height / 2 + r.height / 2, behavior: 'smooth' });
 }
-const ZS = [0, 0.5, 0.65, 0.8, 1];
+const ZS = [0, 0.5, 0.65, 0.8, 1, 1.25, 1.5, 2, 2.5];
 $('#zIn').onclick = () => { zoom = ZS[Math.min(ZS.length - 1, ZS.indexOf(zoom) + 1)]; applyZoom(); };
 $('#zOut').onclick = () => { zoom = ZS[Math.max(0, ZS.indexOf(zoom) - 1)]; applyZoom(); };
 $('#zFit').onclick = () => { zoom = zoom ? 0 : 0.65; applyZoom(); };
+$('#zFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('#pp').requestFullscreen?.();
+$('#diagSel').onchange = () => { ensureDiagram(); };
+// Ctrl / ⌘ + wheel zooms around the pointer (plain wheel scrolls); drag pans when zoomed in
+mm.addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const svg = mm.querySelector('svg'); if (!svg) return;
+  e.preventDefault();
+  const b = mm.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+  const fx = (mm.scrollLeft + px) / mm.scrollWidth, fy = (mm.scrollTop + py) / mm.scrollHeight;
+  const nat = parseFloat((svg.getAttribute('viewBox') || '0 0 1000').split(' ')[2]) || 1000;
+  const now = zoom || svg.getBoundingClientRect().width / nat;
+  zoom = Math.min(3, Math.max(0.2, now * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  applyZoom();
+  mm.scrollLeft = fx * mm.scrollWidth - px; mm.scrollTop = fy * mm.scrollHeight - py;
+}, { passive: false });
+{ let d = null;
+  mm.addEventListener('pointerdown', e => { if (!zoom || e.button !== 0) return; d = { x: e.clientX, y: e.clientY, l: mm.scrollLeft, t: mm.scrollTop, moved: false }; mm.classList.add('drag'); });
+  addEventListener('pointermove', e => { if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true; mm.scrollLeft = d.l - dx; mm.scrollTop = d.t - dy; });
+  addEventListener('pointerup', () => { if (d) { mm.classList.remove('drag'); d = null; } });
+}
 function node(id) { return mm.querySelector(`g.node[id*="flowchart-${id}-"]`) || mm.querySelector(`g.node[data-id="${id}"]`); }
 function mark(ids, cls) {
   mm.querySelectorAll('g.node').forEach(n => n.classList.remove('hit', 'live', 'dim'));
