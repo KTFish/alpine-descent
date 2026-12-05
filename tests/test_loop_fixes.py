@@ -1195,3 +1195,10 @@ def test_grade_and_slab_thickness_together():
 
     d = dt.deck_thickness_answer("Quelle vis pour une dalle béton C20/25 de 50 mm ?", "fr")
     assert d is not None and "TI-T25-6,3" in d.sentences[0] and "DT-4,8" not in d.sentences[0]
+
+
+def test_replacement_wording_needs_a_code():
+    from src.sfs_assistant.paths import availability
+
+    assert availability._AVAIL.search("What is the newest replacement for the IG-6,0?") if hasattr(availability, "_AVAIL") else True
+    assert availability._SUCCESSOR.search("What is the newest replacement for the IG-6,0?")

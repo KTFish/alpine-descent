@@ -31,6 +31,10 @@ AVAILABILITY = re.compile(
     # "Was ist der Nachfolger der R45?" / "Welche Tülle ersetzt die RP45x100?" (loop round 82 refused / asked back)
     r"nachfolge\w*|ersetzt (?:die|den|das)\b|successor|replaces (?:the )?\w|successeur|remplace (?:la|le|les)\b|"
     r"successore|sostituisce|nicht mehr (?:lieferbar|erhältlich|verfügbar|im)|"
+    # "What is the newest replacement for the IG-6,0?" flipped on the writer (fresh v3 FW-19)
+    # the product code right after it: "replacement for a broken IF240 battery" is a spare part, not a successor
+    r"replacement (?:for|of) (?:the )?(?-i:[A-Z]{2})|ersatz (?:für|der|des|von) (?:die |den |das )?(?-i:[A-Z]{2})|"
+    r"remplaçant (?:de |du |des )?(?:la |le |l')?(?-i:[A-Z]{2})|sostituto (?:del|della|di) (?:la )?(?-i:[A-Z]{2})|"
     r"ausgelaufen|still (?:available|sold|offered|in the range|on offer|made|produced|supplied|exist)|"
     r"can (?:i|we|you) still (?:order|buy|get)|discontinued|no longer (?:available|sold|offered)|"
     r"toujours (?:disponible|vendu|proposé|au catalogue|fabriqué)|"
@@ -44,7 +48,7 @@ AVAILABILITY = re.compile(
     re.I,
 )
 
-_SUCCESSOR = re.compile(r"nachfolge|ersetzt|successor|replaces|successeur|remplace|successore|sostituisce", re.I)
+_SUCCESSOR = re.compile(r"nachfolge|ersetzt|successor|replaces|replacement|ersatz|successeur|remplace|successore|sostitu", re.I)
 _TYPES = ("replace", "prune", "rename", "code_change")  # code_change: a new code, worded as a rename (round 81: RP45)
 
 TEXT = {
