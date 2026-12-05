@@ -1188,3 +1188,10 @@ def test_membrane_maker_is_not_a_foreign_combination():
 
     assert not guards.BRAND.search("Welche Schraube für Bauder PIR Dämmung 140 mm auf Beton?")
     assert guards.BRAND.search("Darf ich Hilti-Schrauben mit RP50n-Tüllen kombinieren?")
+
+
+def test_grade_and_slab_thickness_together():
+    from src.sfs_assistant.paths import deck_thickness as dt
+
+    d = dt.deck_thickness_answer("Quelle vis pour une dalle béton C20/25 de 50 mm ?", "fr")
+    assert d is not None and "TI-T25-6,3" in d.sentences[0] and "DT-4,8" not in d.sentences[0]

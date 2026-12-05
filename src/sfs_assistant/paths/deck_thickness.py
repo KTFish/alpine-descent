@@ -140,8 +140,6 @@ def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
         grade = int(g.group(1)) if g else None
     if t is None and grade is None and not inox:
         return None
-    if (t is not None) and (grade is not None):
-        return None  # two limits at once: not combined here
     rows = [dict(r) for r in facts._q(
         "SELECT a.*, d.title FROM product_application a JOIN docs d ON d.doc_id = a.doc_id "
         "WHERE a.substrate = ? AND d.title NOT LIKE '%Sarnafast%' ORDER BY a.family_code", (sub,))]
@@ -149,31 +147,38 @@ def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
         rows = [r for r in rows if "-S-" in r["family_code"]]
     if not rows:
         return None
-    field = "quality" if grade is not None else "thickness"
+    # every stated limit must hold ("dalle béton C20/25 de 50 mm": grade AND slab thickness, probe 5 Dec)
+    limits = [(f, v) for f, v in (("quality", grade), ("thickness", t)) if v is not None]
+    fields = [f for f, _ in limits]
     ok, no, noval, above = [], [], [], []
     for r in rows:
-        raw = r.get(field) or ""
-        mn = _MIN.search(raw)
-        if t is None and grade is None:  # stainless only: every row of the substrate
+        if not limits:  # stainless only: every row of the substrate
             ok.append(r)
             continue
-        if not mn:
-            noval.append(r)
-            continue
-        r["_min"] = _num(mn.group(1))
-        val = grade if grade is not None else t
-        good = r["_min"] <= val + 1e-9
-        mx = re.search(r"max\.?\s*(?:\d\s*[×x]\s*)?(\d+(?:[.,]\d+)?)", raw, re.I) if sub == "Steel" else None
-        if good and mx and val > _num(mx.group(1)) + 1e-9:
+        good, missing, over = True, False, False
+        for f, val in limits:
+            raw = r.get(f) or ""
+            mn = _MIN.search(raw)
+            if not mn:
+                missing = True
+                continue
+            good = good and _num(mn.group(1)) <= val + 1e-9
+            mx = re.search(r"max\.?\s*(?:\d\s*[×x]\s*)?(\d+(?:[.,]\d+)?)", raw, re.I) if sub == "Steel" else None
             # "max. 2×1.25 mm" does not say whether a single 2 mm deck is covered: quote it, do not allow it
+            over = over or bool(mx and val > _num(mx.group(1)) + 1e-9)
+        if not good:
+            no.append(r)
+        elif missing:
+            noval.append(r)
+        elif over:
             above.append(r)
-            continue
-        (ok if good else no).append(r)
+        else:
+            ok.append(r)
 
     d = Draft(route="template", confidence="Hoch")
     if t is not None or grade is not None:
         d.notes.append("no_buildup_question")
-    v = f" C{grade}/{_GRADE.search(q).group(2)}" if grade is not None else (
+    v = (f" C{grade}/{_GRADE.search(q).group(2)}" if grade is not None else "") + (
         f" {_fmt(t, lang)} mm" if t is not None else "")
     fmt = dict(sub=SUB[sub][lang], v=v, inox=INOX[lang] if inox else "")
 
@@ -188,9 +193,10 @@ def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
                                             f"{r['family_code']} {r['substrate']}: quality {r.get('quality')}; "
                                             f"thickness {r.get('thickness')}; setting depth {r.get('setting_depth')}"))
         # the sheet's own wording of the limit next to each code ("BS-4,8 (min. 0.7 mm; max. 2×1.25 mm)")
-        lst = "; ".join(f"{r['family_code']} ({_loc((r.get(field) or '').strip(), lang)})"
-                        if constrained and (r.get(field) or "").strip() not in ("", "–") else r["family_code"]
-                        for r in rs)
+        def lim(r: dict) -> str:
+            return "; ".join(_loc((r.get(f) or "").strip(), lang) for f in fields
+                             if (r.get(f) or "").strip() not in ("", "–"))
+        lst = "; ".join(f"{r['family_code']} ({lim(r)})" if constrained and lim(r) else r["family_code"] for r in rs)
         txt = tmpl.format(lst=lst, **kw)
         ev = d.evidence[n0:]
         d.sentences.append(f"{txt} {' '.join(dict.fromkeys(_cite(e) for e in ev))}.")
