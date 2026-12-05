@@ -176,11 +176,16 @@ on the LLM writer, which is why the FP count became stable between runs.
 became FPs, so it was not built. For this task, a larger writer trades the uncertainty handling SFS scores for
 coverage.
 
-## Night push: stress test with fresh questions (5 Dec, 04:00–05:45)
+## Night push: stress test with fresh questions (5 Dec, 04:00–05:50)
 
 **Goal:** find false positives the 231 tuned questions no longer show. Two batches of new questions were written
 without looking at the pipeline's answers first: 32 (`fresh_v1`, DE/EN/FR/IT, including traps) and 30 (`fresh_v2`).
-Every answer was hand-checked against the database and the cited page. The question files live under
+How they were checked:
+- Every answer was read in full on its first run.
+- Suspicious numbers and lists were checked against the database tables (e.g. deck thickness minima, sleeve
+  materials, pull-through range).
+- Later runs were compared on route and the first 100 characters of each answer, and changed answers were read
+  again. The question files live under
 `data/derived/bench/` (outside the repo).
 
 **Runs on the 231 questions:**
@@ -195,7 +200,8 @@ Every answer was hand-checked against the database and the cited page. The quest
 | C50 | + substrate limits, sleeve material, decimal-comma build-up (`5189a72`) | +153.0 | 6 | 62 | 17 / 9 | 1.32 s |
 | C51 | + stainless in CL selection, OSB as timber | +154.5 | 6 | 63 | 16 / 9 | 1.45 s |
 | C52–C53 | + stainless filter per row, steel decks above the per-sheet max quoted not allowed, timber needs a board word, membrane/insulation makers not "foreign" | +154.5 | 6 | 63 | 16 / 9 | 1.40 s |
-| **C54 (final, `49a2271`)** | + grade and slab thickness together, "replacement for the IG-6,0" to the successor path | **+154.5** | **6** | 63 | 16 / 9 | **1.36 s** |
+| C54 (`49a2271`) | + grade and slab thickness together, "replacement for the IG-6,0" to the successor path | +154.5 | 6 | 63 | 16 / 9 | 1.36 s |
+| **C55 (final, `59e88d0`)** | + "Stahlbeton" is concrete; limits apply to any wording except one unnamed screw ("La vite va bene …") | **+154.5** | **6** | 63 | 16 / 9 | **1.36 s** |
 
 C48 and C51 have the same outcome as C47 on all 231 questions (C50 lost SY-017 to writer variance), and every fresh-set fix landed. The 6 FPs left in C44–C48 are the same 6 adjudicated judge/scorer artifacts as in C41 (SY-034, SY-037, SY-047,
 SY-056, SY-085, SY-172).
@@ -242,6 +248,8 @@ cross-check only removed coverage.
   - membrane and insulation makers (Bauder, Soprema) triggered the other-brand refusal
   - an insulation thickness was read as a concrete slab thickness ("Rockwool … on concrete 160 mm")
   - two limits in one question ("C20/25 de 50 mm") fell back to the unfiltered list
+  - "Stahlbeton" counted as steel and concrete, which fell back to the unfiltered list
+  - a limit without "which" ("Schraube für Trapezblech 0,5 mm?") was refused
 
 **Still open after the night:**
 - FX-02 "Welche Edelstahlschraube für Porenbeton?": a writer answer that also names the carbon LBS-8,0 and cites
