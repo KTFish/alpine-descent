@@ -1,0 +1,108 @@
+{"id": "FS-003", "split": "development", "question": "Bis zu welcher Länge gibt es die BS-6,1 und welche Materialnummer hat die 30-cm-Ausführung?"}
+{"id": "FS-006", "split": "development", "question": "Muss ich bei einer 12,5 mm Knauf Aquapanel Deckplatte mit dem isotak Tüllensystem vorbohren?"}
+{"id": "FS-009", "split": "development", "question": "Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?"}
+{"id": "FS-024", "split": "development", "question": "Where can I download the current price list for flat roof fasteners?"}
+{"id": "FS-032", "split": "development", "question": "Qual è il valore di estrazione della BS-6,1 su calcestruzzo?"}
+{"id": "FS-036", "split": "development", "question": "Passt die Tülle auf unsere Schraube?"}
+{"id": "DEV-ARTICLE", "split": "development", "question": "What is the designation for material number 2156413?"}
+{"id": "DEV-XLSX", "split": "development", "question": "What limited pull-through value does isoweld list for Fatrafol 810/V 1.5 mm PVC?"}
+{"id": "V1-SIMILAR-STAINLESS", "split": "development", "question": "What is the material number for BS-S-6,1×100?"}
+{"id": "V1-SIMILAR-CARBON", "split": "development", "question": "Welche Materialnummer hat die BS-6,1×100?"}
+{"id": "V1-REVISION-REPLACES", "split": "development", "question": "Which earlier issue does ETA 23/0859 v2 supersede?"}
+{"id": "V1-REVISION-UNAVAILABLE", "split": "development", "question": "What is the material number for BS-S-6,1×100 specifically in product sheet V2.00?"}
+{"id": "V1-FR-CONDITION", "split": "development", "question": "Faut-il prépercer la plaque de couverture Knauf Aquapanel de 6,0 mm avec le système isotak et sans membrane ?"}
+{"id": "V1-FR-ACCESSORY", "split": "development", "question": "Quel embout de vissage à bague est prévu pour les douilles RP48n, RP50n et RP75n ?"}
+{"id": "V1-NO-STOCK", "split": "development", "question": "Is the BS-6,1×300 currently in stock in Zurich?"}
+{"id": "V1-UNSUPPORTED-IDENTIFIER", "split": "development", "question": "What is the material number for BS-S-6,1×250?"}
+{"id": "D01", "split": "development", "question": "For the BS-6,1×160 range entry, give the material number and length."}
+{"id": "D02", "split": "development", "question": "For the stainless BS-S-6.1 × 80, which article number is printed?"}
+{"id": "D03", "split": "development", "question": "What speed does the BS-6,1 installation sheet give for steel?"}
+{"id": "D04", "split": "development", "question": "Welche Bezeichnung hat die Materialnummer 2155086?"}
+{"id": "D05", "split": "development", "question": "For a 6 mm Knauf Aquapanel cover board on isotak with a membrane, how is pre-drilling classified?"}
+{"id": "D06", "split": "development", "question": "Should I pre-drill an 8 mm Knauf Aquapanel cover board with isotak and a membrane?"}
+{"id": "D07", "split": "development", "question": "What accessory does the DensDeck pre-drilling sheet advise using to avoid overdriving a sleeve installation?"}
+{"id": "D08", "split": "development", "question": "On what physical PDF page does the Portuguese BS-S-6,1 declaration begin?"}
+{"id": "D09", "split": "development", "question": "Welche Ausgabe von ETA 23/0859 ersetzt den Stand vom März 2024?"}
+{"id": "D10", "split": "development", "question": "Can you quote a design resistance taken specifically from the superseded 2024 ETA 23/0859 edition?"}
+{"id": "D12", "split": "development", "question": "Quelle valeur de calcul limitée en N le tableau isoweld affiche-t-il pour Fatrafol P 918, 1,5 mm, TPO/FPO ?"}
+{"id": "D13", "split": "development", "question": "Is an isoweld pull-through result listed for Fatrafol 810/V at 2.5 mm PVC?"}
+{"id": "D14", "split": "development", "question": "Le catalogue technique permet-il de télécharger un tarif contractuel de ces fixations, et sinon vers qui me tourner ?"}
+{"id": "D15", "split": "development", "question": "What installation speed should I use for the BS-6.1 if I have not identified the substrate?"}
+{"id": "D16", "split": "development", "question": "What minimum setting depth does the BS-6,1 product sheet show for timber?"}
+{"id": "D17", "split": "development", "question": "Can I substitute the limited value for Fatrafol 810/V from the isoweld table for the calculation value in Roof Calculator?"}
+{"id": "D18", "split": "development", "question": "Quelle référence matière correspond à la fixation BS-S-6,1×60 ?"}
+{"id": "D19", "split": "development", "question": "Devo preforare il pannello di copertura Aquapanel da 6 mm con isotak se non so se c’è una membrana?"}
+{"id": "B01", "split": "development", "question": "I am checking the FDT Rhenofol CV 1.8 mm line in the isoweld Values sheet. What limited pull-through entry should I record?"}
+{"id": "B02", "split": "development", "question": "Welcher begrenzte Durchzugwert steht in der isoweld-Tabelle für Bauder THERMOFOL M 15 1,5 mm aus PVC?"}
+{"id": "B03", "split": "development", "question": "Dans le classeur isoweld, quelle valeur d’arrachement limitée est indiquée pour Sikaplan 15 G de 1,5 mm en PVC ?"}
+{"id": "B04", "split": "development", "question": "The S 327-12EL and S 327-18EL lines have similar names. What limited pull-through value does isoweld give for Sarnafil S 327-12EL 1.2 mm only?"}
+{"id": "B05", "split": "development", "question": "I need the specific test record for Bauder THERMOFOL U15 1.5 mm from the isoweld pull-through workbook, but I do not have the laboratory order. What do you need from me?"}
+{"id": "B06", "split": "development", "question": "The box label says DT-4,8 × 64. What material number should appear in the carbon-steel product range?"}
+{"id": "B07", "split": "development", "question": "Quelle est la référence de la cheville inox DT-S-4,8×64 dans la fiche technique?"}
+{"id": "B08", "split": "development", "question": "Our note says the DT-S-4,8 anchor is intended for timber. What substrate does the product sheet actually specify?"}
+{"id": "B09", "split": "development", "question": "Welche Bezeichnung nennt die Mitteilung 2018_011 als Nachfolger des IW-T-5,0?"}
+{"id": "B10", "split": "development", "question": "A list shows RP50n under the November 2025 PR471770_RR248633 certificate. Which two products does that certificate actually name?"}
+{"id": "B11", "split": "development", "question": "Which physical page should I open for the IF240-B-M power-supply instructions, according to the English contents?"}
+{"id": "B12", "split": "development", "question": "Steht für den Akku-IT260-B-M im Abschnitt „What to do in an emergency situation“ Akku entfernen oder Netzkabel ziehen?"}
+{"id": "B13", "split": "development", "question": "Dans la fiche FI-R-20n, quel recouvrement est prévu entre la douille et sa fixation?"}
+{"id": "B14", "split": "development", "question": "Can the RP75n compliance PDF tell me if the approved product is available today? Where should I check?"}
+{"id": "B15", "split": "development", "question": "Can the measured isoweld result for Rhenofol CV be used as a measured figure for a 2.4 mm PVC sheet?"}
+{"id": "D20", "split": "development", "question": "For the BS-4.8 V3.01 range, what material number and pack quantity are printed for BS-4.8×50-B?"}
+{"id": "D21", "split": "development", "question": "En acier, quelles épaisseurs minimale et maximale la fiche BS-S-4,8 V3.01 donne-t-elle pour le support ?"}
+{"id": "D22", "split": "development", "question": "Welche minimale Stahlblechdicke und welche maximale zweilagige Dicke nennt die BS3-4,8?"}
+{"id": "D23", "split": "development", "question": "Does the BS-S-4.8 sheet describe the drill tip and thread inlet as the same material as the stainless body? Give both materials."}
+{"id": "D24", "split": "development", "question": "For DT-6.3 installed to the minimum stated setting depth in structural concrete, what drill diameter and total pilot-hole depth does the sheet imply?"}
+{"id": "D25", "split": "development", "question": "Quel numéro de matériel et quelle longueur la fiche DT-6,3 donne-t-elle pour la variante ×203 ?"}
+{"id": "D26", "split": "development", "question": "For a 45 mm IWF-5.2, which material number is loose and which is supplied already assembled with MW-40-FH?"}
+{"id": "D27", "split": "development", "question": "Selon la circulaire 2018/011, comment la résistance à l’arrachement de l’IWF-5,2 se compare-t-elle à celle de l’IW-T-5,0, et sur quel périmètre ?"}
+{"id": "D28", "split": "development", "question": "Pour la membrane EPDM, quel est le numéro de matériel de la version noire de la plaquette FI-P-16,0 ?"}
+{"id": "D29", "split": "development", "question": "A cosa serve il FI-PAD con FI-P-6,8 e FI-P-16,0 e per quali strati lo indica la scheda?"}
+{"id": "D30", "split": "development", "question": "Im FI-R-20n-Produktblatt V3.01, welche längste Hülsenvariante steht im Lieferprogramm und welche Materialnummer hat sie?"}
+{"id": "D31", "split": "development", "question": "Which four sleeve designations appear on the 21 July 2025 FM PR471770 certificate?"}
+{"id": "D32", "split": "development", "question": "For RP75×330n in the RP75n range, give the material number and the packing quantity."}
+{"id": "D33", "split": "development", "question": "Dans le sommaire anglais du manuel IF240-C-M/IF240-B-M, à quelle page se trouve le remplacement de la douille ?"}
+{"id": "D34", "split": "development", "question": "What warranty period for material or manufacturing defects is described in the IF240-C-M/IF240-B-M manual, and when does it begin?"}
+{"id": "D35", "split": "development", "question": "Laut Lieferumfang-Abschnitt des IT260-Handbuchs: Wie viele Akkupacks und welches Ladezubehör sind beim IT260-B-M enthalten?"}
+{"id": "D36", "split": "development", "question": "For the IT260-C-M/IT260-B-M English manual, where is the section for loading magazine strip holders? Give the subsection and page shown in the contents."}
+{"id": "D37", "split": "development", "question": "Do the 1.5 mm and 1.8 mm FDT Rhenofol CV entries carry the same lab order in the isoweld workbook? Give the order."}
+{"id": "D38", "split": "development", "question": "Welche Laborauftragsnummer steht für Bauder THERMOFOL U15 FR (1,5 mm) in der isoweld-Arbeitsmappe?"}
+{"id": "D39", "split": "development", "question": "In the Values sheet, what membrane thicknesses are listed for Sikaplan GC?"}
+{"id": "PQ-002", "split": "development", "question": "Welche Materialnummer und Verpackungseinheit hat die kürzeste BS-6,1 (35 mm)?"}
+{"id": "PQ-003", "split": "development", "question": "What is the material number and packaging unit for BS-6,1×80 (80 mm)?"}
+{"id": "PQ-007", "split": "development", "question": "Auf der Baustelle liegt Materialnummer 2154925 – um welches Produkt und welche Länge handelt es sich?"}
+{"id": "PQ-008", "split": "development", "question": "Which SFS product and length corresponds to material number 2155075?"}
+{"id": "PQ-009", "split": "development", "question": "Welches Produkt und welche Länge verbirgt sich hinter der Materialnummer 2156371?"}
+{"id": "PQ-011", "split": "development", "question": "Welche Materialnummer hat die BS-6,1 in 250 mm Länge?"}
+{"id": "PQ-013", "split": "development", "question": "Bis zu welcher Länge gibt es die DT-4,8 und welche Materialnummer hat die 152 mm?"}
+{"id": "PQ-014", "split": "development", "question": "Welche Materialnummer und Verpackungseinheit hat die kürzeste DT-4,8 (28 mm)?"}
+{"id": "PQ-015", "split": "development", "question": "What is the material number and packaging unit for DT-4,8×89 (89 mm)?"}
+{"id": "PQ-016", "split": "development", "question": "Auf der Baustelle liegt Materialnummer 516443 – um welches Produkt und welche Länge handelt es sich?"}
+{"id": "PQ-017", "split": "development", "question": "Which SFS product and length corresponds to material number 2173520?"}
+{"id": "PQ-018", "split": "development", "question": "Welches Produkt und welche Länge verbirgt sich hinter der Materialnummer 2173523?"}
+{"id": "PQ-019", "split": "development", "question": "Welche Materialnummer hat die DT-4,8 in 100 mm Länge?"}
+{"id": "PQ-020", "split": "development", "question": "What is the material number for DT-4,8 in 180 mm length?"}
+{"id": "PQ-021", "split": "development", "question": "Bis zu welcher Länge gibt es die RP50n Tülle und welche Materialnummer hat die 730 mm Variante?"}
+{"id": "PQ-022", "split": "development", "question": "Welche Materialnummer und Verpackungseinheit hat die kürzeste RP50n (20 mm)?"}
+{"id": "PQ-023", "split": "development", "question": "What is the material number and packaging unit for RP50×180n (180 mm)?"}
+{"id": "PQ-024", "split": "development", "question": "Welches Produkt und welche Länge verbirgt sich hinter der Materialnummer 1792831?"}
+{"id": "PQ-025", "split": "development", "question": "Which SFS sleeve and length corresponds to material number 1713472?"}
+{"id": "PQ-026", "split": "development", "question": "Welches Produkt und welche Länge gehört zur Materialnummer 1713488?"}
+{"id": "PQ-027", "split": "development", "question": "Welche Materialnummer hat die RP50n Tülle in 200 mm Länge?"}
+{"id": "PQ-028", "split": "development", "question": "What is the material number for RP50n in 800 mm length?"}
+{"id": "PQ-029", "split": "development", "question": "Welche Materialnummer und Farbe hat die FI-P-16,0 Lastverteilplatte für PVC-Bahnen?"}
+{"id": "PQ-030", "split": "development", "question": "What is the material number and colour for the FI-P-16,0 stress plate for TPO/FPO waterproof membranes?"}
+{"id": "PQ-032", "split": "development", "question": "Welches Produkt und welche Membrananwendung verbirgt sich hinter der Materialnummer 1326161?"}
+{"id": "PQ-033", "split": "development", "question": "Which SFS stress plate variant corresponds to material number 2147944?"}
+{"id": "PQ-034", "split": "development", "question": "Welche Materialnummer hat die FI-P-16,0 Lastverteilplatte für Bitumenbahnen?"}
+{"id": "FS-004", "split": "development", "question": "What is the difference between isofast, isotak and isoweld?"}
+{"id": "FS-017", "split": "development", "question": "Was kostet die BS-6,1×100 pro 100 Stück?"}
+{"id": "FS-027", "split": "development", "question": "Welche Windsoglast habe ich auf einem 24 m hohen Gebäude in Zone 2?"}
+{"id": "FS-030", "split": "development", "question": "Does SFS supply the insulation boards as well?"}
+{"id": "FS-X01", "split": "development", "question": "Which screws and sleeve can I use to fix a TPO membrane to concrete?"}
+{"id": "FS-X04", "split": "development", "question": "Nehmen isotak Tüllen bei Verschweißen von Bitumenbahnen mit offener Flamme Schaden?"}
+{"id": "FS-X05", "split": "development", "question": "Welchen Lastverteilteller sollte ich auf harten Untergründen wie einem Aquapanel einsetzen?"}
+{"id": "FS-X06", "split": "development", "question": "Suche mir die Bezeichnung für diese Artikelnummer 1814780"}
+{"id": "FS-X07", "split": "development", "question": "Suche mir alle Befestiger für den Flachdach für Beton?"}
+{"id": "FS-X08", "split": "development", "question": "Sind auch lackierte SFS Flachdachbefestiger erhältlich?"}
+{"id": "FS-X09", "split": "development", "question": "Welche TIA und Tüllenlänge brauche ich für 250 mm Aufbau auf Beton?"}
+{"id": "FS-X10", "split": "development", "question": "Was ist das isoweld Magnetset?"}

@@ -1,0 +1,32 @@
+name: Release technical report PDF
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Build and verify technical_report.pdf
+        run: |
+          uv run --with markdown --with pymupdf python scripts/export_report_pdf.py --max-pages 6
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="report-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          gh release create "$TAG" technical_report.pdf \
+            --title "Technical report (${GITHUB_SHA::7})" \
+            --notes "Automated PDF build from \`technical_report.md\` at \`${GITHUB_SHA}\`."

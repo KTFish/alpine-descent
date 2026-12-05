@@ -4,18 +4,16 @@
 
 <h1>Alpine Descent</h1>
 
-<p><strong>SFS Product Knowledge Assistant — Hack Apertus Basel.</strong></p>
-
-<p>
-  A multilingual RAG &amp; two-stage filter-gate assistant for SFS flat-roofing<br>
-  fasteners, sleeves, and stress plates, powered by Apertus v1.5.
-</p>
+<p><strong>SFS Product Knowledge Assistant</strong></p>
 
 <p>
   <a href="https://huggingface.co/swiss-ai/Apertus-v1.5-8B"><img alt="Model: Apertus v1.5 8B" src="https://img.shields.io/badge/model-Apertus--v1.5--8B-FFD21E?logo=huggingface&logoColor=black"></a>
+  <a href="https://huggingface.co/KtheFISH/alpinedescent-kev8b"><img alt="LoRA Adapter: alpinedescent-kev8b" src="https://img.shields.io/badge/lora-alpinedescent--kev8b-FFD21E?logo=huggingface&logoColor=black"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <a href="pyproject.toml"><img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white"></a>
   <a href="#-the-challenge"><img alt="Partner: SFS" src="https://img.shields.io/badge/partner-SFS-0078D4"></a>
+</p>
+<p>
   <a href="#"><img alt="Demo: Placeholder" src="https://img.shields.io/badge/demo-coming%20soon-6b7280"></a>
   <a href="#"><img alt="Slides: Placeholder" src="https://img.shields.io/badge/slides-coming%20soon-6b7280"></a>
 </p>
@@ -30,14 +28,9 @@
 
 </div>
 
----
+**Alpine Descent** is a multilingual (`DE/EN/FR/IT`) RAG and a gating step built on **Apertus v1.5** for [Hack Apertus Basel](https://hackapertus.ch/) (Partner: **SFS**). It combines calibrated in/out-of-scope abstention, soft corpus-prior routing over 819 technical documents, and deterministic citation verification to ground engineering answers in source documents.
 
-Template repository for [Hack Apertus](https://hackapertus.ch/) submissions (Challenge Partner: **SFS**, Team **Alpine Descent**).
-Every project keeps the same layout, so organizers and judges find the same
-things in the same place.
-
-Submissions must use the v1.5 Apertus model family.
-The submission must comply with the [HackApertus T&C](https://hackapertus.ch/terms-and-conditions) and the [model and challenge requirements](https://hackapertus.notion.site/basel-challenges-model-requirements)
+*Compliant with the [HackApertus T&C](https://hackapertus.ch/terms-and-conditions) and [model and challenge requirements](https://hackapertus.notion.site/basel-challenges-model-requirements).*
 
 ## How it works
 
@@ -111,11 +104,6 @@ See the [Pipeline Context](docs/designs/filter-gate-baseline-using-keera-gateway
 *Filter Gate: **Keera Gateway** (current approach) vs. **[Kev + Apertus Base](https://github.com/prakash-aryan/parlamentsthemen/blob/aea17bce503eac75d19a5b8b30f3c2e1bbe17ac5/third_party/kev/apertus.patch)** or **[Cloudflare clef](https://huggingface.co/Cloudflare/clef)** (alternative ideas to validate). Retrieval modules are placeholders.*
 
 ### Evaluation & Performance
-
-The published Alpine Descent benchmark consists of the **108 Revision 3 development cases**. The internal evaluation set is administered separately and its records and results stay internal. The five official SFS test questions and the organizer’s final assessment are separate from the team benchmark and from each other.
-
-Download the [repaired benchmark kit](https://github.com/KTFish/alpinedescent/releases/tag/team-benchmark-rev3-repaired-r2) for the questions, reviewed labels, pinned SQLite snapshot, and scorer.
-
 
 ```mermaid
 flowchart LR
@@ -297,6 +285,12 @@ The submission must:
 
 ### Pitch deck (pdf)
 - Max. 10 slides
+
+## Credits
+
+- **[jaredpalmer/kev](https://github.com/jaredpalmer/kev)** — used for `apertus-kev` finetuning.
+- **[HackApertus/basel-sfs](https://github.com/HackApertus/basel-sfs)** — Hack Apertus Basel hackathon template repository.
+- **SFS (SFS Group Schweiz AG)** — partner company that provided the flat-roofing product dataset and evaluation QA sets.
 
 ## License
 

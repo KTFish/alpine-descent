@@ -63,6 +63,7 @@ class FilterResult(BaseModel):
     tags: Stage2Tags | None = None
     mapped_paths: list[str] = Field(default_factory=list)
     resolved_files: list[str] = Field(default_factory=list)
+    scope_weights: dict[str, float] = Field(default_factory=dict)
     fallback_triggered: bool = False
     failed_questions: list[str] = Field(default_factory=list)
     latency_ms: float
@@ -104,6 +105,8 @@ STAGE1_SYSTEM_PROMPT = (
     "3. Choose decision=\"handle\" and reason_category=\"in_domain\" for ALL other technical "
     "queries, including:\n"
     "- Queries naming an SFS product code, system family, or board brand.\n"
+    "- Technical specification queries including lengths (mm, cm, m) or material/article numbers "
+    "(Materialnummer, Artikelnummer) for SFS products (these are NOT commercial).\n"
     "- Broad system comparisons (e.g., difference between isofast, isotak, and isoweld).\n"
     "- Queries pairing an SFS fastener with a substrate (e.g., BS-6,1 on concrete), even if "
     "the pairing might be unsupported—downstream RAG verifies datasheets and refuses.\n\n"

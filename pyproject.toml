@@ -4,9 +4,13 @@ version = "0.1.0"
 description = "SFS Product Knowledge Assistant for Hack Apertus Basel (Team Alpine Descent)"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.29.0",
     "openai>=3.63.0",
     "pydantic>=2.14.4",
+    "pymupdf<1.27",
     "python-dotenv>=1.2.4",
+    "rank-bm25>=0.2.2",
+    "structlog>=26.1.0",
 ]
 
 [dependency-groups]
@@ -34,3 +38,7 @@ mypy_path = "."
 explicit_package_bases = true
 strict = true
 warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["rank_bm25", "fitz"]
+ignore_missing_imports = true

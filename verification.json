@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "rubric_base_project_commit": "1d865a21e0492540c4dc4cba2d449ac2759a15d8",
+  "indexed_corpus": {
+    "sha256": "a06ba5c97b16df5588a04f9bec7760f930a9a11e6246600677a74a242643c28c",
+    "passages": 46170,
+    "files_with_searchable_evidence": 677
+  },
+  "case_counts": {
+    "development": 108
+  },
+  "questions_sha256": "58b3f382f97c1693affd7a1c79ee97760e1d633308cd3f74814ac90082203be2",
+  "excluded_unavailable_cases": 211,
+  "indexed_evidence_groups": 172,
+  "annotated_evidence_groups": 172,
+  "new_case_fixture_check": {
+    "cases": 39,
+    "grounded_core_correct": 39,
+    "full_correct": 37
+  },
+  "archived_replay": {
+    "development": {
+      "cases": 68,
+      "grades": {
+        "incorrect_or_unsupported": 36,
+        "partial": 8,
+        "core_correct": 23,
+        "full_correct": 1
+      },
+      "outcome_accuracy": {
+        "count": 47,
+        "total": 68,
+        "rate": 0.691176
+      },
+      "clarification_outcome_accuracy": {
+        "count": 0,
+        "total": 4,
+        "rate": 0.0
+      },
+      "clarification_accuracy": {
+        "count": 0,
+        "total": 4,
+        "rate": 0.0
+      },
+      "core_assertion_accuracy": {
+        "count": 65,
+        "total": 116,
+        "rate": 0.560345
+      },
+      "supporting_assertion_accuracy": {
+        "count": 14,
+        "total": 84,
+        "rate": 0.166667
+      },
+      "grounded_core_accuracy": {
+        "count": 24,
+        "total": 68,
+        "rate": 0.352941
+      },
+      "strict_pass": {
+        "count": 5,
+        "total": 68,
+        "rate": 0.073529
+      },
+      "citation_accuracy": {
+        "count": 66,
+        "total": 133,
+        "rate": 0.496241
+      },
+      "citation_coverage": {
+        "count": 42,
+        "total": 68,
+        "rate": 0.617647
+      },
+      "candidate_recall": {
+        "count": 58,
+        "total": 68,
+        "rate": 0.852941
+      },
+      "packet_recall": {
+        "count": 51,
+        "total": 68,
+        "rate": 0.75
+      },
+      "unsupported_answer_rate": {
+        "count": 24,
+        "total": 68,
+        "rate": 0.352941
+      },
+      "needless_refusal_rate": {
+        "count": 12,
+        "total": 55,
+        "rate": 0.218182
+      },
+      "error_rate": {
+        "count": 0,
+        "total": 68,
+        "rate": 0.0
+      },
+      "latency_seconds": {
+        "count": 68,
+        "mean": 0.7649,
+        "p50": 0.642,
+        "p95": 1.5513
+      }
+    }
+  },
+  "benchmark_revision": 3,
+  "scorer_sha256": "8ec695f6c2b88a91a844cc75b29311f0bd3f6a337ddbfd71a748f0d3353e5a26"
+}

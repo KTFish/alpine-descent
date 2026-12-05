@@ -317,7 +317,7 @@ def test_resources_get_path_is_cwd_independent() -> None:
     expected = Path(get_path("raw/SFS_HackApertus_Basel_2026"))
     assert expected.is_absolute()
 
-    repo_root = Path(__file__).resolve().parent.parent
+    repo_root = Path(__file__).resolve().parents[2]
     output = subprocess.check_output(
         [
             sys.executable,

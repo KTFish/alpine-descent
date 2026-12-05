@@ -118,6 +118,41 @@ _BOARD_BRAND_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Georgia Pacific", re.compile(r"\bgeorgia\s+pacific\b", re.IGNORECASE)),
 )
 
+_SYSTEM_FAMILY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("isofast", re.compile(r"\bisofast\b", re.IGNORECASE)),
+    ("isotak", re.compile(r"\bisotak\b", re.IGNORECASE)),
+    ("isoweld", re.compile(r"\bisoweld\b", re.IGNORECASE)),
+)
+
+DEFAULT_KEV_TAU = 0.5
+
+NOUL_CARD_TO_PATHS: dict[str, tuple[str, ...]] = {
+    "about_fastener": PRODUCT_TAG_PATHS["fasteners"],
+    "about_sleeve": PRODUCT_TAG_PATHS["sleeves"],
+    "about_stress_plate": PRODUCT_TAG_PATHS["stress_plates"],
+    "about_isoweld": (
+        *MATERIAL_TAG_PATHS["isoweld_pullthrough"],
+        *PRODUCT_TAG_PATHS["overview"],
+    ),
+    "about_tools": PRODUCT_TAG_PATHS["tools"],
+    "about_sika": PRODUCT_TAG_PATHS["sika"],
+    "needs_system_overview": PRODUCT_TAG_PATHS["overview"],
+    "needs_catalogues": PRODUCT_TAG_PATHS["catalogues"],
+    "needs_operating_instructions": PRODUCT_TAG_PATHS["operating_instructions"],
+    "needs_warranty": DOC_CLASS_TAG_PATHS["warranties"],
+    "needs_compliance_dop_eta": (
+        *DOC_CLASS_TAG_PATHS["dops"],
+        *DOC_CLASS_TAG_PATHS["eta"],
+    ),
+    "needs_fm_coc_epd": (
+        *DOC_CLASS_TAG_PATHS["fm_coc"],
+        *DOC_CLASS_TAG_PATHS["epds"],
+    ),
+    "needs_hardboard": MATERIAL_TAG_PATHS["hardboard"],
+    "needs_safety_factors_ym": MATERIAL_TAG_PATHS["safety_factors_ym"],
+    "needs_fr_infos": DOC_CLASS_TAG_PATHS["fr_infos"],
+}
+
 _LANG_MARKERS: dict[LanguageCode, tuple[str, ...]] = {
     "DE": (
         "welche",
@@ -203,6 +238,7 @@ class Identifiers(BaseModel):
     language: LanguageCode | None = None
     product_codes: list[str] = Field(default_factory=list)
     board_brands: list[str] = Field(default_factory=list)
+    system_families: list[str] = Field(default_factory=list)
 
 
 class Stage2Tags(BaseModel):
@@ -265,10 +301,16 @@ def extract_identifiers(query: str) -> Identifiers:
             seen_brands.add(brand_name)
             board_brands.append(brand_name)
 
+    system_families: list[str] = []
+    for family_name, pattern in _SYSTEM_FAMILY_PATTERNS:
+        if pattern.search(query) and family_name not in system_families:
+            system_families.append(family_name)
+
     return Identifiers(
         language=language,
         product_codes=product_codes,
         board_brands=board_brands,
+        system_families=system_families,
     )
 
 
@@ -376,3 +418,57 @@ def map_tags_to_resources(
         check_disk=check_disk,
     )
     return candidates, resolved_files
+
+
+def compute_nested_prefix_weights(
+    card_probs: dict[str, float],
+    identifiers: Identifiers,
+    *,
+    tau: float = DEFAULT_KEV_TAU,
+    check_disk: bool = True,
+) -> dict[str, float]:
+    """Combine positive Kev noul card probabilities into nested union scope weights.
+
+    Overlapping directory mappings aggregate via max(p_i). Inside PER_SKU_DIRS,
+    when product_codes are present, weights are emitted only for files matching
+    product_codes (ignoring board_brands and system_families). When all cards
+    are below tau, returns {} so downstream retrieval falls back to 1.0x.
+    """
+    dir_weights: dict[str, float] = {}
+    for card_id, prob in card_probs.items():
+        if prob < tau:
+            continue
+        paths = NOUL_CARD_TO_PATHS.get(card_id)
+        if not paths:
+            continue
+        for path in paths:
+            prev = dir_weights.get(path)
+            if prev is None or prob > prev:
+                dir_weights[path] = prob
+
+    if not dir_weights:
+        return {}
+
+    product_tokens: list[str] = []
+    for code in identifiers.product_codes:
+        norm = normalize_match_token(code)
+        if norm and norm not in product_tokens:
+            product_tokens.append(norm)
+
+    scope_weights: dict[str, float] = {}
+    for dir_path, weight in dir_weights.items():
+        if dir_path in PER_SKU_DIRS and product_tokens:
+            if not check_disk:
+                # Disk-independent fallback: emit normalized token-tagged prefix keys
+                scope_weights[dir_path] = weight
+            else:
+                for file_rel in _resolve_dir_files(dir_path, product_tokens):
+                    prev = scope_weights.get(file_rel)
+                    if prev is None or weight > prev:
+                        scope_weights[file_rel] = weight
+        else:
+            prev = scope_weights.get(dir_path)
+            if prev is None or weight > prev:
+                scope_weights[dir_path] = weight
+
+    return scope_weights

@@ -78,6 +78,24 @@ dependencies:
 deployments:
 - kind: project-relative
   target: antigravity
+  value: .agents/skills/about-sfs
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/about-sfs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:006257659e4c21ca890cadea2c7687cc15f2bdd51d694b8c09a95ba4c46c803a
+- kind: project-relative
+  target: antigravity
   value: .agents/skills/alpinedescent-mermaid
   runtime: null
   scope: project
@@ -204,6 +222,24 @@ deployments:
   content_hash: sha256:b7e14cf18f87138767295cb6bb149c4fb773beb876519da481d64444e6a12427
 - kind: project-relative
   target: antigravity
+  value: .agents/skills/logger
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/logger/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:93c07d388396aaefc82622882ca1add859dfe75ad12e48d3d242e779aca9ad8f
+- kind: project-relative
+  target: antigravity
   value: .agents/skills/resource-paths
   runtime: null
   scope: project
@@ -229,6 +265,42 @@ deployments:
   - ktfish/resource-path-skill
   active_owner: ktfish/resource-path-skill
   content_hash: sha256:46577917e8fca2d4b9430cccaffadee001b30804cd0bc57e772782611abe7fe5
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/unslop
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/unslop/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:356e251490af555bcd5f4652b4e3ad95f13d56a21e560e809f9fe494205e476f
+- kind: project-relative
+  target: claude
+  value: .claude/skills/about-sfs
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/about-sfs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:006257659e4c21ca890cadea2c7687cc15f2bdd51d694b8c09a95ba4c46c803a
 - kind: project-relative
   target: claude
   value: .claude/skills/alpinedescent-mermaid
@@ -357,6 +429,24 @@ deployments:
   content_hash: sha256:b7e14cf18f87138767295cb6bb149c4fb773beb876519da481d64444e6a12427
 - kind: project-relative
   target: claude
+  value: .claude/skills/logger
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/logger/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:93c07d388396aaefc82622882ca1add859dfe75ad12e48d3d242e779aca9ad8f
+- kind: project-relative
+  target: claude
   value: .claude/skills/resource-paths
   runtime: null
   scope: project
@@ -382,11 +472,47 @@ deployments:
   - ktfish/resource-path-skill
   active_owner: ktfish/resource-path-skill
   content_hash: sha256:46577917e8fca2d4b9430cccaffadee001b30804cd0bc57e772782611abe7fe5
+- kind: project-relative
+  target: claude
+  value: .claude/skills/unslop
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: null
+- kind: project-relative
+  target: claude
+  value: .claude/skills/unslop/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - .
+  active_owner: .
+  content_hash: sha256:356e251490af555bcd5f4652b4e3ad95f13d56a21e560e809f9fe494205e476f
 local_deployed_files:
+- .agents/skills/about-sfs
+- .agents/skills/about-sfs/SKILL.md
 - .agents/skills/alpinedescent-mermaid
 - .agents/skills/alpinedescent-mermaid/SKILL.md
+- .agents/skills/logger
+- .agents/skills/logger/SKILL.md
+- .agents/skills/unslop
+- .agents/skills/unslop/SKILL.md
+- .claude/skills/about-sfs
+- .claude/skills/about-sfs/SKILL.md
 - .claude/skills/alpinedescent-mermaid
 - .claude/skills/alpinedescent-mermaid/SKILL.md
+- .claude/skills/logger
+- .claude/skills/logger/SKILL.md
+- .claude/skills/unslop
+- .claude/skills/unslop/SKILL.md
 local_deployed_file_hashes:
+  .agents/skills/about-sfs/SKILL.md: sha256:006257659e4c21ca890cadea2c7687cc15f2bdd51d694b8c09a95ba4c46c803a
   .agents/skills/alpinedescent-mermaid/SKILL.md: sha256:2b1127d11b2f2fb5e082431a08d7fc9c3a136bb566eb5286ec87492cd1184689
+  .agents/skills/logger/SKILL.md: sha256:93c07d388396aaefc82622882ca1add859dfe75ad12e48d3d242e779aca9ad8f
+  .agents/skills/unslop/SKILL.md: sha256:356e251490af555bcd5f4652b4e3ad95f13d56a21e560e809f9fe494205e476f
+  .claude/skills/about-sfs/SKILL.md: sha256:006257659e4c21ca890cadea2c7687cc15f2bdd51d694b8c09a95ba4c46c803a
   .claude/skills/alpinedescent-mermaid/SKILL.md: sha256:2b1127d11b2f2fb5e082431a08d7fc9c3a136bb566eb5286ec87492cd1184689
+  .claude/skills/logger/SKILL.md: sha256:93c07d388396aaefc82622882ca1add859dfe75ad12e48d3d242e779aca9ad8f
+  .claude/skills/unslop/SKILL.md: sha256:356e251490af555bcd5f4652b4e3ad95f13d56a21e560e809f9fe494205e476f
