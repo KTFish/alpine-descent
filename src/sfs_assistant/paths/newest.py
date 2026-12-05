@@ -4,7 +4,7 @@ product sheet 2143968 / PU 1000. The SFS expert answers use the product-sheet nu
 
 Answers built from catalogue selection tables (or written from catalogue pages) quote the catalogue number. This step
 runs after routing and before verification: every catalogue article number that the newer product sheet contradicts
-is replaced by the sheet's material number (and its PU when the old PU follows it), the sheet row is added as
+is replaced by the sheet's material number (only where docs.doc_date says the sheet is newer) (and its PU when the old PU follows it), the sheet row is added as
 evidence for that claim, and one note says where the numbers come from. Deterministic, SQL only.
 """
 
@@ -46,7 +46,10 @@ def _old_to_new() -> dict[str, dict[str, Any]]:
     for r in facts._q(
         "SELECT a.art_no AS old_no, a.pu AS old_pu, r.code_key, r.product_code, r.material_no, r.pu, r.doc_id, r.page, "
         "r.page_pdf FROM cat_article a JOIN product_range r ON r.code_key = a.code_key "
-        f"WHERE r.valid = 1 AND {own} AND a.art_no IS NOT NULL AND r.material_no IS NOT NULL AND a.art_no <> r.material_no"
+        # newest document wins from the documents' own dates: only where the sheet is dated after the catalogue
+        "JOIN docs dc ON dc.doc_id = a.doc_id JOIN docs ds ON ds.doc_id = r.doc_id "
+        f"WHERE r.valid = 1 AND {own} AND a.art_no IS NOT NULL AND r.material_no IS NOT NULL AND a.art_no <> r.material_no "
+        "AND dc.doc_date IS NOT NULL AND ds.doc_date IS NOT NULL AND ds.doc_date > dc.doc_date"
     ):
         if len(nums.get(r["code_key"], ())) == 1:
             out.setdefault(str(r["old_no"]), dict(r))

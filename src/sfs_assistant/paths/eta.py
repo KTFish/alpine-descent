@@ -17,7 +17,11 @@ from .base import Draft
 _ETA = re.compile(r"(?<![A-Za-z])(?:ETA|Zulassung|agrément|benestare)(?![a-z])", re.I)
 _LIFE = re.compile(r"wie lange|nutzungsdauer|lebensdauer|haltbar|working life|durab|how long|durée de vie|"
                    r"combien de temps|durata|vita utile|quanto (?:tempo|durano)", re.I)
-_SUBS = re.compile(r"untergr|substrat|support|unterkonstruktion|tragkonstruktion|base|deck", re.I)
+# a question about WHICH substrates ("Su quali supporti vale l'ETA?"), not any substrate word: "Is there an ETA for the
+# deck fasteners?" / "ETA base: which version?" got the substrate list at High (smoke test, 5 Dec)
+_SUBS = re.compile(r"(?:welche[nrs]?|which|what|quel(?:le)?s?|qual[ei]|für welche|auf welche[nm]?|su quali|sur quels)\s+"
+                   r"(?:\w+\s+){0,1}(?:untergr\w*|substrat\w*|supports?|supporti|unterkonstruktion\w*|"
+                   r"tragkonstruktion\w*)", re.I)
 
 LIFE = {
     "de": "Die ETA geht von einer angenommenen Nutzungsdauer von mindestens {y} Jahren aus; das ist keine Garantie des "
@@ -95,13 +99,18 @@ def eta_answer(question: str, pr: PremiseResult, lang: Lang) -> Draft | None:
             name = m.group(1).strip()
             if name in _SUB_WORDS and name not in found:
                 found.append(name)
-                quote.append(f"Fastening in {name}")
+                quote.append(m.group(0).removesuffix(" Characteristic"))
                 src = src or facts.source_for(p["doc_id"], p["page"] or p["page_pdf"], p["page_pdf"])
     if len(found) < 3 or src is None:
         return None
     txt = SUBS[lang].format(lst=", ".join(_SUB_WORDS[n][lang] for n in found))
-    ev = EvidenceItem(id="E1", kind="page", source=src, score=1.0,
-                      text="; ".join(quote) + ". A site pull-out test is recommended if the properties are unknown.")
+    test = next((m.group(0) for p in pages for m in [re.search(
+        r"A site pull-?\s?out test is recommended if the properties of the [a-z ]+? are unknown", " ".join(p["text"].split()))]
+        if m), None)
+    if test is None:
+        return None
+    # verbatim spans of the page text: the section headings found, and the pull-out test sentence
+    ev = EvidenceItem(id="E1", kind="page", source=src, score=1.0, text=" | ".join(quote) + " | " + test)
     d.evidence.append(ev)
     d.sentences.append(f"{txt} ({src.label}).")
     d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
