@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/logo.jpg" alt="Alpine Descent — Fasteners, Sleeves, Stress Plates" width="280">
+<img src="docs/assets/logo.jpg" alt="Alpine Descent: Fasteners, Sleeves, Stress Plates" width="280">
 
 <h1>Alpine Descent</h1>
 
@@ -8,290 +8,186 @@
 
 <p>
   <a href="https://huggingface.co/swiss-ai/Apertus-v1.5-8B"><img alt="Model: Apertus v1.5 8B" src="https://img.shields.io/badge/model-Apertus--v1.5--8B-FFD21E?logo=huggingface&logoColor=black"></a>
-  <a href="https://huggingface.co/KtheFISH/alpinedescent-kev8b"><img alt="LoRA Adapter: alpinedescent-kev8b" src="https://img.shields.io/badge/lora-alpinedescent--kev8b-FFD21E?logo=huggingface&logoColor=black"></a>
+  <a href="https://huggingface.co/aminechr54/sfs-kev-apertus8b"><img alt="LoRA Adapter: sfs-kev-apertus8b" src="https://img.shields.io/badge/lora-sfs--kev--apertus8b-FFD21E?logo=huggingface&logoColor=black"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <a href="pyproject.toml"><img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white"></a>
-  <a href="#-the-challenge"><img alt="Partner: SFS" src="https://img.shields.io/badge/partner-SFS-0078D4"></a>
-</p>
-<p>
-  <a href="#"><img alt="Demo: Placeholder" src="https://img.shields.io/badge/demo-coming%20soon-6b7280"></a>
-  <a href="#"><img alt="Slides: Placeholder" src="https://img.shields.io/badge/slides-coming%20soon-6b7280"></a>
+  <a href="#the-challenge"><img alt="Partner: SFS" src="https://img.shields.io/badge/partner-SFS-0078D4"></a>
 </p>
 
 <p>
   <a href="#how-it-works">How it works</a> ·
-  <a href="#the-flow">The Flow</a> ·
-  <a href="#-the-challenge">Challenge</a> ·
-  <a href="#-sfs-dataset">Dataset</a> ·
-  <a href="#the-structure">Structure</a>
+  <a href="#architecture">Architecture</a> ·
+  <a href="#evaluation-and-results">Evaluation</a> ·
+  <a href="#the-challenge">Challenge</a> ·
+  <a href="#sfs-dataset">Dataset</a> ·
+  <a href="#repository-structure">Structure</a> ·
+  <a href="technical_report.md">Technical report</a>
 </p>
 
 </div>
 
-**Alpine Descent** is a multilingual (`DE/EN/FR/IT`) RAG and a gating step built on **Apertus v1.5** for [Hack Apertus Basel](https://hackapertus.ch/) (Partner: **SFS**). It combines calibrated in/out-of-scope abstention, soft corpus-prior routing over 819 technical documents, and deterministic citation verification to ground engineering answers in source documents.
+**Alpine Descent** is a multilingual (`DE/EN/FR/IT`) product knowledge assistant built on **Apertus v1.5** for [Hack Apertus Basel](https://hackapertus.ch/) (Partner: **SFS**). It serves internal SFS construction engineers who know fastening systems but cannot memorize every specification across 819 unstructured documents.
 
-*Compliant with the [HackApertus T&C](https://hackapertus.ch/terms-and-conditions) and [model and challenge requirements](https://hackapertus.notion.site/basel-challenges-model-requirements).*
+Because a wrong fastener recommendation can fail on a roof in a storm, the assistant treats false positives as three times more costly than refusals. It reads product data from validated SQLite tables instead of a language model, enforces "newest document wins" in code, and verifies every generated claim against its cited page with Apertus-70B before answering.
+
+*Compliant with the [HackApertus Terms & Conditions](https://hackapertus.ch/terms-and-conditions) and [model and challenge requirements](https://hackapertus.notion.site/basel-challenges-model-requirements).*
 
 ## How it works
 
-```mermaid
-flowchart LR
-    subgraph Legend1["Legend"]
-        direction TB
-        L1["Current Approach"]
-        L2["Alternative (To Validate)"]
-        L3["Placeholder (Not Implemented)"]
-    end
+Starting from a plain keyword-search and LLM-writer baseline (which scored `-4.5` on the 20 practice questions and `+8.0` with 27 false positives on our 231-question set), we improved the pipeline across nine measured steps:
 
-    A["PDFs / Excel Sheets<br/>(resources/raw/)"] --> Ingest
+![From baseline to final](figures/fig_journey.png)
 
-    subgraph Ingest["Ingest and Preprocess"]
-        direction TB
-        I1["PDF Parsing<br/>(Placeholder)"]
-        I2["Table Extraction<br/>(Placeholder)"]
-        I3["Deduplication<br/>(Placeholder)"]
-    end
+1. **Product data from tables.** We parsed product ranges, catalogue articles, and sleeve-and-fastener selection tables into ten validated SQLite tables. Lookups copy checked rows into fixed templates instead of letting an LLM guess part numbers or lengths.
+2. **Router before answering.** A fine-tuned Kev decision model on Apertus-8B (`aminechr54/sfs-kev-apertus8b`) classifies category, question type, and underspecified queries in about 0.1 s. Vague questions ("this screw", missing roof build-up) trigger a clarifying question back.
+3. **Fail-closed claim verification.** Apertus-8B writes short JSON statements with verbatim quotes. Every quote, number, and product code must appear on the cited page, and Apertus-70B must return a one-token "supported" check (~0.17 s median). Failing claims are dropped; if none survive, the assistant replies "not documented".
+4. **Newest document wins in code.** Yearly technical memos that replace a product or rule live in a supersession table checked at load time. Availability and successor questions read from that table, and search demotes superseded pages.
+5. **Team merge.** We placed a teammate's retrieval (Docling + RapidOCR row chunks, `BAAI/bge-m3` dense search, and `BAAI/bge-reranker-v2-m3`) behind our gates and SQL tables, fusing it with our own search lists.
 
-    Ingest --> Gate
+## Architecture
 
-    subgraph Gate["Filter Gate (src/gate.py)"]
-        direction TB
-        G1["Keera Gateway<br/>(Current Approach)"]
-        G2["Kev + Apertus Base ↗<br/>(Alternative — To Validate)"]
-        G3["Cloudflare clef ↗<br/>(Alternative — To Validate)"]
-    end
+![How the assistant answers a question](figures/fig_system.png)
 
-    Gate --> Retrieval
-
-    subgraph Retrieval["Retrieval"]
-        direction TB
-        R1["BM25<br/>(Placeholder)"]
-        R2["Keyword Matching<br/>(Placeholder)"]
-        R3["Reranking<br/>(Placeholder)"]
-    end
-
-    Retrieval --> D["Generation with Citations"]
-
-    click G2 "https://github.com/prakash-aryan/parlamentsthemen/blob/aea17bce503eac75d19a5b8b30f3c2e1bbe17ac5/third_party/kev/apertus.patch" "Kev + Apertus patch on GitHub"
-    click G3 "https://huggingface.co/Cloudflare/clef" "Cloudflare clef on Hugging Face"
-
-    style Legend1 fill:#ffffff,stroke:#111827,color:#111827
-    style L1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
-    style L2 fill:#e5e7eb,stroke:#111827,stroke-dasharray: 5 5,color:#111827
-    style L3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style A fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
-    style D fill:#f9fafb,stroke:#111827,stroke-width:2px,color:#111827
-    style Ingest fill:#f9fafb,stroke:#374151,color:#111827
-    style Gate fill:#f9fafb,stroke:#374151,color:#111827
-    style Retrieval fill:#f9fafb,stroke:#374151,color:#111827
-    style I1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style I2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style I3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style G1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
-    style G2 fill:#e5e7eb,stroke:#111827,stroke-dasharray: 5 5,color:#111827
-    style G3 fill:#e5e7eb,stroke:#111827,stroke-dasharray: 5 5,color:#111827
-    style R1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style R2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style R3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-```
-
-## The Flow
-
-### Processing pipeline
-
-See the [Pipeline Context](docs/designs/filter-gate-baseline-using-keera-gateway-endpoint.md#pipeline-context) diagram and [Two-Stage Gate Architecture (`Q1`–`Q6`)](docs/designs/filter-gate-baseline-using-keera-gateway-endpoint.md#two-stage-gate-architecture-q1q6) in the Filter Gate design doc, and [Who works on what](docs/designs/who-does-what.md) for team ownership.
-
-*Filter Gate: **Keera Gateway** (current approach) vs. **[Kev + Apertus Base](https://github.com/prakash-aryan/parlamentsthemen/blob/aea17bce503eac75d19a5b8b30f3c2e1bbe17ac5/third_party/kev/apertus.patch)** or **[Cloudflare clef](https://huggingface.co/Cloudflare/clef)** (alternative ideas to validate). Retrieval modules are placeholders.*
-
-### Evaluation & Performance
-
-```mermaid
-flowchart LR
-    subgraph Legend["Legend"]
-        direction TB
-        LEG1["Implemented"]
-        LEG2["Not Yet Implemented"]
-    end
-
-    subgraph Data["Evaluation Datasets"]
-        direction TB
-        D1["Practice Set<br/>(25 Golden QAs)"]
-        D2["Synthetic Set<br/>(From 819 Docs)"]
-    end
-
-    subgraph GateEval["Filter Gate Eval"]
-        direction LR
-        GF1["In/Out-of-Scope F1"]
-        GF2["Abstention Rate"]
-    end
-
-    subgraph RetEval["Retrieval Eval"]
-        direction LR
-        RE1["Recall@K"]
-        RE2["Doc + Page Hit"]
-    end
-
-    subgraph GenEval["Generation Eval"]
-        direction LR
-        GE1["Must-Have / Must-Not-Say"]
-        GE2["Citation Faithfulness"]
-    end
-
-    subgraph E2E["E2E Eval"]
-        direction TB
-        E1["Latency SLA<br/>< 2s Target · 2–5s Slow · > 10s Fail"]
-        E2["Answer Quality & Citations"]
-        E3["Multilingual (DE/EN/FR/IT)"]
-    end
-
-    Data --> GateEval --> E2E
-    Data --> RetEval --> E2E
-    Data --> GenEval --> E2E
-
-    style Legend fill:#ffffff,stroke:#111827,color:#111827
-    style Data fill:#f9fafb,stroke:#374151,color:#111827
-    style GateEval fill:#f9fafb,stroke:#374151,color:#111827
-    style RetEval fill:#f9fafb,stroke:#374151,color:#111827
-    style GenEval fill:#f9fafb,stroke:#374151,color:#111827
-    style E2E fill:#f9fafb,stroke:#374151,color:#111827
-
-    style LEG1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
-    style D1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
-    style GF1 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
-    style GF2 fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
-
-    style LEG2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style D2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style RE1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style RE2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style GE1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style GE2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style E1 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style E2 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-    style E3 fill:#f3f4f6,stroke:#6b7280,stroke-dasharray: 5 5,color:#374151
-```
-
-| Metric Name | Why Proposed? | Component Evaluated |
+| Component | What it does | Runs on |
 | --- | --- | --- |
-| **In/Out-of-Scope F1** | Measures how accurately the filter gate separates answerable SFS product questions from out-of-scope or unanswerable queries by balancing precision and recall. | Filter Gate |
-| **Abstention Rate** | Tracks how often the system correctly refuses to answer when a query is out-of-scope or not covered in the documents instead of guessing. | Filter Gate |
-| **Recall@K** | Measures whether the relevant source chunk appears anywhere within the top *K* retrieved results. | Retrieval |
-| **Doc + Page Hit** | Checks whether retrieval surfaces the exact ground-truth source document and page number for a given question. | Retrieval |
-| **Must-Have / Must-Not-Say** | Verifies that the generated answer includes all required golden facts while avoiding any forbidden or misleading claims. | Generation |
-| **Citation Faithfulness** | Measures whether every document and page cited in the generated answer actually supports the claims made. | Generation |
-| **Latency SLA (`< 2s` Target · `2–5s` Slow · `> 10s` Fail)** | Tracks end-to-end response time from query to final answer against the 2-second target, 5-second slow threshold, and 10-second failure limit. | End-to-End (E2E) |
-| **Answer Quality & Citations** | Evaluates overall end-to-end correctness, completeness, and groundedness of the final response with its sources. | End-to-End (E2E) |
-| **Multilingual (DE/EN/FR/IT)** | Verifies that answer quality and citation accuracy hold consistently across German, English, French, and Italian queries. | End-to-End (E2E) |
+| **Ingest** | Extracts page text with version headers, builds 10 validated SQLite fact tables and a supersession table; teammate ingest reads 588 of 819 files with Docling + RapidOCR into row chunks (147 skipped on purpose). | Once per document release; GPU for OCR and embeddings |
+| **Normalise** | Detects language (`DE/EN/FR/IT`), product codes, material numbers, slots (substrate, clamping length `CL`, system), and question type. | CPU |
+| **Gates (parallel)** | Runs SQL premise checks (does the code, length, or variant exist; was it replaced), the Kev router (decides price, shop, wind-load, and third-party refusals; keyword rules off), and two Apertus-8B scope checks. Falls back to Apertus-70B if Kev is unreachable. | CPU + one GPU for Kev |
+| **Paths** | Premise traps return "not documented" with the documented range and nearest lengths. Missing substrate, build-up, or product triggers a question back. About 25 SQL templates answer lookups directly from tables; everything else goes to search. | CPU |
+| **Search** | Fuses our lists (product pages, keyword search on the question and an Apertus-8B English rewrite, approval and warranty docs) with the teammate's reranked list (weight 2.0). Newest version wins; keeps top 8. | CPU + GPU node |
+| **Write and verify** | Apertus-8B writes JSON statements (`text`, `source`, `quote`). Each statement requires its verbatim quote, matching numbers and codes on the page, and an Apertus-70B "supported" token. | Apertus endpoint |
+| **Render and access** | Apertus-8B translates surviving statements with `(document, page)` citations and `KI Konfidenz: Hoch / Mittel / Niedrig`. Served via a FastAPI chat page (with PaddleOCR box-label photo support), review page, and batch runner. | Apertus endpoint + Python |
 
-- **Performance (E2E Latency)**: `< 2s` target (perfect), `2–5s` acceptable but slow, `> 10s` fail. Track per-stage latency (`gate` + `retrieval` + `generation`) to stay within budget.
-- **Quality & Dataset Size**: Current practice set is small (25 questions). Expand with synthetic QAs (including negative / out-of-scope and multilingual DE/EN/FR/IT cases) generated from the 819 SFS documents.
-- **Other Checks**: Deterministic citation checks (exact source doc + page), abstention accuracy ("not in documents"), LLM-as-a-Judge for must-have / must-not-say facts, and query/embedding caching for `< 2s` responses.
+### Target deployment
 
-## 🎯 The Challenge
+At the hackathon, the pipeline runs on one rented GPU node (RTX PRO 6000, 96 GB) alongside the CSCS Apertus gateway. The target deployment is on-premise inside SFS infrastructure, or inside SFS's Azure environment (Databricks Model Serving or a vLLM container behind SFS sign-in). Pointing `LLM_BASE_URL` to a self-hosted vLLM server moves the system on-premise without code changes. The GPU is optional; without it, the pipeline falls back to the Apertus-70B router and our own search lists.
 
-SFS Product Knowledge Assistant -
-Trusted answers from technical product documentation
+## Evaluation and results
 
-## 🔧 Resources & Tools
+We evaluated every change on 231 questions (10 SFS training + 10 SFS extra practice + 211 synthetic questions with traps, non-existent lengths, and out-of-scope prompts; we held out the 5 SFS test questions). Scoring weights asymmetric risk: `+1` for a correct answer, refusal, or question back, `-0.5` for a needless refusal or question, and `-3` for a false positive.
 
-Check our resources & tools page for detailed information:
-[Resources & Tools](https://hackapertus.notion.site/basel-resources-tools)
+| Benchmark | Final pipeline (`ad40700`) | Comparison / notes |
+| --- | --- | --- |
+| **231-question set** | **+154.0** score, **7** false positives, **65** correct answers; median **0.36 s**, p95 **2.2 s** | First full run (C4): `+8.0`, 27 FP, median 0.93 s, p95 3.17 s. Ours without teammate search: `+154.5`, 6 FP, 63 correct. |
+| **34 product questions** | **34 / 34** (27 answers, 7 correct refusals), **0** false positives | Verified across product and refusal cases. |
+| **108-case benchmark** | **77 / 56 / 33** (outcome / core / strict) | Ours before fixes: `77 / 54 / 31`. |
+| **Retrieval only (87 gold pages)** | Gold page at rank 1: **63 / 87** (teammate search) vs. **29 / 87** (ours) | Teammate search finds the right page more than twice as often; our gates filter its false positives. |
 
-| Models           | URL                                      |
-|------------------|------------------------------------------|
-| Apertus v1.5 8B  | [huggingface.co/swiss-ai/Apertus-v1.5-8B](https://huggingface.co/swiss-ai/Apertus-v1.5-8B)  |
+### What did not work
+
+- **Dense retrieval (`bge-m3`) on our own page index.** Scored `-25` points and added `+10` false positives because loosely related pages misled the writer. Removed from our index; dense search runs only inside the teammate's reranked list.
+- **Keyword rules for price, shop, and wind load.** Switching them off (`keyword_rules=False`) gave the exact same `+154.0` score with 7 false positives; Kev handles these categories alone.
+- **Teammate's full pipeline on our 231 questions.** Produced 81 false positives on traps and out-of-scope prompts. We kept only his retrieval behind our gates.
+- **Opening more free-text answer paths.** Added 11 answers at the cost of 7 false positives; narrowed back to table paths.
+- **Planning loop.** Reduced false positives but added 15 needless refusals; not merged.
+- **Repairing broken writer JSON.** Increased false positives; turned off.
+- **Apertus-70B as the writer.** Took about 39 s per answer. Restricted 70B to one-token verification checks.
+
+## The challenge
+
+**SFS Product Knowledge Assistant**: trusted answers from technical product documentation, targeting under 2 seconds median response time for internal SFS engineers.
+
+## Resources and tools
+
+Check the hackathon resources page for details: [Resources & Tools](https://hackapertus.notion.site/basel-resources-tools)
+
+| Model | URL |
+| --- | --- |
+| Apertus v1.5 8B | [huggingface.co/swiss-ai/Apertus-v1.5-8B](https://huggingface.co/swiss-ai/Apertus-v1.5-8B) |
 | Apertus v1.5 70B | [huggingface.co/swiss-ai/Apertus-v1.5-70B](https://huggingface.co/swiss-ai/Apertus-v1.5-70B) |
+| Kev Router LoRA (`sfs-kev-apertus8b`) | [huggingface.co/aminechr54/sfs-kev-apertus8b](https://huggingface.co/aminechr54/sfs-kev-apertus8b) |
 
-## 📂 SFS Dataset
+## SFS dataset
 
 Download: **https://we.tl/t-kNrVE1Boqb4Vxx0g** (zip, 1.05 GB, 819 files; link valid until 10 Dec 2026)
 
-- PDF, Word, Excel and PowerPoint documents in their original format; training videos are provided as transcripts (.txt/.srt).
+- PDF, Word, Excel, and PowerPoint documents in their original format; training videos are provided as transcripts (`.txt`/`.srt`).
 - Personal and commercial data are blacked out in the documents.
 - Read `DISCLAIMER_READ_FIRST.txt` in the zip before use: Hack Apertus use only, no other use without written approval of SFS Group Schweiz AG.
-- **Do not commit the documents, extracted text or embeddings to your repository.** Link to this download instead.
+- **Do not commit the documents, extracted text, or embeddings to the repository.**
 
-### Dataset Overview (819 Files — Plain-English Guide)
+### Dataset overview (819 files)
 
-The raw dataset covers **SFS Flat Roofing (`FR`) fastening systems** — screws/fasteners, plastic sleeves, stress plates (washers that distribute load on roof insulation), induction-welding (`isoweld`), and installation tools.
+The raw dataset covers **SFS Flat Roofing (`FR`) fastening systems**: screws/fasteners, plastic sleeves, stress plates (washers that distribute load on roof insulation), induction-welding (`isoweld`), and installation tools.
 
-| Term / Folder | What it means (without a construction background) |
+| Term / Folder | What it means |
 | --- | --- |
-| **Fasteners, Sleeves, Stress Plates** | The 3 core roof-fixing parts: metal **screws** (fasteners), plastic **tubes** (sleeves) that prevent thermal bridging/crushing, and flat **washers** (stress plates) that hold down insulation/membrane. |
+| **Fasteners, Sleeves, Stress Plates** | The three core roof-fixing parts: metal screws (fasteners), plastic tubes (sleeves) that prevent thermal bridging or crushing, and flat washers (stress plates) that hold down insulation and membrane. |
 | **isoweld** | SFS's induction-welding system: heats a coated stress plate through the roof membrane so it bonds without puncturing the waterproofing layer. |
 | **DoPs** *(Declarations of Performance)* | Mandatory EU/CE legal documents stating tested mechanical strength, corrosion resistance, and fire/load ratings for each product. |
 | **ETA** *(European Technical Assessment)* | Official EU-wide structural approval certifying that a fastening system is safe for flat-roof construction. |
 | **FM CoC** *(FM Approvals Certificate of Compliance)* | Third-party insurance certification (widely required for commercial roofs) verifying wind-uplift and fire performance. |
 | **EPDs** *(Environmental Product Declarations)* | Standardized sustainability sheets reporting carbon footprint and lifecycle environmental impact. |
 | **Partial safety factors (`Ym`)** | Country-specific safety margin multipliers used when calculating how many fasteners a roof needs against wind uplift. |
-| **FR Infos** *(Flat Roofing Infos)* | Chronological internal/customer bulletins (2015–2024) covering product updates, discontinued items, wind-uplift tests, tool manuals, and video transcripts. |
+| **FR Infos** *(Flat Roofing Infos)* | Chronological internal/customer bulletins (2015 to 2024) covering product updates, discontinued items, wind-uplift tests, tool manuals, and video transcripts. |
 
-### Practice set: training and test questions with golden answers
+### Practice set
 
-15 real questions in DE, EN, FR and IT, each with a golden answer, must-have facts, must-not-say facts and the source document + page. They include "not in the documents", out-of-scope and clarifying-question cases.
+15 real questions in DE, EN, FR, and IT, each with a golden answer, must-have facts, must-not-say facts, and the source document and page. They include "not in the documents", out-of-scope, and clarifying-question cases.
 
-- `practice_set/SFS_training_set_10.xlsx` (+ `.jsonl`): 10 questions to build and tune your assistant
-- `practice_set/SFS_test_set_5.xlsx` (+ `.jsonl`): 5 questions to test it; do not tune on them
-- `practice_set/SFS_extra_training_set_10.xlsx` (+ `.jsonl`): 10 more real questions with answers reviewed as correct by SFS experts (no must-have facts or page references)
+- `practice_set/SFS_training_set_10.xlsx` (+ `.jsonl`): 10 questions to build and tune the assistant
+- `practice_set/SFS_test_set_5.xlsx` (+ `.jsonl`): 5 questions to test it; never used for tuning
+- `practice_set/SFS_extra_training_set_10.xlsx` (+ `.jsonl`): 10 more real questions with answers reviewed as correct by SFS experts
 
-### Final assessment
-
-SFS keeps a separate final question set that is not shared. At the end of the hackathon, when your bot is ready, you receive the final questions without answers. Run them through your bot and hand the answers (with sources and response time) back to the SFS mentor, who scores them for the final presentation.
-
-## The structure
-
-Keep the files and directories as shown below — don't rename or move them.
+## Repository structure
 
 | Path | What it is |
 | --- | --- |
-| `README.md` | Project overview, pipeline, and submission requirements |
-| `technical_report.md` | Architecture, evaluation, and limitations |
+| `README.md` | Project overview, architecture, and evaluation summary |
+| `technical_report.md`, `AlpineDescent_Report.pdf` | Full technical report (max 6 pages without references) |
+| `figures/` | Architecture, pipeline journey, and Apertus usage figures |
 | `challenge_description.md` | Challenge specification and deliverables |
 | `LICENSE` | Apache-2.0 |
 | `pyproject.toml`, `Makefile` | Dependencies, tooling, and task runners |
 | `resources.py`, `resources/` | Resource path helper and local SFS dataset (gitignored) |
-| `src/` | Filter gate (`gate.py`, `doc_mapper.py`) and pipeline code |
-| `scripts/` | Evaluation scripts (`eval_gate.py`) |
-| `tests/` | Unit tests (`test_gate.py`) |
-| `docs/` | Design docs, event context, and assets |
+| `src/` | Filter gate (`gate.py`, `kev_gate.py`, `doc_mapper.py`) and RAG pipeline (`rag.py`); the full `alpine` engine (`src.sfs_assistant`) is on branch `feat/core-pipeline` (commit `ad40700`) |
+| `scripts/` | Evaluation, benchmarking, and PDF export scripts |
+| `tests/` | Unit tests |
+| `docs/` | Design docs, evaluation history, and assets |
 | `practice_set/` | Training and test QA sets |
 
-## Environment
+## Environment and running
 
-- Include instructions for running the project in your technical report.
-- Use the following environment variables:
+Copy `.env.example` to `.env` and set:
+
+```text
+LLM_NAME=<model name and version>
+LLM_BASE_URL=<OpenAI-compatible endpoint base URL>
+LLM_API_KEY=<API key>
+SFS_DATA_DIR=<path to SFS documents outside the repository>
 ```
-LLM_NAME — name and version of the model
-LLM_BASE_URL — endpoint base URL
-LLM_API_KEY — your API key
+
+The final `alpine` pipeline (`src.sfs_assistant`, on branch `feat/core-pipeline` at commit `ad40700`) runs with Python 3.12 and `uv`:
+
+```bash
+# Build SQLite pages, fact tables, and supersession table once per release
+uv run python -m src.sfs_assistant.ingest.build_pages
+uv run python -m src.sfs_assistant.ingest.tables
+uv run python -m src.sfs_assistant.ingest.load_supersession
+uv run python -m src.sfs_assistant.ingest.aliases
+uv run python -m src.sfs_assistant.ingest.visual
+
+# Serve chat UI or review UI
+uv run uvicorn src.sfs_assistant.server:app --port 8000
+uv run uvicorn src.sfs_assistant.review:app --port 8010
+
+# Run batch evaluation with measured timestamps
+uv run python -m src.sfs_assistant.batch QUESTIONS.xlsx --warmup
+uv run python -m src.sfs_assistant.eval.run --sets train,extra,synth --judge --tag NAME
 ```
 
-## 📦 Submission Requirements & Deliverables
+## Submission requirements
 
-The submission must:
-1. follow the template repo and include all prerequisite files and definitions
-2. run end-to-end when judges try to run it
-
-### Technical Report (pdf)
-- Update [technical_report.md](technical_report.md) in this repository with all the details for your submission.
-- Upload a pdf of your technical report to the root of the repo, named as `TeamName_Report.pdf`.
-- Format: pdf, max. 6 pages w/o references
-- Submit the pdf of the technical report.
-
-### Demo video (URL)
-- Max. 2 min demo video of your prototype
-- Add the link to the **Demo** field at the top of [technical_report.md](technical_report.md)
-- Submit the URL of the video.
-
-### Pitch deck (pdf)
-- Max. 10 slides
+1. **Technical report (PDF):** [technical_report.md](technical_report.md) and `AlpineDescent_Report.pdf` at the repository root (max 6 pages without references).
+2. **Demo video (URL):** Max 2 min demo video linked in [technical_report.md](technical_report.md).
+3. **Pitch deck (PDF):** Max 10 slides.
 
 ## Credits
 
-- **[jaredpalmer/kev](https://github.com/jaredpalmer/kev)** — used for `apertus-kev` finetuning.
-- **[HackApertus/basel-sfs](https://github.com/HackApertus/basel-sfs)** — Hack Apertus Basel hackathon template repository.
-- **SFS (SFS Group Schweiz AG)** — partner company that provided the flat-roofing product dataset and evaluation QA sets.
+- **[jaredpalmer/kev](https://github.com/jaredpalmer/kev)** and **[Parlamentsthemen Apertus patch](https://github.com/prakash-aryan/parlamentsthemen)**: used for `sfs-kev-apertus8b` router fine-tuning.
+- **[HackApertus/basel-sfs](https://github.com/HackApertus/basel-sfs)**: Hack Apertus Basel hackathon template repository.
+- **SFS (SFS Group Schweiz AG)**: partner company that provided the flat-roofing product dataset and evaluation QA sets.
 
 ## License
 
-All Hack Apertus projects are open-sourced. Please check our Terms & Conditions for specific licensing details (6. What you build is open source): https://hackapertus.ch/terms-and-conditions
+Code is licensed under [Apache-2.0](LICENSE) and report text under CC BY 4.0. All Hack Apertus projects are open-sourced per [Hack Apertus Terms & Conditions](https://hackapertus.ch/terms-and-conditions). SFS product documents are not part of this repository.

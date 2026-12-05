@@ -1,4 +1,4 @@
-"""Export technical_report.md to technical_report.pdf via headless Chrome."""
+"""Export technical_report.md to AlpineDescent_Report.pdf via headless Chrome."""
 
 import argparse
 import base64
@@ -200,7 +200,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=REPO_ROOT / "technical_report.pdf",
+        default=REPO_ROOT / "AlpineDescent_Report.pdf",
         help="Output PDF file.",
     )
     parser.add_argument(

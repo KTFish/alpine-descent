@@ -18,15 +18,25 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
 
-      - name: Build and verify technical_report.pdf
+      - name: Build and verify AlpineDescent_Report.pdf
         run: |
-          uv run --with markdown --with pymupdf python scripts/export_report_pdf.py --max-pages 6
+          uv run --with markdown --with pymupdf python scripts/export_report_pdf.py --output AlpineDescent_Report.pdf --max-pages 6
+
+      - name: Commit AlpineDescent_Report.pdf to repo root
+        run: |
+          if [ -n "$(git status --porcelain AlpineDescent_Report.pdf)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add AlpineDescent_Report.pdf
+            git commit -m "docs: update AlpineDescent_Report.pdf [skip ci]"
+            git push origin HEAD:main
+          fi
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="report-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
-          gh release create "$TAG" technical_report.pdf \
+          gh release create "$TAG" AlpineDescent_Report.pdf \
             --title "Technical report (${GITHUB_SHA::7})" \
-            --notes "Automated PDF build from \`technical_report.md\` at \`${GITHUB_SHA}\`."
+            --notes "Automated PDF build of \`AlpineDescent_Report.pdf\` from \`technical_report.md\` at \`${GITHUB_SHA}\`."
