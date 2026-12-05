@@ -9,6 +9,15 @@ the chat. Numbers: [cross-pipeline-results.md](cross-pipeline-results.md).
 reads it from the table directly; only the open questions go to document search, and there the best search of the
 team (Ghassen's) finds the pages, Apertus writes, and every statement is checked against its source.**
 
+## Where the code is
+
+- Front end, SQL tables, templates, checks, our search: `src/sfs_assistant/`.
+- Ghassen's ingestion (builds his index): `src/ingest/` + `src/common/`, docs in `docs/ghassen-ingest-*.md`,
+  dependencies `uv sync --extra ingest`. His index covers all 819 files: 588 read, 147 skipped on purpose (FR Info
+  attachments such as the 2017 catalogue and old ETAs, DoP pages in other languages, subtitles without speech).
+- Ghassen's retrieval and writer: branch `ghassen/full-pipeline`, served to our search by
+  `src/sfs_assistant/engines/services/ghassen_service.py` (`/retrieve`).
+
 ## Who built what
 
 | Part | Built by | What it does |
