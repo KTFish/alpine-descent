@@ -1,3 +1,10 @@
+resources/*
+!resources/processed/
+resources/processed/*
+!resources/processed/benchmarks/
+resources/processed/benchmarks/*
+!resources/processed/benchmarks/*.jsonl
+
 # Secrets and local config
 .env
 .env.*
@@ -45,12 +52,13 @@ build/
 apm_modules/
 
 # Per harness primitives
-.agents/
 .gemini/
 .github/agents/
 .github/instructions/
-.claude/
 .cursor/
 
 AGENTS.md
 CLAUDE.md
+
+# Generated PDFs
+*.pdf

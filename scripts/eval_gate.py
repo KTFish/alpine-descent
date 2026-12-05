@@ -1,4 +1,4 @@
-"""Baseline evaluation script for the SFS pre-retrieval filter gate."""
+"""Baseline evaluation script for the V2 two-stage SFS pre-retrieval filter gate."""
 
 from __future__ import annotations
 
@@ -15,8 +15,14 @@ if str(REPO_ROOT) not in sys.path:
 
 from src.gate import classify_query, create_client  # noqa: E402
 
+GATE_VERSION = "v2"
 DEFAULT_DATASET = REPO_ROOT / "practice_set" / "SFS_training_set_10.jsonl"
 DEFAULT_CACHE = REPO_ROOT / ".cache" / "eval_gate_cache.json"
+
+ID_EXPECTED_OVERRIDES: dict[str, str] = {
+    "FS-032": "handle",
+    "FS-036": "clarify",
+}
 
 
 def load_rows(path: Path) -> list[dict[str, str]]:
@@ -42,18 +48,28 @@ def save_cache(path: Path, cache: dict[str, dict[str, Any]]) -> None:
         handle.write("\n")
 
 
-def map_expected(expected_result: str) -> str:
-    """Map dataset expected result to binary Answer / No answer."""
-    return "Answer" if expected_result in {"Answer", "Clarifying question"} else "No answer"
+def map_expected(row: dict[str, str]) -> str:
+    """Map dataset row to 3-way expected gate decision (handle | reject | clarify)."""
+    item_id = row.get("ID", "")
+    if item_id in ID_EXPECTED_OVERRIDES:
+        return ID_EXPECTED_OVERRIDES[item_id]
+    expected_result = row.get("Expected result", "")
+    if expected_result == "Answer":
+        return "handle"
+    if expected_result == "Clarifying question":
+        return "clarify"
+    return "reject"
 
 
 def map_decision(decision: str) -> str:
-    """Map gate decision to binary Answer / No answer."""
-    return "Answer" if decision == "handle" else "No answer"
+    """Normalize gate decision into the 3-way evaluation label."""
+    if decision in {"handle", "reject", "clarify"}:
+        return decision
+    return "reject"
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Evaluate the SFS pre-retrieval filter gate.")
+    parser = argparse.ArgumentParser(description="Evaluate the SFS V2 pre-retrieval filter gate.")
     parser.add_argument(
         "--refresh",
         action="store_true",
@@ -72,26 +88,39 @@ def main() -> int:
 
     must_handle_total = 0
     false_rejections = 0
-    early_reject_candidates = 0
-    early_rejections = 0
+    early_exit_candidates = 0
+    early_exits = 0
     correct = 0
     fallbacks = 0
+    latencies: list[float] = []
 
-    print(f"Evaluating {len(rows)} items from {DEFAULT_DATASET.relative_to(REPO_ROOT)}...\n")
-    print(f"{'ID':<8} {'Expected':<12} {'Predicted':<12} {'Decision':<10} {'Category':<18} {'Latency':>9} {'Cached'}")
-    print("-" * 86)
+    print(f"Evaluating {len(rows)} items from {DEFAULT_DATASET.relative_to(REPO_ROOT)} (gate={GATE_VERSION})...\n")
+    print(
+        f"{'ID':<8} {'Expected':<9} {'Predicted':<9} {'Category':<18} "
+        f"{'Latency':>9} {'Files':>6} {'Cached':<6} {'Mapped Paths'}"
+    )
+    print("-" * 110)
 
     for row in rows:
         item_id = row["ID"]
         question = row["Question"]
-        expected_label = map_expected(row["Expected result"])
+        source_of_truth = row.get("Source of truth", "")
+        expected_label = map_expected(row)
 
         cached_entry = cache.get(item_id)
-        if not args.refresh and cached_entry is not None and cached_entry.get("question") == question:
-            decision = cached_entry["decision"]
-            reason_category = cached_entry["reason_category"]
+        cache_hit = (
+            not args.refresh
+            and cached_entry is not None
+            and cached_entry.get("gate_version") == GATE_VERSION
+            and cached_entry.get("question") == question
+        )
+        if cache_hit and cached_entry is not None:
+            decision = str(cached_entry["decision"])
+            reason_category = str(cached_entry["reason_category"])
             latency_ms = float(cached_entry["latency_ms"])
             fallback_triggered = bool(cached_entry["fallback_triggered"])
+            mapped_paths = list(cached_entry.get("mapped_paths", []))
+            resolved_files_count = int(cached_entry.get("resolved_files_count", 0))
             is_cached = True
         else:
             if client is None:
@@ -101,51 +130,63 @@ def main() -> int:
             reason_category = result.reason_category
             latency_ms = result.latency_ms
             fallback_triggered = result.fallback_triggered
+            mapped_paths = result.mapped_paths
+            resolved_files_count = len(result.resolved_files)
             cache[item_id] = {
+                "gate_version": GATE_VERSION,
                 "question": question,
                 "decision": decision,
                 "reason_category": reason_category,
                 "latency_ms": latency_ms,
                 "fallback_triggered": fallback_triggered,
+                "mapped_paths": mapped_paths,
+                "resolved_files_count": resolved_files_count,
+                "failed_questions": result.failed_questions,
             }
             cache_dirty = True
             is_cached = False
 
         predicted_label = map_decision(decision)
+        latencies.append(latency_ms)
 
         if fallback_triggered:
             fallbacks += 1
         if predicted_label == expected_label:
             correct += 1
 
-        if expected_label == "Answer":
+        if expected_label == "handle":
             must_handle_total += 1
-            if predicted_label != "Answer":
+            if predicted_label != "handle":
                 false_rejections += 1
         else:
-            early_reject_candidates += 1
-            if predicted_label == "No answer":
-                early_rejections += 1
+            early_exit_candidates += 1
+            if predicted_label == expected_label:
+                early_exits += 1
 
+        paths_str = ", ".join(mapped_paths) if mapped_paths else "[]"
         print(
-            f"{item_id:<8} {expected_label:<12} {predicted_label:<12} {decision:<10} "
-            f"{reason_category:<18} {latency_ms:>7.1f}ms {is_cached}"
+            f"{item_id:<8} {expected_label:<9} {predicted_label:<9} {reason_category:<18} "
+            f"{latency_ms:>7.1f}ms {resolved_files_count:>6} {str(is_cached):<6} {paths_str}"
         )
+        print(f"         Source of truth: {source_of_truth}")
 
     if cache_dirty or args.refresh:
         save_cache(DEFAULT_CACHE, cache)
 
     accuracy = (correct / len(rows) * 100.0) if rows else 0.0
     false_rejection_rate = (false_rejections / must_handle_total * 100.0) if must_handle_total else 0.0
-    early_rejection_rate = (early_rejections / early_reject_candidates * 100.0) if early_reject_candidates else 0.0
+    early_exit_rate = (early_exits / early_exit_candidates * 100.0) if early_exit_candidates else 0.0
+    avg_latency = (sum(latencies) / len(latencies)) if latencies else 0.0
+    max_latency = max(latencies) if latencies else 0.0
 
     print("\nSummary:")
-    print(f"  Accuracy: {correct}/{len(rows)} ({accuracy:.1f}%)")
-    print(f"  Must-handle items (Answer + Clarifying): {must_handle_total}")
+    print(f"  3-way Accuracy: {correct}/{len(rows)} ({accuracy:.1f}%)")
+    print(f"  Must-handle items (FS-003, FS-004, FS-006, FS-009, FS-032): {must_handle_total}")
     print(f"  False rejections: {false_rejections}/{must_handle_total} ({false_rejection_rate:.1f}%)")
-    print(f"  Early-reject candidates: {early_reject_candidates}")
-    print(f"  Early rejections: {early_rejections}/{early_reject_candidates} ({early_rejection_rate:.1f}%)")
+    print(f"  Early-exit candidates (reject + clarify): {early_exit_candidates}")
+    print(f"  Exact early exits: {early_exits}/{early_exit_candidates} ({early_exit_rate:.1f}%)")
     print(f"  Fallbacks triggered: {fallbacks}/{len(rows)}")
+    print(f"  Latency avg / max: {avg_latency:.1f}ms / {max_latency:.1f}ms")
     print(f"  Cache file: {DEFAULT_CACHE.relative_to(REPO_ROOT)}")
 
     return 0 if false_rejections == 0 else 1

@@ -1,0 +1,45 @@
+name: Deploy to public repository
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-public:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify no SFS data or secrets are tracked
+        run: |
+          forbidden=$(
+            {
+              git ls-files | grep -E '^(data/|index/|indexes/|vectorstore/|chroma/|qdrant_storage/|resources/raw/|SFS_HackApertus_Basel_2026/)' || true
+              git ls-files | grep -E '^\.env' | grep -v '^\.env\.example$' || true
+              git ls-files | grep -iE '\.(db|sqlite|sqlite3|parquet|faiss|lance|npy|zip|bin|safetensors|gguf|pt|ckpt|docx|pptx)$' || true
+            } | sort -u
+          )
+          if [ -n "$forbidden" ]; then
+            echo "Refusing to deploy: forbidden data or secret files are tracked:"
+            echo "$forbidden"
+            exit 1
+          fi
+
+      - name: Set up SSH deploy key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.PUBLIC_REPO_DEPLOY_KEY }}
+
+      - name: Push main to KTFish/alpine-descent
+        run: |
+          if git fetch git@github.com:KTFish/alpine-descent.git refs/heads/main:refs/remotes/public/main 2>/dev/null; then
+            if ! git diff --quiet refs/remotes/public/main HEAD -- .github/workflows; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git rm -rf --quiet .github/workflows || true
+              git checkout refs/remotes/public/main -- .github/workflows 2>/dev/null || true
+              git commit -m "chore: preserve public repo workflows"
+            fi
+          fi
+          git push --force git@github.com:KTFish/alpine-descent.git HEAD:refs/heads/main
