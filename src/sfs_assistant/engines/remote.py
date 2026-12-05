@@ -10,7 +10,8 @@ page_pdf, path}], "passage_ids": [int], "trace": [{stage, ms, info}]}. `passage_
 retrieve from Jakob's benchmark database (fields-repaired.sqlite), so his scorer can grade their citations natively.
 
 Ports (override with SFS_ENGINE_<NAME>_URL): ghassen 8201, jan2 8202, jakob 8203 (Clef runtime), jan_fields 8212,
-jakob_std8b 8213 (his Standard 8B baseline).
+jakob_std8b 8213 (his Standard 8B baseline), amine 8204 (our pipeline before the
+constraint fixes, services/alpine_service.py from a worktree at 84b8826).
 """
 
 from __future__ import annotations
@@ -27,8 +28,10 @@ from typing import Any
 from ..core import lang as langmod
 from ..core.types import Result, Source, StageTrace
 
-DEFAULT_PORTS = {"ghassen": 8201, "jan2": 8202, "jakob": 8203, "jan_fields": 8212, "jakob_std8b": 8213, "ghassen8b": 8221}
+DEFAULT_PORTS = {"ghassen": 8201, "jan2": 8202, "jakob": 8203, "amine": 8204, "jan_fields": 8212, "jakob_std8b": 8213,
+                 "ghassen8b": 8221}
 LABELS = {
+    "amine": "Amine · SQL templates + Kev router + 8B claims (before the fixes)",
     "ghassen": "Ghassen · hybrid retrieval + 70B claims",
     "jan2": "Jan · Kev gate + BM25 (8B)",
     "jakob": "Jakob · Clef gate + hybrid retry (8B)",

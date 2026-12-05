@@ -30,6 +30,8 @@ done
 # paths in wt-jakob/.env (see docs/clef-runtime.md there). jakob_service.py = the older kit-only typed-facts pipeline.
 (cd "$ROOT/wt-jakob" && uv run --project . python "$SVC/jakob_runtime_service.py" --port 8203 --pipeline clef-retry > "$RUNS/jakob/service-clef.log" 2>&1 &)
 (cd "$ROOT/wt-jakob" && uv run --project . python "$SVC/jakob_runtime_service.py" --port 8213 --pipeline baseline > "$RUNS/jakob/service-std8b.log" 2>&1 &)
+# Amine = our pipeline before the constraint fixes (git worktree add ../wt-amine 84b8826; cp .env; uv sync)
+(cd "$ROOT/wt-amine" && uv run --project . python "$SVC/alpine_service.py" --port 8204 > "$RUNS/runs/amine_service.log" 2>&1 &)
 
 sleep 20
-for p in 8201 8221 8202 8212 8203 8213; do printf '%s ' "$p"; curl -s -m 3 "http://127.0.0.1:$p/health" | head -c 90; echo; done
+for p in 8201 8221 8202 8212 8203 8213 8204; do printf '%s ' "$p"; curl -s -m 3 "http://127.0.0.1:$p/health" | head -c 90; echo; done

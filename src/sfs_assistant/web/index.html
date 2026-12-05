@@ -149,7 +149,7 @@
   .card-top { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--sub); margin-bottom:6px; }
   .card-top b { font-size:12px; color:var(--ink); }
   .card-top .grow { flex:1; }
-  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen, .card-top .eng.ghassen8b { background:#2e9e5b; } .card-top .eng.jakob, .card-top .eng.jakob_std8b { background:#c47f12; }
+  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen, .card-top .eng.ghassen8b { background:#2e9e5b; } .card-top .eng.jakob, .card-top .eng.jakob_std8b { background:#c47f12; } .card-top .eng.amine { background:#8a1c10; } .card-top .eng.jan_fields { background:#1c5fa8; }
 
   /* live progress (squares, red = running) */
   .prog { padding:2px 0 4px; }
@@ -459,11 +459,13 @@
         <button class="mi" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
         <label class="mi"><span data-i18n="engineLbl"></span>
           <select id="engine" class="engine" data-i18n-title="engineTitle">
-            <option value="alpine">Final pipeline · Alpine Descent</option>
+            <option value="alpine">Final pipeline · Amine's + fixes from Jakob's benchmark</option>
+            <option value="amine">Amine · SQL templates + Kev router + 8B claims (before the fixes)</option>
             <option value="jan">Jan · BM25 baseline (8B)</option>
             <option value="ghassen">Ghassen · hybrid + 70B claims</option>
             <option value="ghassen8b">Ghassen · hybrid + 8B claims</option>
             <option value="jan2">Jan · Kev gate + BM25 (8B)</option>
+            <option value="jan_fields">Jan · Kev gate + BM25 on Jakob's DB (8B)</option>
             <option value="jakob">Jakob · Clef gate + hybrid (8B)</option>
             <option value="jakob_std8b">Jakob · Standard 8B</option>
             <option value="compare" data-i18n="engCompare"></option>
@@ -546,7 +548,7 @@
       </div>
       <div class="pane" id="pane-pipe">
         <div id="pp">
-          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Final pipeline · Alpine Descent</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
+          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Final pipeline</option><option value="amine">Amine · before the fixes</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan_fields">Jan · on Jakob's DB</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
           <div id="why" class="idle"></div>
           <div class="legend"><span><i style="border:3px solid #000"></i><span data-i18n="lgPassed"></span></span><span><i style="border:3px solid var(--red)"></i><span data-i18n="lgLive"></span></span><span><i style="background:#f0ecff;border:1px solid #7b61ff"></i><span data-i18n="lgLlm"></span></span><span id="lgSqlItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i><span data-i18n="lgSql"></span></span><span id="lgIdxItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i>Index / database</span><span id="lgAuxItem"><i style="background:#fff3e0;border:1px solid #e08a00"></i>other open model (embedder, reranker, gate)</span><span class="zoom"><button id="zOut" title="−">−</button><button id="zFit" data-i18n="fit"></button><button id="zIn" title="+">+</button><button id="zFull" title="Full screen">⤢</button></span></div>
           <div id="mm"></div>
@@ -849,7 +851,10 @@ const DIAGRAM_JAKOB_STD = `flowchart TD
 // engine -> [diagram source, language-independent?]; ours has a German version
 const DIAGRAMS = {
   jan: () => DIAGRAM_JAN, ghassen: () => DIAGRAM_GHASSEN('70B'), ghassen8b: () => DIAGRAM_GHASSEN('8B'),
-  jan2: () => DIAGRAM_JAN2, jakob: () => DIAGRAM_JAKOB, jakob_std8b: () => DIAGRAM_JAKOB_STD,
+  jan2: () => DIAGRAM_JAN2, jan_fields: () => DIAGRAM_JAN2, jakob: () => DIAGRAM_JAKOB, jakob_std8b: () => DIAGRAM_JAKOB_STD,
+  // ours before the constraint fixes (5 Dec, 84b8826): the final diagram without the new checks
+  amine: () => (diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN).replace('<br/>a condition of the question not in the table<br/>(board thickness, membrane thickness) → not documented', '').replace('<br/>Bedingung der Frage nicht in der Tabelle<br/>(Plattendicke, Bahndicke) → nicht dokumentiert', '')
+    .replace(' / variant (-B)', '').replace(' / Variante (-B)', ''),
 };
 const CLASSDEF = {
   dark:  `\n  classDef llm fill:#2a2346,stroke:#a594ff,color:#ece9ff\n  classDef sql fill:#16322a,stroke:#3ccf91,color:#dcf7ea\n  classDef aux fill:#3a2a12,stroke:#f0a030,color:#fde9c8\n`,
@@ -1118,11 +1123,11 @@ function openSource(s) {
 }
 // ---------- diagram
 let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
-const ENGINE_NAME = { alpine:'Final pipeline · Alpine Descent', jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
+const ENGINE_NAME = { alpine:"Final pipeline · Amine's + fixes from Jakob's benchmark", amine:'Amine · SQL templates + Kev router + 8B claims (before the fixes)', jan_fields:"Jan · Kev gate + BM25 on Jakob's DB (8B)", jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
   jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Clef gate + hybrid (8B)', jakob_std8b:'Jakob · Standard 8B' };
 // teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
-const REMOTE = new Set(['ghassen', 'ghassen8b', 'jan2', 'jakob', 'jakob_std8b']);
-const ALL_ENGINES = ['alpine', 'ghassen', 'jan2', 'jakob'];
+const REMOTE = new Set(['amine', 'ghassen', 'ghassen8b', 'jan2', 'jan_fields', 'jakob', 'jakob_std8b']);
+const ALL_ENGINES = ['alpine', 'amine', 'ghassen', 'jan2', 'jakob'];
 // which engine's diagram to show: the selected answer's, else the picker's
 const diagEngine = () => {   // the panel picker wins, else the selected answer's engine, else the dropdown's
   const e = $('#diagSel').value || (selected ? selected.engine : $('#engine').value);
@@ -1131,13 +1136,13 @@ const diagEngine = () => {   // the panel picker wins, else the selected answer'
 const diagIs = e => !!mm.querySelector('svg') && !!diagramKey && diagramKey.split('|')[0] === e;
 function ensureDiagram() {
   const eng = diagEngine(), dark = theme() === 'dark';
-  diagramLang = eng !== 'alpine' ? 'en' : (lang === 'de' ? 'de' : 'en');   // teammates' diagrams exist in English only
+  diagramLang = !['alpine', 'amine'].includes(eng) ? 'en' : (lang === 'de' ? 'de' : 'en');   // teammates': English only
   const key = [eng, diagramLang, dark].join('|');
   if (diagramReady && key === diagramKey) return diagramReady;
   diagramKey = key; mm.replaceChildren();
   $('#diagTitle').textContent = ENGINE_NAME[eng];
-  $('#lgSqlItem').style.display = eng === 'alpine' ? '' : 'none';
-  $('#lgIdxItem').style.display = eng === 'alpine' || eng === 'jan' ? 'none' : '';
+  $('#lgSqlItem').style.display = ['alpine', 'amine'].includes(eng) ? '' : 'none';
+  $('#lgIdxItem').style.display = ['alpine', 'amine', 'jan'].includes(eng) ? 'none' : '';
   $('#lgAuxItem').style.display = ['ghassen', 'ghassen8b', 'jakob'].includes(eng) ? '' : 'none';
   mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict',
     themeVariables:{ fontFamily:getComputedStyle(document.body).fontFamily, fontSize:'13px' }, flowchart:{ htmlLabels:true, curve:'basis' } });
