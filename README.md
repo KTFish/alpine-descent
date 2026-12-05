@@ -112,6 +112,11 @@ See the [Pipeline Context](docs/designs/filter-gate-baseline-using-keera-gateway
 
 ### Evaluation & Performance
 
+The published Alpine Descent benchmark consists of the **108 Revision 3 development cases**. The internal evaluation set is administered separately and its records and results stay internal. The five official SFS test questions and the organizer’s final assessment are separate from the team benchmark and from each other.
+
+Download the [repaired benchmark kit](https://github.com/KTFish/alpinedescent/releases/tag/team-benchmark-rev3-repaired-r2) for the questions, reviewed labels, pinned SQLite snapshot, and scorer.
+
+
 ```mermaid
 flowchart LR
     subgraph Legend["Legend"]
