@@ -613,7 +613,10 @@ T_CMP = {
 def overview_answer(question: str, sl: Slots, pr: PremiseResult, lang: Lang) -> Draft | None:
     # "Brauche ich bei OSB 15 mm eine andere Schraube?" / "Kann ich in Sperrholz 12 mm befestigen?" name a deck
     # thickness and no product (loop round 104 asked back / refused): the minimum thicknesses answer it
-    dt = _DECK_T.search(question) if sl.substrate in ("timber", "concrete") and sl.build_up_mm is None else None
+    from .deck_thickness import _INSUL
+
+    # "Rockwool insulation with isotak on concrete 160 mm" is a build-up, not a slab (probe, 5 Dec)
+    dt = _DECK_T.search(question) if sl.substrate in ("timber", "concrete") and sl.build_up_mm is None         and not _INSUL.search(question) else None
     # "Muss ich bei Porenbeton vorbohren?" got an RAG "must pre-drill" from the concrete row of TS-6,0 (loop round
     # 116, the sheet's aerated row has "–"): the substrate's pre-drill values per fastener, as the sheets give them
     drill = bool(_ASKS_DRILL.search(question)) and not dt and not _DRILL_TOOL.search(question) \

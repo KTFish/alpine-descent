@@ -1181,3 +1181,10 @@ def test_steel_above_single_sheet_max_is_not_allowed():
     d = dt.deck_thickness_answer("Which fastener for a 2 mm steel deck?", "en")
     assert d is not None and d.refusal_category == "not_documented" and "allow" not in d.sentences[0]
     assert dt.deck_thickness_answer("Welche Schraube für Holz 60 mm?", "de") is None  # may be the build-up
+
+
+def test_membrane_maker_is_not_a_foreign_combination():
+    from src.sfs_assistant.paths import guards
+
+    assert not guards.BRAND.search("Welche Schraube für Bauder PIR Dämmung 140 mm auf Beton?")
+    assert guards.BRAND.search("Darf ich Hilti-Schrauben mit RP50n-Tüllen kombinieren?")
