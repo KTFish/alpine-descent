@@ -26,7 +26,7 @@ from .i18n import conf_line, t
 from .paths import (
     applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, tools, unknown, warranty,
 )
-from .paths import accessory, clband, describe, membrane_plate, eta, installation, lineage, newest, pullthrough, systems
+from .paths import accessory, clband, deck_thickness, describe, membrane_plate, eta, installation, lineage, newest, pullthrough, systems
 from .paths import guards
 from .paths.base import Draft
 from .render import render
@@ -329,6 +329,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and FLAGS.use_template_path:
         # "Which plate for an EPDM membrane with isoweld?": the FI-P variant per membrane (fresh questions, 5 Dec)
         draft = _safe(membrane_plate.membrane_plate_answer, q, pr, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path and not pr.resolved and sl.build_up_mm is None:
+        # "Welche Schraube für Trapezblech 0,5 mm?": the sheets' minimum deck thickness per fastener (fresh v2, 5 Dec)
+        draft = _safe(deck_thickness.deck_thickness_answer, q, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path:
         # "BS-5,5 for timber?": a size the family does not have and no document mentions -> the documented sizes

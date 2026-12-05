@@ -155,7 +155,11 @@ _WHICH_GOES = re.compile(r"(?:welche|which|what|quel|quale)\w*\b.{0,40}(?:pass|f
                          # "Quale piastra per IR2-4,8?" (loop round 95 asked for substrate and build-up)
                          r"|\b(?:welche\w*|which|what|quel\w*|quale)\s+(?:teller|lastverteilteller|tülle\w*|sleeves?|"
                          r"stress plates?|plates?|plaquettes?|douilles?|piastr[ae]|boccol[ae])\s+(?:für|zu[rm]?|for|pour|"
-                         r"per)\b", re.I)
+                         r"per)\b"
+                         # "Can the IR2-4,8 be used with sleeves?" asked "which product?" (fresh v2, 5 Dec)
+                         r"|\b(?:used|use|usable|verwend\w*|einsetz\w*|utilis\w*|usa\w*|utilizz\w*)\s+(?:with|mit|avec|"
+                         r"con)\s+(?:a\s+|an\s+|einer\s+|une\s+|una\s+|des\s+|delle\s+)?(?:sleeves?|tüllen?|douilles?|"
+                         r"boccol[ae]|stress plates?|plates?|tellern?|plaquettes?|piastr[ae])(?![a-z])", re.I)
 PARTNERS = {
     "de": "{p} ist kombinierbar mit: {lst}",
     "en": "{p} can be combined with: {lst}",

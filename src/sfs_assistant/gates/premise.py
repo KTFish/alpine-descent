@@ -51,7 +51,8 @@ _LEN_AFTER = r"{fam}" + _NOUN + r"\s*(?:en|in|à|a|mit|with|de|di|da|von|of|,|:)
 
 # "RP50x120n gibts auch in 130?", "BS-6,1 also in 95 mm?", "existe aussi en 300 ?": another length of the product
 # (loop round 8: the 120 row was answered, the asked 130 ignored)
-_ALSO_LEN = r"{fam}" + r"\D{{0,25}}?\b(?:auch|also|aussi|anche)\s+(?:in|en|a|als|as|da|de|di|mit|with)?\s*(\d{{2,3}})(?![\d,.]\d)\s*(?:mm)?"
+# "La DT-S-4,8 esiste da 76 mm?" (fresh v2: answered "up to 89 mm" instead of "76 not listed")
+_ALSO_LEN = r"{fam}" + r"\D{{0,25}}?\b(?:auch|also|aussi|anche|esiste|existe(?:-t-(?:il|elle))?|disponibile|erhältlich)\s+(?:in|en|a|als|as|da|de|di|mit|with)?\s*(\d{{2,3}})(?![\d,.]\d)\s*(?:mm)?"
 
 
 # "FI-R-20n Länge 120 Materialnummer?" (unit optional after a length word; loop round 33 listed the whole range)

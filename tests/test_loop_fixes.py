@@ -1112,3 +1112,24 @@ def test_application_question_pins_own_sheet_page_one():
 
     assert search._section_pins("La piastra IF/IG-C-82x40 è per supporti rigidi?", ["IFIGC82X40"])
     assert not search._section_pins("Wie lang ist die längste BS-6,1?", ["BS6,1"])
+
+
+def test_deck_thickness_filters_by_sheet_minimum():
+    from src.sfs_assistant.paths import deck_thickness
+
+    d = deck_thickness.deck_thickness_answer("Welche Schraube nehm ich für Trapezblech 0,5 mm?", "de")
+    assert d is not None and "BS-S-6,1" in d.sentences[0] and "BS-4,8" not in d.sentences[0]
+    assert deck_thickness.deck_thickness_answer("Welche Schraube für 120 mm Dämmung?", "de") is None
+
+
+def test_existence_verb_length_is_checked():
+    from src.sfs_assistant.gates import premise
+
+    pr = premise.check("La DT-S-4,8 esiste da 76 mm?")
+    assert any(i.kind == "nonexistent" and i.length == 76 for i in pr.issues)
+
+
+def test_use_with_sleeves_is_a_partner_question():
+    from src.sfs_assistant.paths import compat
+
+    assert compat._WHICH_GOES.search("Can the IR2-4,8 be used with sleeves?")

@@ -175,3 +175,48 @@ on the LLM writer, which is why the FP count became stable between runs.
 **Decision:** the 8B stays the writer. A "70B only when the 8B fails" fallback would act on exactly the refusals that
 became FPs, so it was not built. For this task, a larger writer trades the uncertainty handling SFS scores for
 coverage.
+
+## Night push: stress test with fresh questions (5 Dec, 04:00–05:30)
+
+**Goal:** find false positives the 231 tuned questions no longer show. Two batches of new questions were written
+without looking at the pipeline's answers first: 32 (`fresh_v1`, DE/EN/FR/IT, including traps) and 30 (`fresh_v2`).
+Every answer was hand-checked against the database and the cited page. The question files live under
+`data/derived/bench/` (outside the repo).
+
+**Runs on the 231 questions:**
+
+| Run | Change | Score | FP | Correct answers | Needless refusals / clarifications | p95 |
+|---|---|---|---|---|---|---|
+| C42 | baseline (`819cb68`) | +149.0 | 7 | 62 | 17 / 9 | 1.75 s |
+| C44 | accessory descriptions from the catalogue's tools list (`3b8340e`) | +154.0 | 6 | 63 | 16 / 9 | 1.65 s |
+| C45 | + self-consistency, 2 writer samples (flag) | +151.0 | 6 | 61 | 18 / 9 | 1.43 s |
+| C47 | + fresh-question fixes (`22fc883`) | **+154.5** | **6** | 63 | 16 / 9 | 1.49 s |
+| C48 | + deck thickness, existence-verb lengths, "used with sleeves" | **+154.5** | **6** | 63 | 16 / 9 | **1.37 s** |
+
+C48 has the same outcome as C47 on all 231 questions, and the three fresh-set fixes landed. The 6 FPs left in C44–C48 are the same 6 adjudicated judge/scorer artifacts as in C41 (SY-034, SY-037, SY-047,
+SY-056, SY-085, SY-172).
+
+**Self-consistency (C45): off.** The writer was sampled twice, and a claim was kept only if both samples backed it.
+FPs stayed at 6, and two correct answers became refusals. The FPs no longer come from the writer, so the
+cross-check only removed coverage.
+
+**What the fresh questions found:**
+- **Batch 1, 32 questions:** 0 FP. Five weak answers, all fixed in C47:
+  - an undocumented pair (BS-4,8 with IR-82×40) answered as a bare "nothing found"
+  - "which isoweld plate for EPDM" asked for the substrate
+  - "compatible with aerated concrete" and "pre-drill?" in French went to the writer, which refused them
+  - "Hilti screws with RP50n" asked "which product?"
+  - "IF/IG-C-82×40" also resolved a stray "IF" to IF-70×70
+- **Batch 2, 30 questions:** **1 real FP**, fixed in C48. "Welche Schraube für Trapezblech 0,5 mm?" listed all 11
+  steel-deck fasteners from the system overview. The product sheets allow 0.5 mm only for BS-S-6,1; the others need
+  at least 0.6–1.5 mm. The new `paths/deck_thickness.py` filters on each sheet's minimum deck thickness. Two more
+  answers were weak:
+  - "La DT-S-4,8 esiste da 76 mm?" said "up to 89 mm" instead of "76 is not listed; nearest 64 / 89"
+  - "Can the IR2-4,8 be used with sleeves?" asked "which product?"
+- **A regression C46 caught:** SY-138 ("IF/IG-C-82×40 per supporti rigidi? numero materiale?") lost its own product
+  sheet from the evidence once the stray "IF" was gone. Questions about application or surface now pin page 1 of the
+  named product's own sheet, plus its range page when a material number is asked.
+
+**Lesson:** the remaining FP risk sits in deterministic paths that answer a broader question than was asked (a
+list without the user's constraint). Fresh, constraint-carrying questions find these. Rerunning the tuned set does
+not.
