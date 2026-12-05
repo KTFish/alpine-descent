@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/logo.jpg" alt="Alpine Descent: Fasteners, Sleeves, Stress Plates" width="280">
+<img src="figures/logo.jpg" alt="Alpine Descent: Fasteners, Sleeves, Stress Plates" width="280">
 
 <h1>Alpine Descent</h1>
 
@@ -135,15 +135,13 @@ The raw dataset covers **SFS Flat Roofing (`FR`) fastening systems**: screws/fas
 | --- | --- |
 | `README.md` | Project overview, architecture, and evaluation summary |
 | `technical_report.md`, `AlpineDescent_Report.pdf` | Full technical report (max 6 pages without references) |
-| `figures/` | Architecture, pipeline journey, and Apertus usage figures |
-| `challenge_description.md` | Challenge specification and deliverables |
+| `figures/` | Architecture, pipeline journey, Apertus usage figures, and project logo |
 | `LICENSE` | Apache-2.0 |
 | `pyproject.toml`, `Makefile` | Dependencies, tooling, and task runners |
 | `resources.py`, `resources/` | Resource path helper and local SFS dataset (gitignored) |
 | `src/` | Filter gate (`gate.py`, `kev_gate.py`, `doc_mapper.py`) and RAG pipeline (`rag.py`); the full `alpine` engine (`src.sfs_assistant`) is on branch `feat/core-pipeline` (commit `ad40700`) |
 | `scripts/` | Evaluation, benchmarking, and PDF export scripts |
 | `tests/` | Unit tests |
-| `docs/` | Design docs, evaluation history, and assets |
 | `practice_set/` | Training and test QA sets |
 
 ## Environment and running
