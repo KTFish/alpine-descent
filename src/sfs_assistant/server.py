@@ -149,6 +149,9 @@ def show() -> str:
     return (WEB / "show.html").read_text(encoding="utf-8")
 
 
+app.mount("/show/slides", StaticFiles(directory=WEB / "slides"), name="slides")  # story slides that are their own page
+
+
 @app.get("/show/film.mp4")
 def show_film() -> FileResponse:
     if not SHOW_FILM.is_file():
