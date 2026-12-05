@@ -33,13 +33,4 @@ jobs:
 
       - name: Push main to KTFish/alpine-descent
         run: |
-          if git fetch git@github.com:KTFish/alpine-descent.git refs/heads/main:refs/remotes/public/main 2>/dev/null; then
-            if ! git diff --quiet refs/remotes/public/main HEAD -- .github/workflows; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git rm -rf --quiet .github/workflows || true
-              git checkout refs/remotes/public/main -- .github/workflows 2>/dev/null || true
-              git commit -m "chore: preserve public repo workflows"
-            fi
-          fi
-          git push --force git@github.com:KTFish/alpine-descent.git HEAD:refs/heads/main
+          git push git@github.com:KTFish/alpine-descent.git HEAD:refs/heads/main
