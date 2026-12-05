@@ -21,14 +21,17 @@ from . import followup, images, label
 from .config import SETTINGS
 from .core.types import Result
 from .engines.jan import engine as jan_engine
+from .engines import remote
 from .pipeline import answer
 
 app = FastAPI(title="Alpine Descent – SFS assistant")
 WEB = Path(__file__).parent / "web"
 app.mount("/vendor", StaticFiles(directory=WEB / "vendor"), name="vendor")  # mermaid, served locally (works offline)
 
-# selectable in the UI: ours, and Jan's BM25 + Apertus-8B baseline (engines/jan) for side-by-side comparison
+# selectable in the UI: ours, Jan's first BM25 + Apertus-8B baseline (engines/jan), and the teammates' current
+# pipelines, each served untouched from its own worktree (engines/remote.py, engines/services/)
 ENGINES: dict[str, Callable[..., Result]] = {"alpine": answer, "jan": jan_engine.answer}
+ENGINES.update({name: remote.engine(name) for name in ("ghassen", "jan2", "jakob")})
 jan_engine.warm()  # load his BM25 chunk cache in the background
 images.library()  # index the SFS picture library once (file names only)
 threading.Thread(target=label.warm, daemon=True).start()  # load the OCR models in the background
@@ -48,6 +51,13 @@ STAGE_LABEL = {
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     return (WEB / "index.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/engines")
+def engines() -> dict[str, bool]:
+    """Which engines can answer right now (the teammate engines need their service running)."""
+    up = remote.available()
+    return {name: (name in up) if name in remote.DEFAULT_PORTS else True for name in ENGINES}
 
 
 @app.get("/api/ask")

@@ -44,14 +44,14 @@ def score(item: dict, res) -> tuple[str, bool]:
         mat, pu = str(item["Material no."]), str(item["PU"])
         has_mat = mat in nums or mat in digits(ans)
         has_pu = re.search(rf"(?<![\d.]){pu[:-3] + '[.’\' ]?' + pu[-3:] if len(pu) > 3 else pu}(?!\d)", ans) is not None
-        if route in ("refusal", "clarify") or (asks and not has_mat):
+        if route in ("refuse", "refusal", "clarify") or (asks and not has_mat):
             return "needless_refusal", cited
         if has_mat and has_pu:
             return "correct", cited
         if has_mat:
             return "partial", cited
         return "false_positive", cited
-    if route in ("refusal", "clarify") or asks or NEG.search(ans):
+    if route in ("refuse", "refusal", "clarify") or asks or NEG.search(ans):
         return "correct_refusal", cited
     return "false_positive", cited
 
@@ -60,7 +60,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default="../data/derived/bench/product_questions.jsonl")
     ap.add_argument("--out", default="../data/derived/bench/product_questions_result.jsonl")
+    ap.add_argument("--engine", default="alpine", help="alpine | ghassen | jan2 | jakob (teammate services)")
     a = ap.parse_args()
+    answer_fn = answer
+    if a.engine != "alpine":
+        from src.sfs_assistant.engines import remote
+
+        answer_fn = remote.engine(a.engine)
     items = [json.loads(line) for line in Path(a.file).read_text(encoding="utf-8").splitlines() if line.strip()]
     counts: dict[str, int] = {}
     cites = 0
@@ -68,7 +74,7 @@ def main() -> int:
     with open(a.out, "w", encoding="utf-8") as f:
         for it in items:
             t = time.perf_counter()
-            res = answer(it["Question"])
+            res = answer_fn(it["Question"])
             dt = time.perf_counter() - t
             lat.append(dt)
             out, cited = score(it, res)

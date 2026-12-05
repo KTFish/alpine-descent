@@ -151,7 +151,7 @@
   .card-top { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--sub); margin-bottom:6px; }
   .card-top b { font-size:12px; color:var(--ink); }
   .card-top .grow { flex:1; }
-  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; }
+  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen { background:#2e9e5b; } .card-top .eng.jakob { background:#c47f12; }
 
   /* live progress (squares, red = running) */
   .prog { padding:2px 0 4px; }
@@ -409,7 +409,11 @@
           <select id="engine" class="engine" data-i18n-title="engineTitle">
             <option value="alpine">Alpine Descent engine</option>
             <option value="jan">Jan · BM25 baseline (8B)</option>
+            <option value="ghassen">Ghassen · hybrid + 70B claims</option>
+            <option value="jan2">Jan · Kev gate + BM25 (8B)</option>
+            <option value="jakob">Jakob · Standard 8B</option>
             <option value="compare" data-i18n="engCompare"></option>
+            <option value="compare_all">Compare all pipelines</option>
           </select></label>
       </div>
     </div>
@@ -889,9 +893,13 @@ function openSource(s) {
 }
 // ---------- diagram
 let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
-const ENGINE_NAME = { alpine:'Alpine Descent engine', jan:'Jan · BM25 baseline (8B)' };
+const ENGINE_NAME = { alpine:'Alpine Descent engine', jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims',
+  jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Standard 8B' };
+// teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
+const REMOTE = new Set(['ghassen', 'jan2', 'jakob']);
+const ALL_ENGINES = ['alpine', 'ghassen', 'jan2', 'jakob'];
 // which engine's diagram to show: the selected answer's, else the picker's
-const diagEngine = () => selected ? selected.engine : ($('#engine').value === 'jan' ? 'jan' : 'alpine');
+const diagEngine = () => { const e = selected ? selected.engine : $('#engine').value; return e === 'jan' ? 'jan' : 'alpine'; };
 const diagIs = e => !!mm.querySelector('svg') && !!diagramKey && diagramKey.split('|')[0] === e;
 function ensureDiagram() {
   const eng = diagEngine(), dark = theme() === 'dark';
@@ -1120,7 +1128,7 @@ function renderAnswer(item, d, qlang, turn) {
   lines.forEach(l => { const p = el('p'); if (l.trim()) p.append(inline(l, d.sources)); else p.innerHTML = '&nbsp;'; body.append(p); });
   if (ask) { const a = el('div', 'ask'), tx = el('div'); tx.append(inline(ask, d.sources)); a.append(tx); body.append(a); }
   card.append(body);
-  if (ask && d.engine !== 'jan') { const tp = renderTaps(ask, d, qlang); if (tp) card.append(tp); }
+  if (ask && d.engine === 'alpine') { const tp = renderTaps(ask, d, qlang); if (tp) card.append(tp); }
   if (d.route === 'refuse') card.classList.add('refuse');
   if (d.images && d.images.length) card.append(renderPics(d.images));
   if (d.sources.length) {
@@ -1146,7 +1154,7 @@ function renderAnswer(item, d, qlang, turn) {
   row.append(el('span', 'pill', routeLabel(d.route, d.trace, d.engine, d.refusal_category)));
   act(row, T().showPath, () => { showPath(item); openPanel('pipe'); });
   if (turn) act(row, T().card, () => printTurns([turn], T().cardTitle, false));
-  if (turn && d.engine !== 'jan') {   // the same answer for a crew member in another language
+  if (turn && d.engine === 'alpine') {   // the same answer for a crew member in another language
     const ls = el('span', 'langs'); ls.append(el('span', null, T().alsoIn));
     ['de', 'fr', 'it', 'en'].filter(l => l !== (d.lang || qlang)).forEach(l => {
       const b = el('button', null, l.toUpperCase()); b.type = 'button'; b.title = l.toUpperCase();
@@ -1171,7 +1179,7 @@ function makeCard(engine, parent, primary) {
   const card = el('article', 'card'), top = el('div', 'card-top');
   const clock = el('span', 'num', '0.0 s');
   const named = engine !== 'alpine' || parent.classList.contains('pair');   // the default engine needs no name
-  if (named) top.append(el('span', 'eng' + (engine === 'jan' ? ' jan' : '')), el('b', null, ENGINE_NAME_SHORT[engine]));
+  if (named) top.append(el('span', 'eng' + (engine !== 'alpine' ? ' ' + engine : '')), el('b', null, ENGINE_NAME_SHORT[engine] || engine));
   top.append(el('span', 'grow'), clock);
   card.append(top); parent.append(card);
   const first = engine === 'jan' ? 'JQ' : 'Q';
@@ -1193,7 +1201,7 @@ function completeCard(item, clock, d, turn, steps) {
   const top = item.card.querySelector('.card-top'); if (top && !top.querySelector('b')) top.remove();   // the time is in the footer
   clock.textContent = d.duration_s.toFixed(2) + ' s';
   item.trace = d.trace;
-  item.path = engine === 'jan' ? pathOfJan(d.trace) : pathOf(d.trace, d.route, qlang);
+  item.path = REMOTE.has(engine) ? { ids: [], reason: [] } : engine === 'jan' ? pathOfJan(d.trace) : pathOf(d.trace, d.route, qlang);
   renderAnswer(item, d, qlang || lang, turn);
   if (selected === item) showPath(item);
   return qlang;
@@ -1487,7 +1495,12 @@ let busy = false;
 function setBusy(b) { busy = b; sendBtn.disabled = b; }
 
 const engineSel = $('#engine');
-engineSel.value = ['alpine', 'jan', 'compare'].includes(localStorage.getItem('ad-engine')) ? localStorage.getItem('ad-engine') : 'alpine';
+engineSel.value = ['alpine', 'jan', 'compare', 'compare_all', ...REMOTE].includes(localStorage.getItem('ad-engine')) ? localStorage.getItem('ad-engine') : 'alpine';
+// teammate engines whose service is not running are shown but disabled
+fetch('/api/engines').then(r => r.json()).then(av => {
+  REMOTE.forEach(e => { const o = engineSel.querySelector(`option[value="${e}"]`); if (o && !av[e]) { o.disabled = true; o.textContent = ENGINE_NAME[e] + ' (offline)'; } });
+  if (engineSel.selectedOptions[0] && engineSel.selectedOptions[0].disabled) engineSel.value = 'alpine';
+}).catch(() => {});
 engineSel.onchange = () => { localStorage.setItem('ad-engine', engineSel.value); if (!selected && pipeVisible()) ensureDiagram(); };
 
 // what a follow-up refers to: the last answered question of this job site
@@ -1513,7 +1526,9 @@ function send(q, opts = {}) {
   if (opts.prev === undefined && !opts.noCtx && !ctxOff) { const c = lastCtx(); if (c) { opts.prev = c.prev; opts.asked = c.asked; } }
   hero.hidden = true; setBusy(true); ctxOff = false; $('#ctx').hidden = true;
   qBubble(q, opts.lang);
-  const engines = opts.engines || (engineSel.value === 'compare' ? ['alpine', 'jan'] : [engineSel.value]);
+  const engines = opts.engines || (engineSel.value === 'compare' ? ['alpine', 'jan']
+    : engineSel.value === 'compare_all' ? ALL_ENGINES.filter(e => { const o = engineSel.querySelector(`option[value="${e}"]`); return !o || !o.disabled; })
+    : [engineSel.value]);
   let parent = log;
   if (engines.length > 1) { parent = el('div', 'pair'); log.append(parent); }
   const s = site(), turn = { id: uid(), q, at: Date.now(), lang: opts.lang || null, results: {} };
