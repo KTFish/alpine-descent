@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import images
+from . import followup, images
 from .config import SETTINGS
 from .core.types import Result
 from .engines.jan import engine as jan_engine
@@ -49,10 +49,15 @@ def index() -> str:
 
 
 @app.get("/api/ask")
-def ask(q: str, engine: str = "alpine") -> StreamingResponse:
+def ask(q: str, engine: str = "alpine", prev: str = "", asked: int = 0, lang: str = "") -> StreamingResponse:
+    """One question. Chat only: `prev` = the previous question of this conversation, `asked` = 1 if the assistant
+    asked back, `lang` = answer language for the crew-language button. The batch run uses none of these."""
     if engine not in ENGINES:
         raise HTTPException(400, f"unknown engine: {engine}")
     answer_fn = ENGINES[engine]
+    typed = q
+    q, followed = followup.resolve(typed, prev, bool(asked))  # visible rewrite, shown in the UI; no hidden history
+    lang_hint = lang if lang in ("de", "en", "fr", "it") else None
     events: queue.Queue[dict[str, Any] | None] = queue.Queue()
 
     def progress(stage: str, info: dict[str, Any]) -> None:
@@ -61,10 +66,14 @@ def ask(q: str, engine: str = "alpine") -> StreamingResponse:
 
     def run() -> None:
         try:
-            r = answer_fn(q, progress=progress)
+            r = answer_fn(q, progress=progress, lang_hint=lang_hint)
             events.put({
                 "type": "result",
                 "engine": engine,
+                "question": q,  # the question actually answered
+                "typed": typed,
+                "followup": followed,  # None | reply | substrate | thickness
+                "lang_hint": lang_hint,
                 "lang": r.lang,
                 "refusal_category": r.refusal_category,
                 "answer": r.answer,
