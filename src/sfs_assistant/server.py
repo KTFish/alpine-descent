@@ -6,6 +6,7 @@ Run:  uv run uvicorn src.sfs_assistant.server:app --port 8000   ->  http://local
 from __future__ import annotations
 
 import json
+import os
 import queue
 import threading
 from collections.abc import Callable
@@ -135,3 +136,21 @@ def doc(path: str) -> FileResponse:
     if root not in p.parents or not p.is_file():
         raise HTTPException(404)
     return FileResponse(p)
+
+
+# Pitch page: intro film -> the live chat (same origin, so the page can add its Slides button to the chat header)
+# -> slides. The film is not in the repo; SHOW_FILM points at it.
+SHOW_FILM = Path(os.environ.get(
+    "SHOW_FILM", r"D:\Projects\claude-code-presentation-kit\films\alpine-roof\out\alpine-roof_pitch_1080p.mp4"))
+
+
+@app.get("/show", response_class=HTMLResponse)
+def show() -> str:
+    return (WEB / "show.html").read_text(encoding="utf-8")
+
+
+@app.get("/show/film.mp4")
+def show_film() -> FileResponse:
+    if not SHOW_FILM.is_file():
+        raise HTTPException(404, "no film: set SHOW_FILM")
+    return FileResponse(SHOW_FILM, media_type="video/mp4")
