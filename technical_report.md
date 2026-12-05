@@ -105,6 +105,7 @@ Apertus v1.5 does every language task at runtime. We measured both models on the
 | Apertus-v1.5-70B (`apertus-v1-5-70b`) | Support and relevance checks (one token); fallback router; evaluation judge | Yes |
 | Apertus-v1.5-8B (`apertus-v1-5-8b`) | Claim writer, search rewrite, translation; two logged scope gates that decide only if the router fails; teammate baseline engine in the chat page | Yes |
 | Kev: Apertus-v1.5-8B + LoRA r16 + pointer heads | Router | Yes, default |
+| PP-OCRv4 detection + recognition, PP-OCR mobile v2.0 angle classifier (PaddleOCR, Apache-2.0; ONNX via RapidOCR 1.4.4, CPU) | Chat only: reads a photographed box label; the product is accepted only if an article number or code matches the fact tables | Yes, chat only (not in batch) |
 | BAAI/bge-m3, bge-reranker-v2-m3 | Dense retrieval, reranking | No: cut or never measured |
 | Claude Opus 5.5 (closed); `[other development tools]` | Coding assistant, synthetic questions, Kev training labels | No: development only |
 
@@ -130,7 +131,7 @@ Apertus v1.5 does every language task at runtime. We measured both models on the
 - The assistant is cautious: about one in four answerable new questions was refused.
 - Each new memo must be added to the supersession table; superseded pages are demoted, not deleted.
 - On a degraded gateway p95 rose to 15.8 s (run C35); without the Kev GPU the slower 70B router decides.
-- No OCR, image input or multi-turn chat yet. The synthetic questions come from one model, and only 20 real SFS questions were available.
+- The chat reads box labels (OCR) and handles short follow-ups ("und auf Beton?") by rewriting them into one visible full question; it does not keep a longer conversation history, and batch mode has neither. Label OCR was tested on synthetic labels only. The synthetic questions come from one model, and only 20 real SFS questions were available.
 
 ## 7. Reproducibility
 

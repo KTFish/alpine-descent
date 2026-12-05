@@ -24,7 +24,8 @@ from .core.slots import SUBSTRATES
 
 MAX_SHORT_WORDS = 6  # longer messages are new questions, not follow-ups
 MAX_REPLY_WORDS = 8  # a reply to a follow-up question ("160 mm", "Holz, 22 mm Schalung")
-_MM = re.compile(r"\b(\d{2,3})\s*mm\b", re.I)
+# a build-up thickness: 2-3 digits, not the decimals of a sheet thickness ("0,88 mm")
+_MM = re.compile(r"(?<![\d,.])(\d{2,3})\s*mm\b", re.I)
 
 
 def _names_product(text: str) -> bool:
@@ -56,7 +57,8 @@ def resolve(question: str, prev: str | None, asked_back: bool) -> tuple[str, str
     prev = (prev or "").strip()
     if not prev or not q:
         return q, None
-    if asked_back and len(q.split()) <= MAX_REPLY_WORDS:  # a short reply to the assistant's follow-up question
+    # a short reply to the assistant's follow-up question; a question of its own ("Gibt es die DT-14?") is not one
+    if asked_back and len(q.split()) <= MAX_REPLY_WORDS and "?" not in q:
         return f"{prev.rstrip(' ?!.')}, {q.rstrip(' ?!.')}"[:600], "reply"
     if len(q.split()) > MAX_SHORT_WORDS or _names_product(q):
         return q, None  # names its own product, or is a question of its own
@@ -64,7 +66,7 @@ def resolve(question: str, prev: str | None, asked_back: bool) -> tuple[str, str
     if new_sub and old_sub and new_sub[0] != old_sub[0]:
         m = old_sub[1]
         return prev[: m.start()] + new_sub[1].group(0) + prev[m.end() :], "substrate"
-    new_mm, old_mm = _MM.search(q), _MM.search(prev)
+    new_mm, old_mm = _MM.search(q), ([*_MM.finditer(prev)] or [None])[-1]  # the last thickness is the build-up
     if new_mm and old_mm and new_mm.group(1) != old_mm.group(1):
         return prev[: old_mm.start(1)] + new_mm.group(1) + prev[old_mm.end(1) :], "thickness"
     return q, None

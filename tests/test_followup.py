@@ -31,3 +31,11 @@ def test_new_questions_are_left_alone():
     # a long new question after a follow-up question is not glued onto the old one
     new = "Was kostet die BS-6,1×100 pro 100 Stück im Webshop?"
     assert resolve(new, "Passt die Tülle auf unsere Schraube?", True) == (new, None)
+    # a short question of its own after a follow-up question is not a reply either (trap codes must stay alone)
+    trap = "Gibt es die DT-14-4,8x51?"
+    assert resolve(trap, "Welche Tülle passt zur TI-T25-6,3 auf Beton?", True) == (trap, None)
+
+
+def test_thickness_swap_ignores_sheet_thickness():
+    prev = "Welche Schraube für Stahltrapez 0,88 mm, isotak, 160 mm?"
+    assert resolve("und 200 mm?", prev, False)[0] == "Welche Schraube für Stahltrapez 0,88 mm, isotak, 200 mm?"
