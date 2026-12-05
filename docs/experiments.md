@@ -176,7 +176,7 @@ on the LLM writer, which is why the FP count became stable between runs.
 became FPs, so it was not built. For this task, a larger writer trades the uncertainty handling SFS scores for
 coverage.
 
-## Night push: stress test with fresh questions (5 Dec, 04:00–05:30)
+## Night push: stress test with fresh questions (5 Dec, 04:00–05:45)
 
 **Goal:** find false positives the 231 tuned questions no longer show. Two batches of new questions were written
 without looking at the pipeline's answers first: 32 (`fresh_v1`, DE/EN/FR/IT, including traps) and 30 (`fresh_v2`).
@@ -193,7 +193,9 @@ Every answer was hand-checked against the database and the cited page. The quest
 | C47 | + fresh-question fixes (`22fc883`) | **+154.5** | **6** | 63 | 16 / 9 | 1.49 s |
 | C48 | + deck thickness, existence-verb lengths, "used with sleeves" | **+154.5** | **6** | 63 | 16 / 9 | **1.37 s** |
 | C50 | + substrate limits, sleeve material, decimal-comma build-up (`5189a72`) | +153.0 | 6 | 62 | 17 / 9 | 1.32 s |
-| **C51** | + stainless in CL selection, OSB as timber | **+154.5** | **6** | 63 | 16 / 9 | 1.45 s |
+| C51 | + stainless in CL selection, OSB as timber | +154.5 | 6 | 63 | 16 / 9 | 1.45 s |
+| C52–C53 | + stainless filter per row, steel decks above the per-sheet max quoted not allowed, timber needs a board word, membrane/insulation makers not "foreign" | +154.5 | 6 | 63 | 16 / 9 | 1.40 s |
+| **C54 (final, `49a2271`)** | + grade and slab thickness together, "replacement for the IG-6,0" to the successor path | **+154.5** | **6** | 63 | 16 / 9 | **1.36 s** |
 
 C48 and C51 have the same outcome as C47 on all 231 questions (C50 lost SY-017 to writer variance), and every fresh-set fix landed. The 6 FPs left in C44–C48 are the same 6 adjudicated judge/scorer artifacts as in C41 (SY-034, SY-037, SY-047,
 SY-056, SY-085, SY-172).
@@ -233,6 +235,22 @@ cross-check only removed coverage.
 - **Batch 4, 20 questions:** 0 FP once two fixes were in:
   - stainless now also filters the CL selection rows
   - OSB and plywood count as timber, as in the slot map; CEN TS 17659 also requires OSB ≥ 18 mm
+
+- **False-trigger probes** (questions built to fire the new paths wrongly), each fixed and tested:
+  - group-level stainless filtering let carbon IR2-4,8 rows through ("IR2-4,8, IR2-S-4,8" is one table group)
+  - "max. 2×1.25 mm" was read as allowing a single 2 mm deck; such decks are now quoted as "not clearly documented"
+  - membrane and insulation makers (Bauder, Soprema) triggered the other-brand refusal
+  - an insulation thickness was read as a concrete slab thickness ("Rockwool … on concrete 160 mm")
+  - two limits in one question ("C20/25 de 50 mm") fell back to the unfiltered list
+
+**Still open after the night:**
+- FX-02 "Welche Edelstahlschraube für Porenbeton?": a writer answer that also names the carbon LBS-8,0 and cites
+  plate sheets. The substrate-limits path covers steel, timber and concrete, not aerated concrete.
+- Writer variance on SY-017 (correct in some runs, refused in others). FW-19 went deterministic in C54.
+- Ask Nick (Sat 10:00–12:00, Discord) whether extra documented facts count against an answer. Four of the six
+  remaining scorer FPs depend on that.
+- Jan's Kev router access; Ghassen to push `feat/retrieval` so his retriever can be measured with
+  `scripts/bench_retrieval.py`.
 
 **Lesson:** the remaining FP risk sits in deterministic paths that answer a broader question than was asked (a
 list without the user's constraint). Fresh, constraint-carrying questions find these. Rerunning the tuned set does
