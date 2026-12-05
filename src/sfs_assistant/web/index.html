@@ -2,80 +2,454 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SFS Flachdach-Assistent · Alpine Descent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233155e0'/%3E%3Cpath d='M5 23l8-11 4 5 3-4 7 10z' fill='white'/%3E%3C/svg%3E">
+<script>
+  // theme before first paint: saved choice, else light
+  (function () { const s = localStorage.getItem('ad-theme');
+    document.documentElement.dataset.theme = s || 'light'; })();  // light by default (projector); toggle in the header
+</script>
 <style>
-  :root { --bg:#0f1115; --panel:#171a21; --ink:#e8eaf0; --mute:#9aa3b2; --line:#2a2f3a; --acc:#3d6bff; --ok:#2fb47c; --warn:#e0a33a; --bad:#e05a5a; --hl:#3d6bff; }
-  @media (prefers-color-scheme: light) { :root { --bg:#f6f7f9; --panel:#fff; --ink:#151821; --mute:#5b6475; --line:#e2e5ea; } }
+  :root {
+    --bg:#f4f5f8; --bg2:#eceef3; --surface:#ffffff; --surface2:#f8f9fb; --ink:#141821; --ink2:#323a4a; --mute:#677084; --line:#e2e5eb; --line2:#d3d8e1;
+    --acc:#3155e0; --acc2:#2445c4; --acc-soft:rgba(49,85,224,.09); --acc-ink:#fff;
+    --ok:#178a5d; --ok-soft:rgba(23,138,93,.11); --warn:#b7700d; --warn-soft:rgba(214,138,26,.14); --bad:#c93c3c; --bad-soft:rgba(201,60,60,.1);
+    --llm:#7b61ff; --sql:#1f9d6b;
+    --shadow:0 1px 2px rgba(20,24,33,.05), 0 4px 16px rgba(20,24,33,.05); --shadow-lg:0 10px 40px rgba(20,24,33,.16);
+    --r:14px; --font:"Inter var", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono:ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  }
+  [data-theme=dark] {
+    --bg:#0c0f14; --bg2:#11151c; --surface:#151a22; --surface2:#1a2029; --ink:#e8ebf1; --ink2:#c3c9d5; --mute:#8f99ab; --line:#252c38; --line2:#323b4a;
+    --acc:#6f8cff; --acc2:#8aa1ff; --acc-soft:rgba(111,140,255,.13); --acc-ink:#0c0f14;
+    --ok:#3ccf91; --ok-soft:rgba(60,207,145,.12); --warn:#f0b24a; --warn-soft:rgba(240,178,74,.13); --bad:#ff7a7a; --bad-soft:rgba(255,122,122,.12);
+    --llm:#a594ff; --sql:#3ccf91;
+    --shadow:0 1px 2px rgba(0,0,0,.3); --shadow-lg:0 12px 48px rgba(0,0,0,.55);
+  }
   * { box-sizing:border-box; }
   html, body { height:100%; }
-  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--ink); display:flex; flex-direction:column; }
-  header { padding:12px 20px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex:none; }
-  header b { font-size:17px; } header span { color:var(--mute); font-size:13px; }
-  .wrap { flex:1; display:grid; grid-template-columns:minmax(380px, 1fr) minmax(420px, 1.1fr); min-height:0; }
-  @media (max-width: 1000px) { .wrap { grid-template-columns:1fr; } #diagram { border-left:0; border-top:1px solid var(--line); } }
-  /* chat column */
-  #chat { display:flex; flex-direction:column; min-height:0; }
-  #scroll { flex:1; overflow:auto; padding:14px 16px; }
-  #log { display:flex; flex-direction:column; gap:14px; }
-  .q { align-self:flex-end; background:var(--acc); color:#fff; padding:9px 13px; border-radius:14px 14px 2px 14px; max-width:85%; cursor:pointer; }
-  .a { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; cursor:pointer; }
-  .a.sel { outline:2px solid var(--hl); }
-  .steps { font-size:13px; color:var(--mute); display:flex; flex-direction:column; gap:2px; margin-bottom:6px; }
-  .steps div::before { content:"✓ "; color:var(--ok); }
-  .steps div.live::before { content:"… "; color:var(--warn); }
-  .ans { white-space:pre-wrap; }
-  .meta { margin-top:8px; font-size:12px; color:var(--mute); display:flex; flex-wrap:wrap; gap:8px; }
-  .pill { border:1px solid var(--line); border-radius:99px; padding:1px 8px; }
-  .Hoch { color:var(--ok); } .Mittel { color:var(--warn); } .Niedrig { color:var(--bad); }
-  .src a { color:var(--acc); text-decoration:none; } .src a:hover { text-decoration:underline; }
-  details { margin-top:6px; font-size:12px; color:var(--mute); } pre { white-space:pre-wrap; font-size:11px; max-height:320px; overflow:auto; }
-  form { flex:none; border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:8px; }
-  input { flex:1; padding:11px 13px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:15px; }
-  button { padding:0 18px; border-radius:10px; border:0; background:var(--acc); color:#fff; font-weight:600; cursor:pointer; }
-  .ex { font-size:12px; color:var(--mute); margin:0 0 12px; } .ex a { color:var(--acc); cursor:pointer; margin-right:10px; white-space:nowrap; }
-  /* diagram column */
-  #diagram { border-left:1px solid var(--line); overflow:auto; padding:12px 14px; min-height:0; }
-  #diagram h3 { margin:0 0 2px; font-size:14px; } #why { font-size:12px; color:var(--mute); min-height:18px; margin-bottom:6px; }
-  .legend { font-size:12px; color:var(--mute); display:flex; gap:14px; margin-bottom:6px; }
-  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
-  #mm svg { max-width:100%; height:auto; }
-  #mm .node.hit rect, #mm .node.hit polygon, #mm .node.hit circle, #mm .node.hit path { stroke:var(--hl) !important; stroke-width:3px !important; fill:rgba(61,107,255,.22) !important; }
-  #mm .node.live rect, #mm .node.live polygon { stroke:var(--warn) !important; stroke-width:3px !important; }
-  #mm .node.dim { opacity:.35; }
+  body { margin:0; font:15px/1.55 var(--font); background:var(--bg); color:var(--ink); display:flex; flex-direction:column; -webkit-font-smoothing:antialiased; font-feature-settings:"cv11","ss01"; }
+  button { font:inherit; color:inherit; }
+  svg.i { width:16px; height:16px; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .num { font-variant-numeric:tabular-nums; }
+
+  /* ---------- header */
+  header { flex:none; display:flex; align-items:center; gap:14px; padding:10px 18px; border-bottom:1px solid var(--line); background:color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter:blur(8px); z-index:5; }
+  .brand { display:flex; align-items:center; gap:11px; min-width:0; }
+  .logo { width:34px; height:34px; border-radius:10px; background:linear-gradient(140deg, var(--acc), #5a3fd6); display:grid; place-items:center; flex:none; box-shadow:0 2px 8px rgba(49,85,224,.35); }
+  .logo svg { width:22px; height:22px; }
+  .brand b { display:block; font-size:16px; letter-spacing:-.01em; line-height:1.2; }
+  .brand small { display:block; color:var(--mute); font-size:12px; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hspace { flex:1; }
+  .status { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--mute); border:1px solid var(--line); border-radius:99px; padding:4px 11px; background:var(--surface); white-space:nowrap; }
+  .status i { width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px var(--ok-soft); }
+  .hbtn { display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 12px; border-radius:10px; border:1px solid var(--line); background:var(--surface); cursor:pointer; font-size:13px; color:var(--ink2); white-space:nowrap; }
+  .hbtn:hover { border-color:var(--line2); background:var(--surface2); }
+  .hbtn.icon { width:34px; padding:0; justify-content:center; }
+  .hbtn.on { border-color:color-mix(in srgb, var(--acc) 50%, var(--line)); background:var(--acc-soft); color:var(--acc); }
+  @media (max-width: 760px) { .status, .hbtn .lbl, .brand small { display:none; } header { padding:10px 12px; } }
+
+  /* ---------- layout */
+  .app { flex:1; min-height:0; display:flex; position:relative; }
+  #chat { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #scroll { flex:1; overflow:auto; scroll-behavior:smooth; }
+  .col { max-width:860px; margin:0 auto; padding:0 20px; }
+  #log { display:flex; flex-direction:column; gap:18px; padding:24px 0 28px; }
+
+  /* ---------- empty state */
+  #hero { padding:7vh 0 10px; }
+  #hero h1 { font-size:clamp(26px, 3.6vw, 36px); line-height:1.15; letter-spacing:-.025em; margin:0 0 12px; font-weight:700; }
+  #hero h1 em { font-style:normal; background:linear-gradient(90deg, var(--acc), #7b4fe0); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #hero p.lead { color:var(--mute); font-size:16px; margin:0 0 22px; max-width:640px; }
+  .trust { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:30px; }
+  .trust > span { display:inline-flex; align-items:center; gap:7px; font-size:13px; color:var(--ink2); background:var(--surface); border:1px solid var(--line); border-radius:99px; padding:5px 12px 5px 10px; }
+  .trust svg { color:var(--acc); width:15px; height:15px; }
+  .exh { font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin:0 0 10px; }
+  .examples { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px; }
+  .ex { text-align:left; border:1px solid var(--line); background:var(--surface); border-radius:var(--r); padding:13px 14px 14px; cursor:pointer; box-shadow:var(--shadow); transition:transform .12s, border-color .12s, box-shadow .12s; display:flex; flex-direction:column; gap:7px; }
+  .ex:hover { border-color:color-mix(in srgb, var(--acc) 45%, var(--line)); transform:translateY(-1px); box-shadow:var(--shadow-lg); }
+  .ex .tag { align-self:flex-start; font-size:11px; font-weight:600; letter-spacing:.03em; padding:2px 8px; border-radius:99px; background:var(--acc-soft); color:var(--acc); }
+  .ex .tag.t-trap { background:var(--warn-soft); color:var(--warn); } .ex .tag.t-ref { background:var(--bad-soft); color:var(--bad); } .ex .tag.t-ask { background:var(--ok-soft); color:var(--ok); }
+  .ex span.q { font-size:14px; color:var(--ink); line-height:1.4; }
+
+  /* ---------- messages */
+  .msg-q { align-self:flex-end; max-width:min(78%, 620px); background:var(--acc); color:var(--acc-ink); padding:10px 15px; border-radius:18px 18px 4px 18px; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 2px 10px rgba(49,85,224,.22); animation:pop .18s ease-out; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); animation:pop .2s ease-out; overflow:hidden; transition:border-color .15s, box-shadow .15s; }
+  .card.sel { border-color:color-mix(in srgb, var(--acc) 55%, var(--line)); box-shadow:0 0 0 3px var(--acc-soft), var(--shadow); }
+  .card.refuse { background:linear-gradient(var(--surface2), var(--surface)); }
+  @keyframes pop { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+
+  .card-top { display:flex; align-items:center; gap:9px; padding:11px 16px; border-bottom:1px solid var(--line); font-size:12.5px; color:var(--mute); }
+  .avatar { width:24px; height:24px; border-radius:7px; background:linear-gradient(140deg, var(--acc), #5a3fd6); display:grid; place-items:center; flex:none; }
+  .avatar svg { width:15px; height:15px; }
+  .avatar.jan { background:linear-gradient(140deg, #0f9d8a, #2f7fd8); }
+  .pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; align-items:start; }
+  .engine { flex:none; align-self:center; height:34px; max-width:200px; border:1px solid var(--line); border-radius:10px; background:var(--surface2); color:var(--ink2); font:inherit; font-size:13px; padding:0 6px; cursor:pointer; }
+  .engine:hover { border-color:var(--line2); color:var(--ink); }
+  @media (max-width: 560px) { .engine { max-width:118px; } }
+  .conf.none { background:var(--bg2); color:var(--mute); font-weight:500; } .conf.none .meter { display:none; }
+  .dtitle { font-size:11.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin:0 0 8px; }
+  .card-top b { color:var(--ink); font-weight:600; font-size:13px; }
+  .card-top .grow { flex:1; }
+
+  /* live progress */
+  .prog { padding:14px 16px 6px; }
+  .bar { height:3px; border-radius:3px; background:var(--bg2); overflow:hidden; margin-bottom:12px; }
+  .bar i { display:block; height:100%; width:30%; border-radius:3px; background:linear-gradient(90deg, transparent, var(--acc), transparent); animation:slide 1.1s ease-in-out infinite; }
+  @keyframes slide { from { transform:translateX(-100%); } to { transform:translateX(340%); } }
+  .steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:3px; font-size:13.5px; }
+  .steps li { display:flex; align-items:center; gap:9px; color:var(--ink2); animation:pop .15s ease-out; }
+  .steps li .t { margin-left:auto; color:var(--mute); font-size:12px; }
+  .steps li .dot { width:18px; height:18px; border-radius:50%; display:grid; place-items:center; flex:none; background:var(--ok-soft); color:var(--ok); }
+  .steps li .dot svg { width:11px; height:11px; stroke-width:3; }
+  .steps li.live { color:var(--ink); font-weight:500; }
+  .steps li.live .dot { background:none; border:2px solid var(--line2); border-top-color:var(--acc); animation:spin .7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  details.hist { padding:0 16px; font-size:12.5px; color:var(--mute); }
+  details.hist summary { cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:6px; padding:9px 0 2px; user-select:none; }
+  details.hist summary::-webkit-details-marker { display:none; }
+  details.hist summary svg { width:13px; height:13px; transition:transform .15s; }
+  details.hist[open] summary svg { transform:rotate(90deg); }
+  details.hist .steps { padding:6px 0 4px; font-size:12.5px; }
+
+  /* answer body */
+  .body { padding:14px 18px 4px; font-size:15.5px; line-height:1.65; overflow-wrap:anywhere; }
+  .body p { margin:0 0 10px; }
+  .ask > div { white-space:pre-wrap; }
+  .ask { display:flex; gap:10px; align-items:flex-start; margin:4px 0 12px; padding:11px 13px; border-radius:11px; background:var(--acc-soft); border:1px solid color-mix(in srgb, var(--acc) 25%, transparent); color:var(--ink); }
+  .ask svg { color:var(--acc); margin-top:4px; }
+  .cite { display:inline-flex; align-items:center; gap:5px; vertical-align:1px; margin:0 1px; padding:0 8px 0 3px; height:22px; border-radius:7px; border:1px solid var(--line2); background:var(--surface2); color:var(--ink2); font-size:12px; font-weight:500; line-height:1; cursor:pointer; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; transition:background .12s, border-color .12s, color .12s; }
+  .cite > span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .cite b { display:grid; place-items:center; min-width:16px; height:16px; border-radius:5px; background:var(--acc); color:var(--acc-ink); font-size:10.5px; font-weight:700; padding:0 3px; }
+  .cite:hover { border-color:var(--acc); color:var(--acc); background:var(--acc-soft); }
+  .cite.nolink { cursor:default; } .cite.nolink:hover { border-color:var(--line2); color:var(--ink2); background:var(--surface2); }
+
+  /* sources */
+  .srcs { padding:2px 16px 12px; }
+  .srcs h4 { margin:6px 2px 7px; font-size:11.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
+  .src { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:8px 10px; border-radius:10px; border:1px solid transparent; background:none; cursor:pointer; }
+  .src:hover { background:var(--surface2); border-color:var(--line); }
+  .src.nolink { cursor:default; } .src.nolink:hover { background:none; border-color:transparent; }
+  .src .n { display:grid; place-items:center; width:22px; height:22px; border-radius:6px; background:var(--acc-soft); color:var(--acc); font-size:11.5px; font-weight:700; flex:none; }
+  .src .ft { font-size:10px; font-weight:700; letter-spacing:.04em; padding:2px 5px; border-radius:4px; background:var(--bad-soft); color:var(--bad); flex:none; }
+  .src .ft.img { background:var(--ok-soft); color:var(--ok); } .src .ft.doc { background:var(--acc-soft); color:var(--acc); }
+  .src .l { flex:1; min-width:0; font-size:13.5px; color:var(--ink); overflow-wrap:anywhere; }
+  .src .d { font-size:12px; color:var(--mute); white-space:nowrap; }
+  .src .go { color:var(--mute); width:15px; height:15px; }
+  @media (max-width: 560px) { .src .d { display:none; } }
+
+  /* footer */
+  .foot { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:11px 16px 13px; border-top:1px solid var(--line); background:var(--surface2); }
+  .conf { display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 12px 0 10px; border-radius:99px; font-size:13px; font-weight:600; }
+  .conf .meter { display:flex; gap:2px; } .conf .meter i { width:5px; height:13px; border-radius:2px; background:currentColor; opacity:.22; }
+  .conf.Hoch { background:var(--ok-soft); color:var(--ok); } .conf.Hoch .meter i { opacity:1; }
+  .conf.Mittel { background:var(--warn-soft); color:var(--warn); } .conf.Mittel .meter i:nth-child(-n+2) { opacity:1; }
+  .conf.Niedrig { background:var(--bad-soft); color:var(--bad); } .conf.Niedrig .meter i:first-child { opacity:1; }
+  .pill { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px; border-radius:99px; font-size:12.5px; color:var(--ink2); border:1px solid var(--line); background:var(--surface); }
+  .pill svg { width:14px; height:14px; color:var(--mute); }
+  .foot .grow { flex:1; }
+  .act { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px; border-radius:9px; border:1px solid transparent; background:none; cursor:pointer; font-size:12.5px; color:var(--mute); }
+  .act:hover { color:var(--ink); background:var(--surface); border-color:var(--line); }
+  .act.on { color:var(--acc); }
+  .err { margin:14px 16px; padding:11px 13px; border-radius:10px; background:var(--bad-soft); color:var(--bad); font-size:14px; }
+
+  /* ---------- composer */
+  .composer { flex:none; padding:10px 0 16px; background:linear-gradient(transparent, var(--bg) 30%); }
+  .box { display:flex; align-items:flex-end; gap:8px; background:var(--surface); border:1px solid var(--line2); border-radius:18px; padding:8px 8px 8px 16px; box-shadow:var(--shadow-lg); transition:border-color .15s, box-shadow .15s; }
+  .box:focus-within { border-color:var(--acc); box-shadow:0 0 0 4px var(--acc-soft), var(--shadow-lg); }
+  textarea { flex:1; resize:none; border:0; outline:0; background:none; color:var(--ink); font:inherit; font-size:15.5px; line-height:1.5; padding:7px 0; max-height:180px; min-height:24px; }
+  textarea::placeholder { color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .send { width:40px; height:40px; border-radius:12px; border:0; background:var(--acc); color:var(--acc-ink); cursor:pointer; display:grid; place-items:center; flex:none; transition:background .12s, opacity .12s; }
+  .send:hover { background:var(--acc2); } .send:disabled { opacity:.4; cursor:default; }
+  .send svg { width:18px; height:18px; stroke-width:2.4; }
+  .hint { text-align:center; font-size:11.5px; color:var(--mute); margin-top:8px; }
+  .hint kbd { font:inherit; font-size:11px; padding:0 5px; border:1px solid var(--line2); border-bottom-width:2px; border-radius:4px; background:var(--surface); }
+  @media (max-width: 560px) { .hint { display:none; } .composer { padding-bottom:max(12px, env(safe-area-inset-bottom)); } }
+
+  /* ---------- side panel (source viewer + pipeline) */
+  #panel { width:0; flex:none; border-left:1px solid var(--line); background:var(--surface); display:flex; flex-direction:column; min-width:0; overflow:hidden; transition:width .22s ease; }
+  .app.open #panel { width:min(46vw, 720px); }
+  .app.open.demo #panel { width:min(60vw, 1000px); }
+  #backdrop { display:none; }
+  @media (max-width: 1100px) {
+    #panel { position:absolute; right:0; top:0; bottom:0; z-index:20; width:min(100%, 620px) !important; transform:translateX(100%); transition:transform .22s ease; box-shadow:var(--shadow-lg); }
+    .app.open #panel { transform:none; }
+    #backdrop { position:absolute; inset:0; z-index:15; background:rgba(10,12,18,.35); }
+    .app.open #backdrop { display:block; }
+  }
+  .ptop { flex:none; display:flex; align-items:center; gap:6px; padding:10px 10px 0 12px; border-bottom:1px solid var(--line); }
+  .tab { display:inline-flex; align-items:center; gap:7px; padding:8px 12px 11px; border:0; background:none; cursor:pointer; font-size:13.5px; font-weight:500; color:var(--mute); border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tab:hover { color:var(--ink); } .tab.on { color:var(--ink); border-bottom-color:var(--acc); }
+  .ptop .grow { flex:1; }
+  .pbody { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .pane { flex:1; min-height:0; display:none; flex-direction:column; } .pane.on { display:flex; }
+  .shead { flex:none; padding:14px 16px 12px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:flex-start; }
+  .shead .l { flex:1; min-width:0; } .shead b { display:block; font-size:14.5px; line-height:1.35; }
+  .shead small { display:block; color:var(--mute); font-size:12px; margin-top:3px; overflow-wrap:anywhere; }
+  .viewer { flex:1; min-height:0; background:var(--bg2); display:flex; }
+  .viewer iframe { flex:1; border:0; width:100%; height:100%; background:#fff; }
+  .viewer img { max-width:100%; max-height:100%; margin:auto; object-fit:contain; padding:16px; }
+  .empty { margin:auto; padding:30px; text-align:center; color:var(--mute); font-size:14px; max-width:340px; }
+  .empty svg { width:30px; height:30px; margin-bottom:10px; opacity:.6; }
+  #pp { flex:1; overflow:auto; padding:16px; }
+  #why { font-size:14px; line-height:1.5; color:var(--ink); padding:11px 13px; border-radius:11px; background:var(--acc-soft); margin-bottom:12px; }
+  #why.idle { background:var(--surface2); color:var(--mute); }
+  .legend { font-size:12px; color:var(--mute); display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-bottom:10px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  #mm { min-height:200px; overflow:auto; border:1px solid var(--line); border-radius:12px; background:var(--surface2); max-height:calc(100vh - 290px); }
+  #mm svg { height:auto; display:block; margin:0 auto; padding:10px; }
+  .zoom { display:inline-flex; margin-left:auto; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .zoom button { border:0; background:var(--surface); padding:3px 10px; cursor:pointer; font-size:12.5px; color:var(--ink2); min-width:32px; }
+  .zoom button + button { border-left:1px solid var(--line); } .zoom button:hover { background:var(--surface2); color:var(--ink); }
+  #mm .node.hit rect, #mm .node.hit polygon, #mm .node.hit circle, #mm .node.hit path { stroke:var(--acc) !important; stroke-width:3px !important; }
+  #mm .node.live rect, #mm .node.live polygon, #mm .node.live path { stroke:var(--warn) !important; stroke-width:3px !important; }
+  #mm .node.dim { opacity:.28; }
+  #mm .node { transition:opacity .2s; }
+  .timing { margin-top:16px; }
+  .timing h4, .rawh { font-size:11.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin:0 0 8px; }
+  .trow { display:grid; grid-template-columns:150px 1fr 64px; align-items:center; gap:10px; font-size:12.5px; padding:3px 0; color:var(--ink2); }
+  .trow .tb { height:8px; border-radius:4px; background:var(--bg2); overflow:hidden; } .trow .tb i { display:block; height:100%; background:var(--acc); border-radius:4px; min-width:2px; }
+  .trow .ms { text-align:right; color:var(--mute); }
+  details.raw { margin-top:14px; } details.raw summary { cursor:pointer; font-size:12.5px; color:var(--mute); }
+  details.raw pre { font:11px/1.45 var(--mono); white-space:pre-wrap; background:var(--surface2); border:1px solid var(--line); border-radius:10px; padding:10px; max-height:360px; overflow:auto; color:var(--ink2); }
+
+  .toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%) translateY(10px); background:var(--ink); color:var(--bg); font-size:13px; padding:8px 14px; border-radius:10px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:50; }
+  .toast.on { opacity:1; transform:translateX(-50%); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
-<header><b>SFS Flachdach-Assistent</b><span>Apertus v1.5 · nur aus SFS-Unterlagen · mit Quellen &amp; Konfidenz · rechts: der Weg jeder Frage durch die Pipeline</span></header>
-<div class="wrap">
-  <section id="chat">
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><path d="M6.5 8v8M10 18.5h4M6.5 12h8a3 3 0 0 1 3 3v1"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M10 8.5v5l4.5-2.5z"/></symbol>
+  <symbol id="i-roof" viewBox="0 0 24 24"><path d="M3 20l6.5-9 3.5 4.5 2.5-3L21 20z" fill="#fff" stroke="none"/><path d="M14.5 7.5l2-2.5 2 2.5" stroke="#fff" stroke-width="1.8"/></symbol>
+</svg>
+
+<header>
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24"><use href="#i-roof"/></svg></div>
+    <div><b data-i18n="brand"></b><small data-i18n="brandSub"></small></div>
+  </div>
+  <div class="hspace"></div>
+  <div class="status" data-i18n-title="statusTitle"><i></i><span data-i18n="status"></span></div>
+  <button class="hbtn" id="demoBtn" data-i18n-title="demoTitle"><svg class="i"><use href="#i-play"/></svg><span class="lbl">Demo</span></button>
+  <button class="hbtn" id="pipeBtn" data-i18n-title="pipeTitle"><svg class="i"><use href="#i-flow"/></svg><span class="lbl">Pipeline</span></button>
+  <button class="hbtn" id="newBtn" data-i18n-title="newTitle"><svg class="i"><use href="#i-plus"/></svg><span class="lbl" data-i18n="new"></span></button>
+  <button class="hbtn icon" id="themeBtn" data-i18n-title="themeTitle"><svg class="i"><use href="#i-moon"/></svg></button>
+</header>
+
+<div class="app" id="app">
+  <main id="chat">
     <div id="scroll">
-      <div class="ex">Beispiele:
-        <a data-q="Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?">Drehzahl BS-6,1 Holz</a>
-        <a data-q="Gibt es die DT-14-4,8x51?">Falle: DT-14-4,8×51</a>
-        <a data-q="Passt die Tülle auf unsere Schraube?">Passt die Tülle?</a>
-        <a data-q="What is the difference between isofast, isotak and isoweld?">isofast vs isotak</a>
-        <a data-q="Was kostet die BS-6,1×100 pro 100 Stück?">Preisfrage</a>
+      <div class="col">
+        <section id="hero">
+          <h1><span data-i18n="h1a"></span><br><em data-i18n="h1b"></em></h1>
+          <p class="lead" data-i18n="lead"></p>
+          <div class="trust">
+            <span><svg class="i"><use href="#i-doc"/></svg><span data-i18n="trust1"></span></span>
+            <span><svg class="i"><use href="#i-shield"/></svg><span data-i18n="trust2"></span></span>
+            <span><svg class="i"><use href="#i-layers"/></svg><span data-i18n="trust3"></span></span>
+            <span><svg class="i"><use href="#i-globe"/></svg>English · Deutsch · Français · Italiano</span>
+          </div>
+          <p class="exh" data-i18n="examples"></p>
+          <div class="examples" id="examples"></div>
+        </section>
+        <div id="log"></div>
       </div>
-      <div id="log"></div>
     </div>
-    <form id="f"><input id="q" placeholder="Frage, Produktnummer oder Artikelnummer … (DE/EN/FR/IT)" autocomplete="off"><button>Fragen</button></form>
-  </section>
-  <section id="diagram">
-    <h3>Pipeline</h3>
-    <div id="why">Stelle eine Frage: der Weg wird hier markiert. Klick auf eine frühere Antwort zeigt ihren Weg.</div>
-    <div class="legend"><span><i style="background:rgba(61,107,255,.5)"></i>durchlaufen</span><span><i style="background:var(--warn)"></i>läuft gerade</span><span>Apertus-70B / -8B = Gateway-Modelle, SQL = Faktentabellen</span></div>
-    <div id="mm"></div>
-  </section>
+    <div class="composer">
+      <div class="col">
+        <form class="box" id="f">
+          <textarea id="q" rows="1" data-i18n-ph="placeholder" autocomplete="off"></textarea>
+          <select id="engine" class="engine" data-i18n-title="engineTitle">
+            <option value="alpine">Alpine Descent engine</option>
+            <option value="jan">Jan · BM25 baseline (8B)</option>
+            <option value="compare" data-i18n="engCompare"></option>
+          </select>
+          <button class="send" id="sendBtn" data-i18n-title="send"><svg class="i"><use href="#i-send"/></svg></button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <div id="backdrop"></div>
+  <aside id="panel">
+    <div class="ptop">
+      <button class="tab on" data-tab="src"><svg class="i"><use href="#i-doc"/></svg><span data-i18n="tabSrc"></span></button>
+      <button class="tab" data-tab="pipe"><svg class="i"><use href="#i-flow"/></svg><span data-i18n="tabPipe"></span></button>
+      <div class="grow"></div>
+      <button class="hbtn icon" id="closeBtn" data-i18n-title="close" style="margin-bottom:8px"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="pbody">
+      <div class="pane on" id="pane-src">
+        <div class="viewer"><div class="empty"><svg class="i"><use href="#i-doc"/></svg><div data-i18n="srcEmpty"></div></div></div>
+      </div>
+      <div class="pane" id="pane-pipe">
+        <div id="pp">
+          <div id="diagTitle" class="dtitle"></div>
+          <div id="why" class="idle"></div>
+          <div class="legend"><span><i style="background:var(--acc)"></i><span data-i18n="lgPassed"></span></span><span><i style="background:var(--warn)"></i><span data-i18n="lgLive"></span></span><span><i style="background:var(--llm)"></i><span data-i18n="lgLlm"></span></span><span id="lgSqlItem"><i style="background:var(--sql)"></i><span data-i18n="lgSql"></span></span><span class="zoom"><button id="zOut" title="−">−</button><button id="zFit" data-i18n="fit"></button><button id="zIn" title="+">+</button></span></div>
+          <div id="mm"></div>
+          <div id="detail"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
 </div>
+<div class="toast" id="toast"></div>
+
 <script src="/vendor/mermaid.min.js"></script>
 <script>
-// ---------- the pipeline, as built (src/sfs_assistant/pipeline.py). Node ids are used for highlighting.
-const DIAGRAM = `flowchart TD
+// ---------- UI strings. The interface starts in English and follows the language of the last question.
+const I18N = {
+  en: {
+    engineTitle:'Answer engine', engCompare:'Compare both', noConf:'No confidence score',
+    brand:'Flat Roof Assistant', brandSub:'SFS fastening technology · Team Alpine Descent', status:'Apertus v1.5 · SFS documents only',
+    statusTitle:'Core model: Apertus v1.5 (70B / 8B) via the hackathon gateway', demoTitle:'Demo mode: the pipeline stays open and shows each question’s path live',
+    pipeTitle:'Show pipeline', newTitle:'New conversation', new:'New', themeTitle:'Light / dark', send:'Ask', close:'Close',
+    h1a:'Fasteners, sleeves & stress plates.', h1b:'Backed by document and page.',
+    lead:'Ask by product number, substrate or build-up. The assistant answers only from SFS documents and says clearly when something isn’t documented.',
+    trust1:'Every statement with source & page', trust2:'“Not documented” instead of guessing', trust3:'Newest document version wins', examples:'Try an example',
+    tags:{ install:'Installation', trap:'Trap', ask:'Follow-up', cmp:'Comparison · EN', price:'Price → declined' },
+    placeholder:'Question, product or article number … e.g. “Can I use the BS-6,1 on wood?”',
+    hSend:'send', hNl:'new line', hSrc:'click a source to open the document at the cited page',
+    tabSrc:'Source', tabPipe:'Path through the pipeline', srcEmpty:'Click a citation in an answer to open the document here at the cited page.',
+    whyIdle:'Ask a question: its path through the pipeline is highlighted here. Click an earlier answer to see its path.', running:'running …',
+    fit:'Fit', lgPassed:'passed', lgLive:'running', lgLlm:'Apertus (gateway)', lgSql:'SQL fact tables', timing:'Time per step', raw:'Pipeline trace (JSON, all details)',
+    connecting:'Connecting …', page:'Page', newTab:'New tab', newTabTitle:'Open in new tab', citeTitle:'Open document at this page', img:'IMG',
+    source:'Source', sources:n => `Sources (${n})`, showPath:'Show path', copy:'Copy', copied:'Answer copied', copyFail:'Copy not possible',
+    durTitle:'measured pipeline run time', error:'Error: ', lost:'Connection to the server lost. Please try again.',
+    summary:(n, s, r) => `${n} steps · ${s} s · path: ${r}`, diagramFail:'Could not draw the diagram: ',
+    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filter gate: rejected', janClr:'Filter gate: clarify', janNone:'No excerpts found', availability:'Availability · SQL', warranty:'Warranty · SQL', template:'Fact tables · SQL', rag:'Document search + Apertus', refuse:'Declined with reason', clarify:'Follow-up question' },
+    done:{ index:'BM25 index loaded', filter_gate:'Filter gate decided (Apertus-8B)', bm25:'BM25 search done', generate8b:'Apertus-8B wrote the answer', cite:'Citations linked', start:'Question received', normalise:'Question analysed', gates:'Scope & product codes checked', route:'Answer path chosen', retrieve:'Documents searched',
+           generate:'Apertus drafted statements', verify:'Statements checked against sources', translate:'Statements translated into the question’s language', render:'Answer ready' },
+    next:{ j_start:'Running filter gate (Apertus-8B) …', j_index:'Running filter gate (Apertus-8B) …', j_filter_gate:'BM25 search …', j_bm25:'Apertus-8B is writing the answer …', j_generate8b:'Linking citations …', j_cite:'Showing answer …', start:'Analysing question …', normalise:'Checking scope & product codes …', gates:'Choosing answer path …', route_rag:'Searching documents …',
+           route_template:'Checking statements against sources …', retrieve:'Apertus is drafting statements …', generate:'Checking statements against sources …',
+           verify:'Assembling answer …', translate:'Assembling answer …', render:'Showing answer …', other:'Assembling answer …' },
+    stage:{ index:'BM25 index', filter_gate:'Filter gate (8B)', bm25:'BM25', generate8b:'Answer (8B)', cite:'Citations', normalise:'Normalise', gates:'Gates G1–G3', route:'Choose path', retrieve:'Search', generate:'Statements (8B)', verify:'Verify', translate:'Translate', render:'Output' },
+    why:{ janRej:r => `Filter gate (Stage 1, Apertus-8B): rejected as “${r}”`, janClr:'Filter gate (Stage 1, Apertus-8B): flagged for clarification', janNone:'BM25 found no excerpts in the folders the gate chose', janAns:n => `Gate passed → BM25 over ${n} excerpts → Apertus-8B answers from the top 5 (no verification step)`, janFallback:n => `Gate call failed → default folders (fail-open) → BM25 over ${n} excerpts → Apertus-8B answers`, ragNd:'Search + verification: no statement passed the checks → “not documented”', rag:'No fixed path matched → document search, Apertus-8B writes, Apertus-70B verifies',
+          av:'Availability question: answer from the table of replaced / discontinued products (SQL)', war:'Warranty question for a product: answer from the warranty documents (SQL)',
+          prem:'G2: the product / length asked for does not exist → answer straight from the database', tpl:'Fixed path: answer from the fact tables (SQL), no language model',
+          fail:'No answer: the request failed.', clr:'An input is missing → follow-up question instead of guessing', rule:r => `G1 rule: “${r}”`, router:(c, p) => `G3 router: ${c} (p = ${p})`, off:'out of scope' },
+  },
+  de: {
+    engineTitle:'Antwort-Engine', engCompare:'Beide vergleichen', noConf:'Keine Konfidenz',
+    brand:'Flachdach-Assistent', brandSub:'SFS Befestigungstechnik · Team Alpine Descent', status:'Apertus v1.5 · nur aus SFS-Unterlagen',
+    statusTitle:'Kernmodell: Apertus v1.5 (70B / 8B) über das Hackathon-Gateway', demoTitle:'Demo-Modus: die Pipeline bleibt offen und zeigt den Weg jeder Frage live',
+    pipeTitle:'Pipeline anzeigen', newTitle:'Neue Unterhaltung', new:'Neu', themeTitle:'Hell / Dunkel', send:'Fragen', close:'Schließen',
+    h1a:'Befestiger, Tüllen & Teller.', h1b:'Belegt mit Dokument und Seite.',
+    lead:'Frag nach Produktnummer, Untergrund oder Aufbau. Der Assistent antwortet nur aus den SFS-Unterlagen und sagt klar, wenn etwas nicht dokumentiert ist.',
+    trust1:'Jede Aussage mit Quelle & Seite', trust2:'„Nicht dokumentiert“ statt raten', trust3:'Neueste Dokumentversion gewinnt', examples:'Beispiele zum Ausprobieren',
+    tags:{ install:'Montage', trap:'Falle', ask:'Rückfrage', cmp:'Vergleich · EN', price:'Preis → Ablehnung' },
+    placeholder:'Frage, Produkt- oder Artikelnummer … z. B. „Passt die BS-6,1 auf Holz?“',
+    hSend:'senden', hNl:'neue Zeile', hSrc:'Klick auf eine Quelle öffnet das Dokument an der zitierten Seite',
+    tabSrc:'Quelle', tabPipe:'Weg durch die Pipeline', srcEmpty:'Klick auf eine Quellenangabe in einer Antwort, um das Dokument hier an der zitierten Seite zu öffnen.',
+    whyIdle:'Stell eine Frage: ihr Weg durch die Pipeline wird hier markiert. Klick auf eine frühere Antwort zeigt deren Weg.', running:'läuft …',
+    fit:'Einpassen', lgPassed:'durchlaufen', lgLive:'läuft gerade', lgLlm:'Apertus (Gateway)', lgSql:'SQL-Faktentabellen', timing:'Zeit je Schritt', raw:'Pipeline-Trace (JSON, alle Details)',
+    connecting:'Verbinde …', page:'Seite', newTab:'Neuer Tab', newTabTitle:'In neuem Tab öffnen', citeTitle:'Dokument an dieser Seite öffnen', img:'BILD',
+    source:'Quelle', sources:n => `Quellen (${n})`, showPath:'Weg anzeigen', copy:'Kopieren', copied:'Antwort kopiert', copyFail:'Kopieren nicht möglich',
+    durTitle:'gemessene Laufzeit der Pipeline', error:'Fehler: ', lost:'Verbindung zum Server unterbrochen. Bitte erneut versuchen.',
+    summary:(n, s, r) => `${n} Schritte · ${s} s · Weg: ${r}`, diagramFail:'Diagramm konnte nicht gezeichnet werden: ',
+    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filter-Gate: abgelehnt', janClr:'Filter-Gate: Rückfrage', janNone:'Keine Textstellen gefunden', availability:'Verfügbarkeit · SQL', warranty:'Garantie · SQL', template:'Faktentabellen · SQL', rag:'Dokumentsuche + Apertus', refuse:'Begründete Ablehnung', clarify:'Rückfrage' },
+    done:{ index:'BM25-Index geladen', filter_gate:'Filter-Gate entschieden (Apertus-8B)', bm25:'BM25-Suche fertig', generate8b:'Apertus-8B hat geantwortet', cite:'Quellen verknüpft', start:'Frage empfangen', normalise:'Frage analysiert', gates:'Zuständigkeit & Produktcodes geprüft', route:'Antwortweg gewählt', retrieve:'Dokumente durchsucht',
+           generate:'Apertus hat Aussagen formuliert', verify:'Aussagen gegen Quellen geprüft', translate:'Aussagen in die Fragesprache übersetzt', render:'Antwort fertig' },
+    next:{ j_start:'Filter-Gate läuft (Apertus-8B) …', j_index:'Filter-Gate läuft (Apertus-8B) …', j_filter_gate:'BM25-Suche …', j_bm25:'Apertus-8B schreibt die Antwort …', j_generate8b:'Quellen verknüpfen …', j_cite:'Antwort wird angezeigt …', start:'Frage analysieren …', normalise:'Zuständigkeit & Produktcodes prüfen …', gates:'Antwortweg wählen …', route_rag:'Dokumente durchsuchen …',
+           route_template:'Aussagen gegen Quellen prüfen …', retrieve:'Apertus formuliert Aussagen …', generate:'Aussagen gegen Quellen prüfen …',
+           verify:'Antwort zusammenstellen …', translate:'Antwort zusammenstellen …', render:'Antwort wird angezeigt …', other:'Antwort zusammenstellen …' },
+    stage:{ index:'BM25-Index', filter_gate:'Filter-Gate (8B)', bm25:'BM25', generate8b:'Antwort (8B)', cite:'Quellen', normalise:'Normalisieren', gates:'Gates G1–G3', route:'Weg wählen', retrieve:'Suche', generate:'Aussagen (8B)', verify:'Prüfen', translate:'Übersetzen', render:'Ausgabe' },
+    why:{ janRej:r => `Filter-Gate (Stufe 1, Apertus-8B): abgelehnt als „${r}“`, janClr:'Filter-Gate (Stufe 1, Apertus-8B): als Rückfrage markiert', janNone:'BM25 hat in den vom Gate gewählten Ordnern keine Textstellen gefunden', janAns:n => `Gate durchgelassen → BM25 über ${n} Textstellen → Apertus-8B antwortet aus den Top 5 (ohne Prüfschritt)`, janFallback:n => `Gate-Aufruf fehlgeschlagen → Standardordner (fail-open) → BM25 über ${n} Textstellen → Apertus-8B antwortet`, ragNd:'Suche + Prüfung: keine Aussage hat die Prüfung bestanden → „nicht dokumentiert“', rag:'Kein fester Weg passte → Suche in den Dokumenten, Apertus-8B schreibt, Apertus-70B prüft',
+          av:'Frage nach Verfügbarkeit: Antwort aus der Tabelle ersetzter / gestrichener Produkte (SQL)', war:'Garantiefrage zu einem Produkt: Antwort aus den Garantiedokumenten (SQL)',
+          prem:'G2: das gefragte Produkt / die Länge existiert so nicht → Antwort direkt aus der Datenbank', tpl:'Fester Weg: Antwort aus den Faktentabellen (SQL), ohne Sprachmodell',
+          fail:'Keine Antwort: die Anfrage ist fehlgeschlagen.', clr:'Es fehlt eine Angabe → Rückfrage statt Raten', rule:r => `G1 Regel: „${r}“`, router:(c, p) => `G3 Router: ${c} (p = ${p})`, off:'außerhalb des Themas' },
+  },
+  fr: {
+    engineTitle:'Moteur de réponse', engCompare:'Comparer les deux', noConf:'Pas de score de confiance',
+    brand:'Assistant toiture plate', brandSub:'Technique de fixation SFS · Team Alpine Descent', status:'Apertus v1.5 · uniquement documents SFS',
+    statusTitle:'Modèle principal : Apertus v1.5 (70B / 8B) via la passerelle du hackathon', demoTitle:'Mode démo : le pipeline reste ouvert et montre le parcours de chaque question en direct',
+    pipeTitle:'Afficher le pipeline', newTitle:'Nouvelle conversation', new:'Nouveau', themeTitle:'Clair / sombre', send:'Demander', close:'Fermer',
+    h1a:'Fixations pour toitures plates.', h1b:'Avec document et page à l’appui.',
+    lead:'Posez votre question par référence produit, support ou complexe. L’assistant répond uniquement à partir des documents SFS et indique clairement quand une information n’est pas documentée.',
+    trust1:'Chaque affirmation avec source et page', trust2:'« Non documenté » plutôt que deviner', trust3:'La version la plus récente prévaut', examples:'Exemples à essayer',
+    tags:{ install:'Pose', trap:'Piège', ask:'Précision', cmp:'Comparaison · EN', price:'Prix → refus' },
+    placeholder:'Question, référence produit ou n° d’article … p. ex. « La BS-6,1 convient-elle pour le bois ? »',
+    hSend:'envoyer', hNl:'nouvelle ligne', hSrc:'cliquez sur une source pour ouvrir le document à la page citée',
+    tabSrc:'Source', tabPipe:'Parcours dans le pipeline', srcEmpty:'Cliquez sur une référence dans une réponse pour ouvrir ici le document à la page citée.',
+    whyIdle:'Posez une question : son parcours dans le pipeline est mis en évidence ici. Cliquez sur une réponse précédente pour voir son parcours.', running:'en cours …',
+    fit:'Ajuster', lgPassed:'parcouru', lgLive:'en cours', lgLlm:'Apertus (passerelle)', lgSql:'Tables de faits SQL', timing:'Durée par étape', raw:'Trace du pipeline (JSON, tous les détails)',
+    connecting:'Connexion …', page:'Page', newTab:'Nouvel onglet', newTabTitle:'Ouvrir dans un nouvel onglet', citeTitle:'Ouvrir le document à cette page', img:'IMG',
+    source:'Source', sources:n => `Sources (${n})`, showPath:'Voir le parcours', copy:'Copier', copied:'Réponse copiée', copyFail:'Copie impossible',
+    durTitle:'durée mesurée du pipeline', error:'Erreur : ', lost:'Connexion au serveur interrompue. Veuillez réessayer.',
+    summary:(n, s, r) => `${n} étapes · ${s} s · parcours : ${r}`, diagramFail:'Impossible de dessiner le diagramme : ',
+    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filtre : rejeté', janClr:'Filtre : précision', janNone:'Aucun extrait trouvé', availability:'Disponibilité · SQL', warranty:'Garantie · SQL', template:'Tables de faits · SQL', rag:'Recherche documentaire + Apertus', refuse:'Refus motivé', clarify:'Question de précision' },
+    done:{ index:'Index BM25 chargé', filter_gate:'Filtre décidé (Apertus-8B)', bm25:'Recherche BM25 terminée', generate8b:'Apertus-8B a répondu', cite:'Sources liées', start:'Question reçue', normalise:'Question analysée', gates:'Périmètre et codes produits vérifiés', route:'Parcours de réponse choisi', retrieve:'Documents parcourus',
+           generate:'Apertus a rédigé les affirmations', verify:'Affirmations vérifiées dans les sources', translate:'Affirmations traduites dans la langue de la question', render:'Réponse prête' },
+    next:{ j_start:'Filtre en cours (Apertus-8B) …', j_index:'Filtre en cours (Apertus-8B) …', j_filter_gate:'Recherche BM25 …', j_bm25:'Apertus-8B rédige la réponse …', j_generate8b:'Liaison des sources …', j_cite:'Affichage de la réponse …', start:'Analyse de la question …', normalise:'Vérification du périmètre et des codes produits …', gates:'Choix du parcours de réponse …', route_rag:'Recherche dans les documents …',
+           route_template:'Vérification des affirmations dans les sources …', retrieve:'Apertus rédige les affirmations …', generate:'Vérification des affirmations dans les sources …',
+           verify:'Assemblage de la réponse …', translate:'Assemblage de la réponse …', render:'Affichage de la réponse …', other:'Assemblage de la réponse …' },
+    stage:{ index:'Index BM25', filter_gate:'Filtre (8B)', bm25:'BM25', generate8b:'Réponse (8B)', cite:'Sources', normalise:'Normaliser', gates:'Contrôles G1–G3', route:'Choix du parcours', retrieve:'Recherche', generate:'Affirmations (8B)', verify:'Vérifier', translate:'Traduire', render:'Sortie' },
+    why:{ janRej:r => `Filtre (étape 1, Apertus-8B) : rejeté comme « ${r} »`, janClr:'Filtre (étape 1, Apertus-8B) : demande de précision', janNone:'BM25 n’a trouvé aucun extrait dans les dossiers choisis par le filtre', janAns:n => `Filtre passé → BM25 sur ${n} extraits → Apertus-8B répond à partir des 5 meilleurs (sans vérification)`, janFallback:n => `Échec de l’appel du filtre → dossiers par défaut → BM25 sur ${n} extraits → Apertus-8B répond`, ragNd:'Recherche + vérification : aucune affirmation n’a passé les contrôles → « non documenté »', rag:'Aucun parcours fixe ne correspondait → recherche documentaire, Apertus-8B rédige, Apertus-70B vérifie',
+          av:'Question de disponibilité : réponse issue de la table des produits remplacés / supprimés (SQL)', war:'Question de garantie sur un produit : réponse issue des documents de garantie (SQL)',
+          prem:'G2 : le produit / la longueur demandé(e) n’existe pas → réponse directement depuis la base de données', tpl:'Parcours fixe : réponse issue des tables de faits (SQL), sans modèle de langage',
+          fail:'Pas de réponse : la requête a échoué.', clr:'Il manque une information → question de précision plutôt que deviner', rule:r => `Règle G1 : « ${r} »`, router:(c, p) => `Routeur G3 : ${c} (p = ${p})`, off:'hors sujet' },
+  },
+  it: {
+    engineTitle:'Motore di risposta', engCompare:'Confronta entrambi', noConf:'Nessun punteggio di confidenza',
+    brand:'Assistente tetti piani', brandSub:'Tecnica di fissaggio SFS · Team Alpine Descent', status:'Apertus v1.5 · solo documenti SFS',
+    statusTitle:'Modello principale: Apertus v1.5 (70B / 8B) tramite il gateway dell’hackathon', demoTitle:'Modalità demo: la pipeline resta aperta e mostra in diretta il percorso di ogni domanda',
+    pipeTitle:'Mostra pipeline', newTitle:'Nuova conversazione', new:'Nuovo', themeTitle:'Chiaro / scuro', send:'Chiedi', close:'Chiudi',
+    h1a:'Fissaggi per tetti piani.', h1b:'Con documento e pagina come fonte.',
+    lead:'Chiedi per codice prodotto, supporto o stratigrafia. L’assistente risponde solo dai documenti SFS e dice chiaramente quando un’informazione non è documentata.',
+    trust1:'Ogni affermazione con fonte e pagina', trust2:'«Non documentato» invece di indovinare', trust3:'Vale la versione più recente', examples:'Esempi da provare',
+    tags:{ install:'Posa', trap:'Trabocchetto', ask:'Chiarimento', cmp:'Confronto · EN', price:'Prezzo → rifiuto' },
+    placeholder:'Domanda, codice prodotto o articolo … es. «La BS-6,1 va bene sul legno?»',
+    hSend:'invia', hNl:'nuova riga', hSrc:'clicca su una fonte per aprire il documento alla pagina citata',
+    tabSrc:'Fonte', tabPipe:'Percorso nella pipeline', srcEmpty:'Clicca su un riferimento in una risposta per aprire qui il documento alla pagina citata.',
+    whyIdle:'Fai una domanda: il suo percorso nella pipeline viene evidenziato qui. Clicca su una risposta precedente per vederne il percorso.', running:'in corso …',
+    fit:'Adatta', lgPassed:'percorso', lgLive:'in corso', lgLlm:'Apertus (gateway)', lgSql:'Tabelle dati SQL', timing:'Tempo per fase', raw:'Traccia della pipeline (JSON, tutti i dettagli)',
+    connecting:'Connessione …', page:'Pagina', newTab:'Nuova scheda', newTabTitle:'Apri in una nuova scheda', citeTitle:'Apri il documento a questa pagina', img:'IMG',
+    source:'Fonte', sources:n => `Fonti (${n})`, showPath:'Mostra percorso', copy:'Copia', copied:'Risposta copiata', copyFail:'Impossibile copiare',
+    durTitle:'durata misurata della pipeline', error:'Errore: ', lost:'Connessione al server interrotta. Riprova.',
+    summary:(n, s, r) => `${n} fasi · ${s} s · percorso: ${r}`, diagramFail:'Impossibile disegnare il diagramma: ',
+    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filtro: rifiutata', janClr:'Filtro: chiarimento', janNone:'Nessun estratto trovato', availability:'Disponibilità · SQL', warranty:'Garanzia · SQL', template:'Tabelle dati · SQL', rag:'Ricerca documenti + Apertus', refuse:'Rifiuto motivato', clarify:'Domanda di chiarimento' },
+    done:{ index:'Indice BM25 caricato', filter_gate:'Filtro deciso (Apertus-8B)', bm25:'Ricerca BM25 completata', generate8b:'Apertus-8B ha risposto', cite:'Fonti collegate', start:'Domanda ricevuta', normalise:'Domanda analizzata', gates:'Ambito e codici prodotto verificati', route:'Percorso di risposta scelto', retrieve:'Documenti consultati',
+           generate:'Apertus ha formulato le affermazioni', verify:'Affermazioni verificate sulle fonti', translate:'Affermazioni tradotte nella lingua della domanda', render:'Risposta pronta' },
+    next:{ j_start:'Filtro in corso (Apertus-8B) …', j_index:'Filtro in corso (Apertus-8B) …', j_filter_gate:'Ricerca BM25 …', j_bm25:'Apertus-8B scrive la risposta …', j_generate8b:'Collegamento delle fonti …', j_cite:'Visualizzazione della risposta …', start:'Analisi della domanda …', normalise:'Verifica di ambito e codici prodotto …', gates:'Scelta del percorso di risposta …', route_rag:'Ricerca nei documenti …',
+           route_template:'Verifica delle affermazioni sulle fonti …', retrieve:'Apertus formula le affermazioni …', generate:'Verifica delle affermazioni sulle fonti …',
+           verify:'Composizione della risposta …', translate:'Composizione della risposta …', render:'Visualizzazione della risposta …', other:'Composizione della risposta …' },
+    stage:{ index:'Indice BM25', filter_gate:'Filtro (8B)', bm25:'BM25', generate8b:'Risposta (8B)', cite:'Fonti', normalise:'Normalizzare', gates:'Controlli G1–G3', route:'Scelta percorso', retrieve:'Ricerca', generate:'Affermazioni (8B)', verify:'Verifica', translate:'Traduzione', render:'Output' },
+    why:{ janRej:r => `Filtro (fase 1, Apertus-8B): rifiutata come «${r}»`, janClr:'Filtro (fase 1, Apertus-8B): segnalata per chiarimento', janNone:'BM25 non ha trovato estratti nelle cartelle scelte dal filtro', janAns:n => `Filtro superato → BM25 su ${n} estratti → Apertus-8B risponde dai primi 5 (senza verifica)`, janFallback:n => `Chiamata al filtro non riuscita → cartelle predefinite → BM25 su ${n} estratti → Apertus-8B risponde`, ragNd:'Ricerca + verifica: nessuna affermazione ha superato i controlli → «non documentato»', rag:'Nessun percorso fisso adatto → ricerca nei documenti, Apertus-8B scrive, Apertus-70B verifica',
+          av:'Domanda di disponibilità: risposta dalla tabella dei prodotti sostituiti / eliminati (SQL)', war:'Domanda di garanzia su un prodotto: risposta dai documenti di garanzia (SQL)',
+          prem:'G2: il prodotto / la lunghezza richiesti non esistono → risposta direttamente dal database', tpl:'Percorso fisso: risposta dalle tabelle dati (SQL), senza modello linguistico',
+          fail:'Nessuna risposta: la richiesta non è riuscita.', clr:'Manca un dato → domanda di chiarimento invece di indovinare', rule:r => `Regola G1: «${r}»`, router:(c, p) => `Router G3: ${c} (p = ${p})`, off:'fuori tema' },
+  },
+};
+let lang = 'en';
+const liveLists = new Set();   // step lists of the answers that are streaming
+const T = () => I18N[lang];
+
+// ---------- the pipeline, as built (src/sfs_assistant/pipeline.py). Node ids are used for highlighting; keep them in step with pathOf().
+const DIAGRAM_DE = `flowchart TD
   Q(["Frage (DE / EN / FR / IT)"]) --> N["Normalisieren<br/>Sprache · Produktcodes · Mat.-Nr.<br/>Slots: Untergrund, Aufbau (CL), System · Fragetyp"]
-  N --> G1["G1 Regeln<br/>Preis / EAN = hart · lieferbar / bestellen = weich"]
+  N --> G1["G1 Regeln<br/>Preis / EAN = hart · lieferbar / bestellen = weich<br/>Windlast · Baustelle / Wetter"]
   N --> G2["G2 Prämisse (SQL)<br/>gibt es Code / Länge? ersetzt?"]
-  N --> G3["G3 Router · Apertus-70B<br/>Kategorie ×2 (Reihenfolge gedreht)<br/>Fragetyp · vage? ×2 · ablehnen ab p ≥ 0.90"]
+  N --> G3["G3 Router · Kev = Apertus-8B + LoRA (~0.1 s)<br/>Kategorie · Fragetyp · vage?<br/>Ausfall → Apertus-70B"]
   N --> RW["EN-Umschreibung · Apertus-8B<br/>(nur für die Suche)"]
   G1 --> RT{"Weg wählen"}
   G2 --> RT
@@ -83,122 +457,462 @@ const DIAGRAM = `flowchart TD
   RT -->|"„gibt's die noch?“ + Eintrag in Ersetzt-Tabelle"| AV["Verfügbarkeit aus SQL<br/>ersetzt / umbenannt / gestrichen<br/>mit Datum, Dokument, Seite"]
   RT -->|"Garantie für Produkt X"| WAR["Garantie aus SQL<br/>Garantiedokumente des Produkts"]
   RT -->|"Preis · Shop · Windlast · fremd"| REF["Begründete Ablehnung<br/>+ Verweis (Webshop, Roof Calculator)"]
-  RT -->|"Code / Länge existiert nicht"| PREM["Fallen-Antwort aus SQL<br/>dokumentierte Spanne + nächste Längen"]
-  RT -->|"Mat.-Nr. · Längen · Tülle für Aufbau · Hartplatte"| TPL["SQL-Vorlage<br/>Zeilen aus Faktentabellen"]
-  RT -->|"vage · Produkt / Untergrund / Länge fehlt"| CLR["Rückfrage"]
+  RT -->|"Code / Länge existiert nicht"| PREM["Fallen-Antwort aus SQL · „nicht dokumentiert“<br/>dokumentierte Spanne + nächste Längen"]
+  RT -->|"Produkt / Untergrund / Aufbau erkannt · Mat.-Nr. · Längen"| TPL["SQL-Vorlagen (deterministisch)<br/>Auswahl: CL → Tülle + Befestiger (inkl. Bimsbeton)<br/>rückwärts: Tülle → Befestiger / CL · Paar in Tabellen<br/>Untergrund: Dicke · Setztiefe · Vorbohren<br/>Kombinationen · Katalogwerte ohne Datenblatt<br/>Mat.-Nr. · Längen · VPE · Hartplatte"]
+  RT -->|"vage · „diese Schraube“ · Produkt / Untergrund / Aufbau fehlt"| CLR["Rückfrage"]
   RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>+ ETA / DoP / Garantie-Dokumente, wenn gefragt<br/>RRF · neueste Version gewinnt · Top 8"]
   RW -.-> RET
   RET --> GEN["Aussagen schreiben · Apertus-8B<br/>JSON: Text, Quelle, Zitat"]
   GEN --> VER["Prüfen je Aussage<br/>Zitat passt · Zahlen / Codes in Quelle<br/>Stützt die Quelle? · Apertus-70B (bei Fehler: verwerfen)"]
+  VER --> GRD["Wächter nach der Suche<br/>Abdichtung · Untergrund · Eigenschaft · Marke<br/>passt die Aussage zur Frage?"]
   TPL --> VER
   AV --> VER
   WAR --> VER
   PREM --> VER
   VER -->|"nichts übrig"| ND["Nicht dokumentiert<br/>+ Support-Verweis"]
-  VER --> TR["Übersetzen in Fragesprache · Apertus-8B<br/>erneut geprüft"]
+  GRD --> TR["Übersetzen in Fragesprache · Apertus-8B<br/>erneut geprüft"]
   TR --> REN["Ausgabe im Expertenformat<br/>Zitate (Dokument, Seite) · Zahlen-Nachprüfung<br/>KI Konfidenz: Hoch / Mittel / Niedrig"]
   REF --> REN
   CLR --> REN
   ND --> REN
-  classDef llm fill:#2a2346,stroke:#8a7bff,color:#e8e6ff
-  classDef sql fill:#1f3329,stroke:#2fb47c,color:#dff5ea
   class G3,RW,GEN,TR llm
   class G2,PREM,TPL,AV,WAR sql
 `;
-const dark = !matchMedia('(prefers-color-scheme: light)').matches;
-mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict', flowchart:{ htmlLabels:true, curve:'basis' } });
-const mm = document.getElementById('mm'), why = document.getElementById('why');
-mermaid.render('pipe', DIAGRAM).then(({svg}) => { mm.innerHTML = svg; });
+const DIAGRAM_EN = `flowchart TD
+  Q(["Question (DE / EN / FR / IT)"]) --> N["Normalise<br/>language · product codes · mat. no.<br/>slots: substrate, build-up (CL), system · question type"]
+  N --> G1["G1 rules<br/>price / EAN = hard · available / order = soft<br/>wind load · site / weather"]
+  N --> G2["G2 premise (SQL)<br/>does the code / length exist? replaced?"]
+  N --> G3["G3 router · Kev = Apertus-8B + LoRA (~0.1 s)<br/>category · question type · vague?<br/>on failure → Apertus-70B"]
+  N --> RW["EN rewrite · Apertus-8B<br/>(for search only)"]
+  G1 --> RT{"Choose path"}
+  G2 --> RT
+  G3 --> RT
+  RT -->|"“still available?” + entry in replaced table"| AV["Availability from SQL<br/>replaced / renamed / discontinued<br/>with date, document, page"]
+  RT -->|"warranty for product X"| WAR["Warranty from SQL<br/>the product's warranty documents"]
+  RT -->|"price · shop · wind load · third-party"| REF["Reasoned refusal<br/>+ pointer (web shop, Roof Calculator)"]
+  RT -->|"code / length does not exist"| PREM["Trap answer from SQL · “not documented”<br/>documented range + nearest lengths"]
+  RT -->|"product / substrate / build-up recognised · mat. no. · lengths"| TPL["SQL templates (deterministic)<br/>selection: CL → sleeve + fastener (incl. pumice concrete)<br/>reverse: sleeve → fasteners / CL · pair in tables<br/>substrate: thickness · setting depth · pre-drilling<br/>combinations · catalogue values without a sheet<br/>mat. no. · lengths · PU · hardboard"]
+  RT -->|"vague · “this screw” · product / substrate / build-up missing"| CLR["Follow-up question"]
+  RT -->|"everything else"| RET["Search<br/>product pages + BM25 (question + EN)<br/>+ ETA / DoP / warranty documents when asked<br/>RRF · newest version wins · top 8"]
+  RW -.-> RET
+  RET --> GEN["Write statements · Apertus-8B<br/>JSON: text, source, quote"]
+  GEN --> VER["Check each statement<br/>quote matches · numbers / codes in source<br/>does the source support it? · Apertus-70B (on failure: drop)"]
+  VER --> GRD["Guards after search<br/>membrane · substrate · property · brand<br/>does the statement fit the question?"]
+  TPL --> VER
+  AV --> VER
+  WAR --> VER
+  PREM --> VER
+  VER -->|"nothing left"| ND["Not documented<br/>+ support pointer"]
+  GRD --> TR["Translate into the question's language · Apertus-8B<br/>checked again"]
+  TR --> REN["Output in expert format<br/>citations (document, page) · number re-check<br/>AI confidence: High / Medium / Low"]
+  REF --> REN
+  CLR --> REN
+  ND --> REN
+  class G3,RW,GEN,TR llm
+  class G2,PREM,TPL,AV,WAR sql
+`;
+// Jan's baseline as built (engines/jan, copied from his branch feat/retrieval-baseline). Ids start with J.
+const DIAGRAM_JAN = `flowchart TD
+  JQ(["Question (any language)"]) --> JS1["Stage 1 · Apertus-8B tool call<br/>scope + sufficiency<br/>handle / reject / clarify"]
+  JS1 -->|"reject: price · wind load · not SFS · off-topic"| JREJ["Rejected by filter gate<br/>reason category, fixed English text"]
+  JS1 -->|"clarify: only generic nouns"| JCLR["Flagged for clarification<br/>fixed English text"]
+  JS1 -->|"handle"| JS2["Stage 2 · Apertus-8B tool call<br/>product / material / document-class tags<br/>+ product codes by regex"]
+  JS1 -.->|"call failed: fail-open"| JMAP
+  JS2 --> JMAP["Tags → folders / files<br/>(doc_mapper)"]
+  JMAP --> JBM["BM25 over Catalogues + Product Sheets<br/>page windows of 1200 chars, overlap 200<br/>masked to the gate's folders · top 5"]
+  JBM -->|"no excerpts"| JNONE["No relevant excerpts found"]
+  JBM --> JGEN["Answer · Apertus-8B, temperature 0<br/>only from the 5 excerpts · cite [file p.page]<br/>in the question's language"]
+  JGEN --> JOUT["Answer with citations<br/>no verification step · no confidence"]
+  class JS1,JS2,JGEN llm
+`;
+const CLASSDEF = {
+  dark:  `\n  classDef llm fill:#2a2346,stroke:#a594ff,color:#ece9ff\n  classDef sql fill:#16322a,stroke:#3ccf91,color:#dcf7ea\n`,
+  light: `\n  classDef llm fill:#f0ecff,stroke:#7b61ff,color:#2a1f66\n  classDef sql fill:#e5f6ee,stroke:#1f9d6b,color:#0f3d2a\n`,
+};
 
-function node(id) { return mm.querySelector(`g.node[id^="flowchart-${id}-"]`) || mm.querySelector(`g.node[data-id="${id}"]`); }
+// ---------- helpers
+const $ = (s, r = document) => r.querySelector(s);
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function icon(name, cls) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', 'i' + (cls ? ' ' + cls : ''));
+  const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#i-' + name); s.append(u); return s; }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1600); }
+const theme = () => document.documentElement.dataset.theme;
+
+// ---------- language
+function setLang(l) {
+  if (!I18N[l]) l = 'en';
+  const changed = l !== lang; lang = l; document.documentElement.lang = l;
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = T()[e.dataset.i18n]; });
+  if (zoom) $('#zFit').textContent = Math.round(zoom * 100) + ' %';
+  document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = T()[e.dataset.i18nTitle]; });
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = T()[e.dataset.i18nPh]; });
+  document.querySelectorAll('.ex .tag').forEach(e => { e.textContent = T().tags[e.dataset.k]; });
+  // only the card that is streaming is relabelled; finished cards keep their language
+  liveLists.forEach(ul => ul.querySelectorAll('li[data-k]').forEach(li => { li.querySelector('.lbl').textContent = stepText(li.dataset.kind, li.dataset.k); }));
+  if (!selected) { why.className = 'idle'; why.textContent = T().whyIdle; }
+  else if (selected.path) showPath(selected);
+  else why.textContent = T().running;
+  if (changed && pipeVisible()) ensureDiagram();   // re-renders only if this engine's diagram language changed
+}
+function stepText(kind, k) { const t = T(); return kind === 'done' ? (t.done[k] || k) : kind === 'connect' ? t.connecting : (t.next[k] || t.next.other); }
+
+// ---------- panel (source viewer + pipeline)
+const app = $('#app'), mm = $('#mm'), why = $('#why'), detail = $('#detail');
+const narrow = () => matchMedia('(max-width: 640px)').matches;
+const wide = () => matchMedia('(min-width: 1101px)').matches;
+const pipeVisible = () => app.classList.contains('open') && $('#pane-pipe').classList.contains('on');
+function openPanel(tab) {
+  app.classList.add('open');
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + tab));
+  if (tab === 'pipe') ensureDiagram();
+}
+function closePanel() { app.classList.remove('open'); }
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => openPanel(t.dataset.tab));
+$('#closeBtn').onclick = closePanel; $('#backdrop').onclick = closePanel;
+$('#pipeBtn').onclick = () => pipeVisible() ? closePanel() : openPanel('pipe');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+
+function kindOf(path) {
+  const ext = (path || '').split('.').pop().toLowerCase();
+  if (ext === 'pdf') return 'pdf';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return 'img';
+  return 'doc';
+}
+function docUrl(s) { return '/doc?path=' + encodeURIComponent(s.path) + (kindOf(s.path) === 'pdf' && s.page_pdf ? '#page=' + s.page_pdf : ''); }
+function openSource(s) {
+  if (!s || !s.path) return;
+  const url = docUrl(s), kind = kindOf(s.path);
+  if (narrow() || kind === 'doc') { window.open(url, '_blank', 'noopener'); return; }
+  const pane = $('#pane-src'); pane.replaceChildren();
+  const head = el('div', 'shead'), l = el('div', 'l');
+  const meta = [s.page ? T().page + ' ' + s.page : null, s.version, s.doc_date, s.path.split('/').pop()].filter(Boolean).join(' · ');
+  l.append(el('b', null, s.label), el('small', null, meta));
+  const ext = el('a', 'hbtn'); ext.href = url; ext.target = '_blank'; ext.rel = 'noopener'; ext.title = T().newTabTitle;
+  ext.append(icon('ext'), el('span', 'lbl', T().newTab));
+  head.append(l, ext);
+  const v = el('div', 'viewer');
+  if (kind === 'pdf') { const f = document.createElement('iframe'); f.src = url; f.title = s.label; v.append(f); }  // fresh iframe so #page always jumps
+  else { const im = document.createElement('img'); im.src = url; im.alt = s.label; v.append(im); }
+  pane.append(head, v);
+  openPanel('src');
+}
+
+// ---------- diagram
+let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
+const ENGINE_NAME = { alpine:'Alpine Descent engine', jan:'Jan · BM25 baseline (8B)' };
+// which engine's diagram to show: the selected answer's, else the picker's
+const diagEngine = () => selected ? selected.engine : ($('#engine').value === 'jan' ? 'jan' : 'alpine');
+const diagIs = e => !!mm.querySelector('svg') && !!diagramKey && diagramKey.split('|')[0] === e;
+function ensureDiagram() {
+  const eng = diagEngine(), dark = theme() === 'dark';
+  diagramLang = eng === 'jan' ? 'en' : (lang === 'de' ? 'de' : 'en');   // Jan's diagram exists in English only
+  const key = [eng, diagramLang, dark].join('|');
+  if (diagramReady && key === diagramKey) return diagramReady;
+  diagramKey = key; mm.replaceChildren();
+  $('#diagTitle').textContent = ENGINE_NAME[eng];
+  $('#lgSqlItem').style.display = eng === 'jan' ? 'none' : '';
+  mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict',
+    themeVariables:{ fontFamily:getComputedStyle(document.body).fontFamily, fontSize:'13px' }, flowchart:{ htmlLabels:true, curve:'basis' } });
+  const src = eng === 'jan' ? DIAGRAM_JAN : (diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN);
+  const ready = diagramReady = mermaid.render('pipe' + (++diagramN), src + CLASSDEF[dark ? 'dark' : 'light'])
+    .then(({ svg }) => { if (ready !== diagramReady) return; mm.innerHTML = svg; applyZoom(); applyMarks(); })
+    .catch(e => { mm.textContent = T().diagramFail + e.message; });
+  return diagramReady;
+}
+function applyMarks() {
+  if (!selected || !diagIs(selected.engine)) { mark(null); return; }
+  if (selected.path) { mark(selected.path.ids); focusNodes(); } else markLive(selected.live);
+}
+let zoom = 0;  // 0 = fit the panel width, else a scale of the diagram's natural size
+function applyZoom() {
+  const svg = mm.querySelector('svg'); if (!svg) return;
+  const nat = parseFloat((svg.getAttribute('viewBox') || '0 0 1000').split(' ')[2]) || 1000;
+  svg.style.maxWidth = 'none'; svg.style.width = zoom ? Math.round(nat * zoom) + 'px' : '100%';
+  $('#zFit').textContent = zoom ? Math.round(zoom * 100) + ' %' : T().fit;
+  focusNodes();
+}
+function focusNodes() {   // when zoomed in, keep the running (or last) step in view
+  if (!zoom) return;
+  const n = mm.querySelector('g.node.live') || [...mm.querySelectorAll('g.node.hit')].pop(); if (!n) return;
+  const r = n.getBoundingClientRect(), b = mm.getBoundingClientRect();
+  mm.scrollTo({ left: mm.scrollLeft + r.left - b.left - b.width / 2 + r.width / 2, top: mm.scrollTop + r.top - b.top - b.height / 2 + r.height / 2, behavior: 'smooth' });
+}
+const ZS = [0, 0.5, 0.65, 0.8, 1];
+$('#zIn').onclick = () => { zoom = ZS[Math.min(ZS.length - 1, ZS.indexOf(zoom) + 1)]; applyZoom(); };
+$('#zOut').onclick = () => { zoom = ZS[Math.max(0, ZS.indexOf(zoom) - 1)]; applyZoom(); };
+$('#zFit').onclick = () => { zoom = zoom ? 0 : 0.65; applyZoom(); };
+function node(id) { return mm.querySelector(`g.node[id*="flowchart-${id}-"]`) || mm.querySelector(`g.node[data-id="${id}"]`); }
 function mark(ids, cls) {
   mm.querySelectorAll('g.node').forEach(n => n.classList.remove('hit', 'live', 'dim'));
   if (!ids) return;
   mm.querySelectorAll('g.node').forEach(n => n.classList.add('dim'));
   ids.forEach(id => { const n = node(id); if (n) { n.classList.remove('dim'); n.classList.add(cls || 'hit'); } });
 }
+function markLive(r) { mark(r.seen); (r.last || []).forEach(i => { const n = node(i); if (n) n.classList.add('live'); }); focusNodes(); }
 
-// trace -> path through the diagram
-function pathOf(trace, route, lang) {
+// trace -> path through the diagram (reason is a key into I18N[lang].why, so it re-translates)
+function pathOf(trace, route, qlang) {
   const st = Object.fromEntries(trace.map(t => [t.stage, t.info || {}]));
   const ids = ['Q', 'N', 'G1', 'G2', 'G3', 'RT'];
-  if (lang && lang !== 'en') ids.push('RW');
+  if (qlang && qlang !== 'en') ids.push('RW');
   const g = st.gates || {}, premiseHit = (g.premise || []).some(p => p[1] === 'nonexistent' || p[1] === 'not_found');
   const routed = (st.route || {}).route;
-  let reason = '';
+  let reason = null;
   if (routed === 'rag') {
     ids.push('RET');
     if (st.generate) ids.push('GEN');
-    if (st.verify) ids.push('VER');
+    if (st.verify) ids.push('VER', 'GRD');
     if (st.translate) ids.push('TR');
-    if (route === 'refuse') { ids.push('ND'); reason = 'Suche + Prüfung: keine Aussage hat die Prüfung bestanden → „nicht dokumentiert“'; }
-    else reason = 'Kein fester Weg passte → Suche in den Dokumenten, Apertus-8B schreibt, Apertus-70B prüft';
+    if (route === 'refuse') { ids.push('ND'); reason = ['ragNd']; } else reason = ['rag'];
   } else if (routed === 'template' && (st.route || {}).path === 'availability') {
-    ids.push('AV', 'VER'); reason = 'Frage nach Verfügbarkeit: Antwort aus der Tabelle ersetzter / gestrichener Produkte (SQL)';
+    ids.push('AV', 'VER'); reason = ['av'];
   } else if (routed === 'template' && (st.route || {}).path === 'warranty') {
-    ids.push('WAR', 'VER'); reason = 'Garantiefrage zu einem Produkt: Antwort aus den Garantiedokumenten (SQL)';
+    ids.push('WAR', 'VER'); reason = ['war'];
   } else if (routed === 'template') {
-    ids.push(premiseHit ? 'PREM' : 'TPL', 'VER');
+    ids.push(premiseHit ? 'PREM' : 'TPL', 'VER', 'GRD');
     if (route === 'refuse') ids.push('ND');
-    reason = premiseHit ? 'G2: das gefragte Produkt / die Länge existiert so nicht → Antwort direkt aus der Datenbank'
-                        : 'Fester Weg: Antwort aus den Faktentabellen (SQL), ohne Sprachmodell';
-  } else if (routed === 'clarify') { ids.push('CLR'); reason = 'Es fehlt eine Angabe → Rückfrage statt Raten'; }
+    reason = [premiseHit ? 'prem' : 'tpl'];
+  } else if (routed === 'clarify') { ids.push('CLR'); reason = ['clr']; }
   else if (routed === 'refuse') {
     ids.push('REF');
     const g3 = g.g3 || {}, top = Object.entries(g3).sort((a, b) => b[1] - a[1])[0];
-    reason = g.rule ? `G1 Regel: „${g.rule}“` : (top ? `G3 Router: ${top[0]} (p = ${top[1].toFixed(2)})` : 'außerhalb des Themas');
+    reason = g.rule ? ['rule', g.rule] : (top ? ['router', top[0], top[1].toFixed(2)] : ['off']);
   }
   ids.push('REN');
   return { ids, reason };
 }
+function pathOfJan(trace) {
+  const st = Object.fromEntries(trace.map(t => [t.stage, t.info || {}]));
+  const g = st.filter_gate || {}, ids = ['JQ', 'JS1'], failed = g.failed || [];
+  if (g.decision === 'reject') return { ids: [...ids, 'JREJ'], reason: ['janRej', g.reason] };
+  if (g.decision === 'clarify') return { ids: [...ids, 'JCLR'], reason: ['janClr'] };
+  if (!failed.includes('stage1')) ids.push('JS2');
+  ids.push('JMAP', 'JBM');
+  if (!st.generate8b) return { ids: [...ids, 'JNONE'], reason: ['janNone'] };
+  return { ids: [...ids, 'JGEN', 'JOUT'], reason: [failed.length ? 'janFallback' : 'janAns', (st.bm25 || {}).candidates] };
+}
+const LIVE_JAN = { index:['JQ'], filter_gate:['JS1','JS2','JMAP'], bm25:['JBM'], generate8b:['JGEN'], cite:['JOUT'] };
+function reasonText(r) { if (!r) return ''; const w = T().why[r[0]]; return typeof w === 'function' ? w(...r.slice(1)) : w; }
 const LIVE = { normalise:['Q','N'], gates:['G1','G2','G3','RW'], route:['RT'], retrieve:['RET'], generate:['GEN'], verify:['VER'], translate:['TR'], render:['REN'] };
 
+function showPath(item) {
+  selected = item;
+  document.querySelectorAll('.card.sel').forEach(c => c.classList.remove('sel')); item.card.classList.add('sel');
+  if (pipeVisible()) ensureDiagram();   // switches to this answer's engine diagram if needed
+  detail.replaceChildren();
+  if (!item.path) { why.className = ''; why.textContent = T().running; if (diagIs(item.engine)) markLive(item.live); return; }
+  why.className = ''; why.textContent = reasonText(item.path.reason);
+  if (diagIs(item.engine)) { mark(item.path.ids); focusNodes(); }
+  const tm = el('div', 'timing'); tm.append(el('h4', null, T().timing));
+  const max = Math.max(1, ...item.trace.map(t => t.ms || 0));
+  item.trace.forEach(t => { const r = el('div', 'trow'), b = el('div', 'tb'), i = el('i');
+    i.style.width = (100 * (t.ms || 0) / max) + '%'; b.append(i);
+    r.append(el('span', null, T().stage[t.stage] || t.stage), b, el('span', 'ms num', fmtMs(t.ms))); tm.append(r); });
+  const raw = el('details', 'raw'); raw.append(el('summary', null, T().raw), el('pre', null, JSON.stringify(item.trace, null, 1)));
+  detail.append(tm, raw);
+}
+const fmtMs = ms => ms == null ? '' : ms >= 1000 ? (ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms';
+
+// ---------- answer rendering
+const CONF_LINE = /^\s*(KI Konfidenz|AI Confidence|Confiance IA|Confidenza IA)\b.*$/i;
+const CONF = { de:['KI Konfidenz', { Hoch:'Hoch', Mittel:'Mittel', Niedrig:'Niedrig' }], en:['AI Confidence', { Hoch:'High', Mittel:'Medium', Niedrig:'Low' }],
+               fr:['Confiance IA', { Hoch:'Élevée', Mittel:'Moyenne', Niedrig:'Faible' }], it:['Confidenza IA', { Hoch:'Alta', Mittel:'Media', Niedrig:'Bassa' }] };
+function routeLabel(route, trace, engine, refusal) {
+  const r = ((trace.find(t => t.stage === 'route') || {}).info) || {}, L = T().route;
+  if (engine === 'jan') return route === 'rag' ? L.janRag : route === 'clarify' ? L.janClr : refusal === 'not_documented' ? L.janNone : L.janRej;
+  if (route === 'template') return L[r.path] || L.template;
+  return L[route] || route;
+}
+
+// split a line into text and citation chips; labels matched exactly, longest first ("p. 19" must not eat "p. 192")
+function inline(text, sources) {
+  const labels = sources.map((s, i) => ({ s, i, l: s.label })).filter(x => x.l).sort((a, b) => b.l.length - a.l.length);
+  const tok = []; let pos = 0;
+  while (pos < text.length) {
+    let best = null;
+    for (const x of labels) { const at = text.indexOf(x.l, pos); if (at >= 0 && (!best || at < best.at)) best = { at, x }; }
+    if (!best) { tok.push(text.slice(pos)); break; }
+    if (best.at > pos) tok.push(text.slice(pos, best.at));
+    tok.push(best.x); pos = best.at + best.x.l.length;
+  }
+  // drop the "(" ")" and "; " around chips, keep everything else verbatim
+  for (let k = 0; k < tok.length; k++) {
+    if (typeof tok[k] !== 'string') continue;
+    const prevChip = k > 0 && typeof tok[k - 1] !== 'string', nextChip = k + 1 < tok.length && typeof tok[k + 1] !== 'string';
+    let t = tok[k];
+    if (prevChip && nextChip && /^\s*;\s*$/.test(t)) t = ' ';
+    else { if (nextChip) t = t.replace(/\(\s*$/, ''); if (prevChip) t = t.replace(/^\s*\)/, ''); }
+    tok[k] = t;
+  }
+  const frag = document.createDocumentFragment();
+  tok.forEach(t => {
+    if (typeof t === 'string') { if (t) frag.append(document.createTextNode(t)); return; }
+    const c = el(t.s.path ? 'button' : 'span', 'cite' + (t.s.path ? '' : ' nolink'));
+    c.append(el('b', null, String(t.i + 1)), el('span', null, t.s.label)); c.title = t.s.path ? T().citeTitle : t.s.label;
+    if (t.s.path) c.onclick = e => { e.stopPropagation(); openSource(t.s); };
+    frag.append(c);
+  });
+  return frag;
+}
+
+function renderAnswer(item, d, qlang) {
+  const { card } = item;
+  const lines = d.answer.split('\n').filter(l => !CONF_LINE.test(l));
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  let ask = null;
+  if (d.route === 'clarify' && lines.length) ask = lines.splice(0).join(String.fromCharCode(10));   // the whole answer is the follow-up question
+  else if (lines.length > 1 && /\?\s*$/.test(lines[lines.length - 1])) ask = lines.pop();
+  const body = el('div', 'body');
+  lines.forEach(l => { const p = el('p'); if (l.trim()) p.append(inline(l, d.sources)); else p.innerHTML = '&nbsp;'; body.append(p); });
+  if (ask) { const a = el('div', 'ask'), t = el('div'); t.append(inline(ask, d.sources)); a.append(icon('q'), t); body.append(a); }
+  card.append(body);
+  if (d.route === 'refuse') card.classList.add('refuse');
+
+  if (d.sources.length) {
+    const box = el('div', 'srcs'); box.append(el('h4', null, d.sources.length === 1 ? T().source : T().sources(d.sources.length)));
+    d.sources.forEach((s, i) => {
+      const b = el(s.path ? 'button' : 'div', 'src' + (s.path ? '' : ' nolink'));
+      const k = s.path ? kindOf(s.path) : null;
+      b.append(el('span', 'n', String(i + 1)));
+      if (k) b.append(el('span', 'ft ' + k, k === 'pdf' ? 'PDF' : k === 'img' ? T().img : (s.path.split('.').pop() || 'DOC').toUpperCase()));
+      b.append(el('span', 'l', s.label), el('span', 'd', [s.version, s.doc_date].filter(Boolean).join(' · ')));
+      if (s.path) { b.append(icon('chev', 'go')); b.onclick = e => { e.stopPropagation(); openSource(s); }; }
+      box.append(b);
+    });
+    card.append(box);
+  }
+
+  const foot = el('div', 'foot'), [cl, cv] = CONF[qlang] || CONF.en;
+  const conf = el('span', 'conf ' + (d.confidence || 'none')), meter = el('span', 'meter'); meter.append(el('i'), el('i'), el('i'));
+  conf.append(meter, document.createTextNode(d.confidence ? `${cl}: ${cv[d.confidence] || d.confidence}` : T().noConf));
+  const rt = el('span', 'pill'); rt.append(icon('route'), document.createTextNode(routeLabel(d.route, d.trace, d.engine, d.refusal_category)));
+  const tm = el('span', 'pill num'); tm.title = T().durTitle; tm.append(icon('clock'), document.createTextNode(d.duration_s.toFixed(2) + ' s'));
+  const way = el('button', 'act'); way.append(icon('flow'), document.createTextNode(T().showPath));
+  way.onclick = e => { e.stopPropagation(); showPath(item); openPanel('pipe'); };
+  const cp = el('button', 'act'); cp.append(icon('copy'), document.createTextNode(T().copy));
+  cp.onclick = e => { e.stopPropagation(); navigator.clipboard.writeText(d.answer).then(() => toast(T().copied), () => toast(T().copyFail)); };
+  foot.append(conf, rt, tm, el('span', 'grow'), way, cp);
+  card.append(foot);
+}
+
 // ---------- chat
-const log = document.getElementById('log'), f = document.getElementById('f'), qi = document.getElementById('q'), sc = document.getElementById('scroll');
-document.querySelectorAll('.ex a').forEach(a => a.onclick = () => { qi.value = a.dataset.q; f.requestSubmit(); });
-function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-function select(box) { document.querySelectorAll('.a.sel').forEach(b => b.classList.remove('sel')); box.classList.add('sel');
-  if (box._path) { mark(box._path.ids); why.textContent = box._path.reason; } }
+const log = $('#log'), f = $('#f'), qi = $('#q'), sc = $('#scroll'), sendBtn = $('#sendBtn'), hero = $('#hero');
+const EXAMPLES = [
+  ['install', '', 'Welche Drehzahl und welches Gerät empfiehlt SFS zum Setzen der BS-6,1 in Holz?'],
+  ['trap', 't-trap', 'Gibt es die DT-14-4,8x51?'],
+  ['ask', 't-ask', 'Passt die Tülle auf unsere Schraube?'],
+  ['cmp', '', 'What is the difference between isofast, isotak and isoweld?'],
+  ['price', 't-ref', 'Was kostet die BS-6,1×100 pro 100 Stück?'],
+];
+EXAMPLES.forEach(([k, cls, q]) => { const b = el('button', 'ex'); b.type = 'button'; const tag = el('span', 'tag ' + cls); tag.dataset.k = k;
+  b.append(tag, el('span', 'q', q)); b.onclick = () => { qi.value = q; f.requestSubmit(); }; $('#examples').append(b); });
+
+function autosize() { qi.style.height = 'auto'; qi.style.height = Math.min(qi.scrollHeight, 180) + 'px'; }
+qi.addEventListener('input', autosize);
+qi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } });
+const nearBottom = () => sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+const toBottom = () => { sc.scrollTop = sc.scrollHeight; };
+let busy = false;
+function setBusy(b) { busy = b; sendBtn.disabled = b; }
+
+const engineSel = $('#engine');
+engineSel.value = ['alpine', 'jan', 'compare'].includes(localStorage.getItem('ad-engine')) ? localStorage.getItem('ad-engine') : 'alpine';
+engineSel.onchange = () => { localStorage.setItem('ad-engine', engineSel.value); if (!selected && pipeVisible()) ensureDiagram(); };
+
 f.onsubmit = (ev) => {
   ev.preventDefault();
-  const q = qi.value.trim(); if (!q) return; qi.value = '';
-  const qb = el('div', 'q', q); log.append(qb);
-  const box = el('div', 'a'), steps = el('div', 'steps'), ans = el('div', 'ans'); box.append(steps, ans); log.append(box);
-  qb.onclick = box.onclick = () => select(box);
-  document.querySelectorAll('.a.sel').forEach(b => b.classList.remove('sel')); box.classList.add('sel');
-  let live = el('div', 'live', 'Verbinde …'); steps.append(live);
-  const seen = []; why.textContent = 'läuft …'; mark(['Q'], 'live');
-  const t0 = performance.now();
-  const es = new EventSource('/api/ask?q=' + encodeURIComponent(q));
-  es.onmessage = (m) => {
-    const d = JSON.parse(m.data);
-    if (d.type === 'progress') {
-      live.classList.remove('live'); live.textContent = d.label + ' (' + ((performance.now() - t0) / 1000).toFixed(1) + ' s)';
-      live = el('div', 'live', '…'); steps.append(live);
-      (LIVE[d.stage] || []).forEach(i => seen.push(i));
-      if (box.classList.contains('sel')) { mark(seen); const last = LIVE[d.stage] || []; last.forEach(i => { const n = node(i); if (n) n.classList.add('live'); }); }
-    } else if (d.type === 'result') {
-      live.remove(); ans.textContent = d.answer;
-      const meta = el('div', 'meta');
-      meta.append(el('span', 'pill ' + d.confidence, 'Konfidenz: ' + d.confidence), el('span', 'pill', 'Weg: ' + d.route), el('span', 'pill', d.duration_s.toFixed(2) + ' s'));
-      box.append(meta);
-      if (d.sources.length) {
-        const src = el('div', 'meta src');
-        d.sources.forEach(s => { const a = el('a', null, s.label); a.target = '_blank'; a.onclick = e => e.stopPropagation();
-          if (s.path) a.href = '/doc?path=' + encodeURIComponent(s.path) + (s.page_pdf ? '#page=' + s.page_pdf : ''); src.append(a); });
-        box.append(src);
-      }
-      const lang = ((d.trace.find(t => t.stage === 'normalise') || {}).info || {}).lang;
-      box._path = pathOf(d.trace, d.route, lang);
-      const det = el('details'); det.onclick = e => e.stopPropagation();
-      det.append(el('summary', null, 'Pipeline-Trace (alle Details)'), el('pre', null, JSON.stringify(d.trace, null, 1))); box.append(det);
-      if (box.classList.contains('sel')) select(box);
-      es.close(); sc.scrollTop = sc.scrollHeight;
-    } else if (d.type === 'error') { live.remove(); ans.textContent = 'Fehler: ' + d.message; es.close(); }
-  };
-  es.onerror = () => { es.close(); };
-  sc.scrollTop = sc.scrollHeight;
+  const q = qi.value.trim(); if (!q || busy) return;
+  qi.value = ''; autosize(); hero.style.display = 'none'; setBusy(true);
+  log.append(el('div', 'msg-q', q));
+  const engines = engineSel.value === 'compare' ? ['alpine', 'jan'] : [engineSel.value];
+  let parent = log;
+  if (engines.length > 1) { parent = el('div', 'pair'); log.append(parent); }
+  const runs = engines.map((e, i) => runCard(q, e, parent, i === 0));
+  if (demo && wide()) openPanel('pipe');
+  toBottom();
+  Promise.allSettled(runs).then(() => { setBusy(false); qi.focus(); });
 };
+
+// one answer card for one engine; resolves when its stream ends
+function runCard(q, engine, parent, primary) {
+  return new Promise(resolveRun => {
+    const card = el('article', 'card'), top = el('div', 'card-top'), av = el('div', 'avatar' + (engine === 'jan' ? ' jan' : ''));
+    av.append(icon('roof')); const clock = el('span', 'num', '0.0 s');
+    top.append(av, el('b', null, ENGINE_NAME[engine]), el('span', 'grow'), clock);
+    const prog = el('div', 'prog'), bar = el('div', 'bar'), steps = el('ul', 'steps');
+    bar.append(el('i')); prog.append(bar, steps); liveLists.add(steps); card.append(top, prog); parent.append(card);
+    const first = engine === 'jan' ? 'JQ' : 'Q';
+    const item = { card, engine, path: null, trace: [], live: { seen: [first], last: [first] } };
+    card.onclick = (e) => { if (e.target.closest('button, a, details')) return; showPath(item); if (app.classList.contains('open')) openPanel('pipe'); };
+    if (primary) { running = item.live; showPath(item); }
+
+    const t0 = performance.now(), secs = () => ((performance.now() - t0) / 1000).toFixed(1) + ' s';
+    let live = null, done = false;
+    const tick = setInterval(() => { clock.textContent = secs(); if (live) live.querySelector('.t').textContent = secs(); }, 100);
+    function step(kind, k) {   // finish the running step, start the next one
+      if (live) { live.classList.remove('live'); live.querySelector('.dot').append(icon('check')); live.querySelector('.t').textContent = secs(); }
+      live = el('li', 'live'); live.dataset.kind = kind; live.dataset.k = k;
+      live.append(el('span', 'dot'), el('span', 'lbl', stepText(kind, k)), el('span', 't num', ''));
+      steps.append(live); if (nearBottom()) toBottom();
+    }
+    function settle(k) { if (!live) return; live.dataset.kind = 'done'; live.dataset.k = k; live.querySelector('.lbl').textContent = stepText('done', k); }
+    step('connect', 'connect');
+    function finish() { done = true; clearInterval(tick); liveLists.delete(steps); if (running === item.live) running = null; resolveRun(); }
+    function fail(msg) { if (live) live.remove(); live = null; bar.remove(); card.append(el('div', 'err', msg));
+      item.trace = []; item.path = { ids: item.live.seen.slice(), reason: ['fail'] }; if (selected === item) showPath(item); }
+
+    const es = new EventSource('/api/ask?engine=' + engine + '&q=' + encodeURIComponent(q));
+    es.onmessage = (m) => {
+      const d = JSON.parse(m.data);
+      if (d.type === 'progress') {
+        if (d.stage === 'normalise' && d.info && d.info.lang) setLang(d.info.lang);   // UI follows the question's language
+        settle(d.stage);
+        const info = d.info || {}, rejected = engine === 'jan' && d.stage === 'filter_gate' && info.decision && info.decision !== 'handle';
+        if (engine === 'jan') step('next', 'j_' + (rejected ? 'cite' : d.stage));
+        else step('next', d.stage === 'route' ? 'route_' + info.route : d.stage);
+        let ids = (engine === 'jan' ? LIVE_JAN : LIVE)[d.stage] || [];
+        if (rejected) ids = ['JS1', info.decision === 'reject' ? 'JREJ' : 'JCLR'];
+        item.live.seen.push(...ids); item.live.last = ids;
+        if (selected === item && diagIs(engine)) markLive(item.live);
+      } else if (d.type === 'result') {
+        es.close(); finish();
+        const stick = nearBottom();
+        if (live) live.remove(); live = null;
+        const qlang = (((d.trace.find(t => t.stage === 'normalise') || {}).info) || {}).lang || d.lang;
+        if (qlang) setLang(qlang);
+        // collapse the live progress into a one-line history
+        const hist = el('details', 'hist'), sum = el('summary');
+        sum.append(icon('chev'), document.createTextNode(T().summary(steps.children.length, d.duration_s.toFixed(2), routeLabel(d.route, d.trace, engine, d.refusal_category))));
+        hist.append(sum, steps); prog.replaceWith(hist);
+        clock.textContent = d.duration_s.toFixed(2) + ' s';
+        item.trace = d.trace;
+        item.path = engine === 'jan' ? pathOfJan(d.trace) : pathOf(d.trace, d.route, qlang);
+        renderAnswer(item, d, qlang || lang);
+        if (selected === item) showPath(item);
+        if (stick) toBottom();
+      } else if (d.type === 'error') {
+        es.close(); finish(); fail(T().error + d.message);
+      }
+    };
+    es.onerror = () => { es.close(); if (!done) { finish(); fail(T().lost); } };
+  });
+}
+
+// ---------- header actions
+let demo = localStorage.getItem('ad-demo') === '1';
+function syncDemo() { $('#demoBtn').classList.toggle('on', demo); app.classList.toggle('demo', demo); }
+$('#demoBtn').onclick = () => { demo = !demo; localStorage.setItem('ad-demo', demo ? '1' : '0'); syncDemo(); if (demo) openPanel('pipe'); else closePanel(); };
+$('#newBtn').onclick = () => { if (busy) return; log.replaceChildren(); hero.style.display = ''; selected = null; if (!demo) closePanel();
+  detail.replaceChildren(); mark(null); setLang('en'); qi.focus(); };
+function syncThemeIcon() { $('#themeBtn use').setAttribute('href', theme() === 'dark' ? '#i-sun' : '#i-moon'); }
+$('#themeBtn').onclick = () => {
+  const t = theme() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('ad-theme', t); syncThemeIcon();
+  diagramReady = null; if (pipeVisible()) ensureDiagram();
+};
+syncThemeIcon(); syncDemo(); setLang('en');
+if (demo && wide()) openPanel('pipe');
+qi.focus();
 </script>
 </body>
 </html>

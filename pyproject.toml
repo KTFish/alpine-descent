@@ -14,6 +14,7 @@ dependencies = [
     "python-docx>=1.2.0",
     "python-dotenv>=1.2.4",
     "python-pptx>=1.0.2",
+    "rank-bm25>=0.2.2",
     "rapidfuzz>=3.14.7",
     "sentence-transformers>=6.3.0",
     "uvicorn[standard]>=0.55.0",
@@ -44,3 +45,7 @@ mypy_path = "."
 explicit_package_bases = true
 strict = true
 warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["rank_bm25", "fitz"]  # untyped (Jan's BM25 engine, engines/jan)
+ignore_missing_imports = true

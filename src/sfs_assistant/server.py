@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import queue
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +17,17 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import SETTINGS
+from .core.types import Result
+from .engines.jan import engine as jan_engine
 from .pipeline import answer
 
 app = FastAPI(title="Alpine Descent – SFS assistant")
 WEB = Path(__file__).parent / "web"
 app.mount("/vendor", StaticFiles(directory=WEB / "vendor"), name="vendor")  # mermaid, served locally (works offline)
+
+# selectable in the UI: ours, and Jan's BM25 + Apertus-8B baseline (engines/jan) for side-by-side comparison
+ENGINES: dict[str, Callable[..., Result]] = {"alpine": answer, "jan": jan_engine.answer}
+jan_engine.warm()  # load his BM25 chunk cache in the background
 
 STAGE_LABEL = {
     "normalise": "Frage analysiert",
@@ -40,7 +47,10 @@ def index() -> str:
 
 
 @app.get("/api/ask")
-def ask(q: str) -> StreamingResponse:
+def ask(q: str, engine: str = "alpine") -> StreamingResponse:
+    if engine not in ENGINES:
+        raise HTTPException(400, f"unknown engine: {engine}")
+    answer_fn = ENGINES[engine]
     events: queue.Queue[dict[str, Any] | None] = queue.Queue()
 
     def progress(stage: str, info: dict[str, Any]) -> None:
@@ -49,9 +59,12 @@ def ask(q: str) -> StreamingResponse:
 
     def run() -> None:
         try:
-            r = answer(q, progress=progress)
+            r = answer_fn(q, progress=progress)
             events.put({
                 "type": "result",
+                "engine": engine,
+                "lang": r.lang,
+                "refusal_category": r.refusal_category,
                 "answer": r.answer,
                 "route": r.route,
                 "confidence": r.confidence,
