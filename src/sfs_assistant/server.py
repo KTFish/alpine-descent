@@ -12,11 +12,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import followup, images
+from . import followup, images, label
 from .config import SETTINGS
 from .core.types import Result
 from .engines.jan import engine as jan_engine
@@ -30,6 +31,7 @@ app.mount("/vendor", StaticFiles(directory=WEB / "vendor"), name="vendor")  # me
 ENGINES: dict[str, Callable[..., Result]] = {"alpine": answer, "jan": jan_engine.answer}
 jan_engine.warm()  # load his BM25 chunk cache in the background
 images.library()  # index the SFS picture library once (file names only)
+threading.Thread(target=label.warm, daemon=True).start()  # load the OCR models in the background
 
 STAGE_LABEL = {
     "normalise": "Frage analysiert",
@@ -101,6 +103,18 @@ def ask(q: str, engine: str = "alpine", prev: str = "", asked: int = 0, lang: st
             yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
 
     return StreamingResponse(stream(), media_type="text/event-stream")
+
+
+@app.post("/api/label")
+async def read_label(request: Request) -> dict[str, Any]:
+    """Photo of a box label (raw image bytes in the body) -> recognised SFS products. Chat only."""
+    data = await request.body()
+    if not data or len(data) > 15_000_000:
+        raise HTTPException(400, "send one photo (max 15 MB)")
+    try:
+        return await run_in_threadpool(label.read, data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.get("/doc")

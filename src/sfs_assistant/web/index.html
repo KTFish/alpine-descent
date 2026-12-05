@@ -269,6 +269,20 @@
   .send:disabled { opacity:.3; cursor:default; }
   @media (hover:hover) { .send:not(:disabled):hover { color:var(--red); } }
   .hint { font-size:12px; color:var(--mute); margin-top:6px; }
+  .cam { flex:none; align-self:center; width:40px; height:40px; display:inline-flex; align-items:center; justify-content:center; border:3px solid var(--ink); cursor:pointer; margin-bottom:4px; transition:background .15s, color .15s; }
+  .cam svg { width:22px; height:22px; stroke-width:1.8; }
+  @media (hover:hover) { .cam:hover { background:var(--ink); color:#fff; } }
+  body.outdoor .cam { width:52px; height:52px; }
+  /* box-label photo card */
+  .lbl-grid { display:grid; grid-template-columns:minmax(120px, 220px) 1fr; gap:18px; align-items:start; }
+  @media (max-width:560px) { .lbl-grid { grid-template-columns:1fr; } }
+  .lbl-grid > img { width:100%; border:2px solid var(--ink); cursor:zoom-in; }
+  .lbl-prod { border-top:4px solid var(--ink); padding:10px 0 12px; }
+  .lbl-prod .code { font-family:var(--f-bold); font-weight:700; font-size:24px; line-height:28px; }
+  .lbl-prod .why { font-size:13px; color:var(--sub); margin:3px 0 10px; }
+  .lbl-prod .qs { display:flex; flex-wrap:wrap; gap:8px; }
+  .lbl-none { background:var(--mist); border-left:4px solid var(--ink); padding:12px 16px; font-size:15.5px; }
+  .lbl-text { font:12px/1.5 var(--mono); color:var(--sub); white-space:pre-wrap; margin-top:10px; }
   @media (max-width:560px) { .engine { max-width:96px; } }
 
   /* ---------- side panel: source viewer + pipeline (Ahlem's drawer look) */
@@ -360,6 +374,7 @@
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
   <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></symbol>
   <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8z"/><path d="M14 3v5h5"/></symbol>
 </svg>
 
@@ -430,6 +445,7 @@
       <div class="col">
         <div class="ctx" id="ctx" hidden><span id="ctxLbl"></span><q id="ctxQ"></q><button type="button" id="ctxOff" data-i18n-title="ctxOff">×</button></div>
         <form class="box" id="f">
+          <label class="cam" data-i18n-title="camTitle"><svg class="i"><use href="#i-cam"/></svg><input type="file" id="camIn" accept="image/*" capture="environment" hidden></label>
           <textarea id="q" rows="1" data-i18n-ph="placeholder" autocomplete="off" data-i18n-title="send"></textarea>
           <select id="engine" class="engine" data-i18n-title="engineTitle">
             <option value="alpine">Alpine Descent engine</option>
@@ -698,6 +714,7 @@ const CLASSDEF = {
 // ---------- more UI strings: job sites, notes, follow-ups, print (merged into I18N above)
 const MORE = {
   de: {
+    camTitle:'Foto vom Etikett oder Datenblatt: Produkt erkennen', lbTitle:'Etikett lesen', lbReading:'Lese Etikett (OCR) …', lbFound:'Erkannt', lbNone:'Kein SFS-Produkt auf dem Foto erkannt. Bitte Produktnummer eintippen oder näher fotografieren.', lbText:'Erkannter Text', lbViaArt:'über Art.-Nr.', lbViaCode:'Produktcode erkannt', lbOwn:'Eigene Frage', lbSave:'Foto zu Notizen', lbWord:'Etikett', lbSaved:'In Notizen gespeichert', lbQs:p => [`Für welchen Untergrund ist die ${p} geeignet?`, `Welche Längen gibt es von der ${p}?`], 
     outdoor:'☀ Draussen', outdoorTitle:'Draussen-Modus: schwarz auf weiss, grosse Schrift und Tasten (Sonne, Handschuhe)', asOf:'Stand', sites:'Baustellen', siteWord:'Baustelle', newSiteTitle:'Neue Baustelle anlegen', newSite:'+ Neue Baustelle', sitePh:'Name, z. B. Basel Messeplatz, Halle 3',
     create:'Anlegen', cancel:'Abbrechen', general:'Allgemein', counts:(q, n) => `${q} ${q === 1 ? 'Frage' : 'Fragen'} · ${n} ${n === 1 ? 'Notiz' : 'Notizen'}`,
     localNote:'Baustellen, Chats, Notizen und Fotos bleiben nur in diesem Browser.', tabChat:'Chat', tabNotes:n => `Notizen & Fotos (${n})`,
@@ -714,6 +731,7 @@ const MORE = {
     ex:{ install:'Drehzahl BS-6,1 Holz', trap:'Falle: DT-14-4,8×51', ask:'Passt die Tülle?', sel:'Tülle für TI-T25-6,3 auf Beton', cmp:'isofast vs isotak', price:'Preisfrage' },
   },
   en: {
+    camTitle:'Photo of a label or product sheet: recognise the product', lbTitle:'Reading label', lbReading:'Reading the label (OCR) …', lbFound:'Recognised', lbNone:'No SFS product recognised in the photo. Please type the product number or take a closer photo.', lbText:'Recognised text', lbViaArt:'via art. no.', lbViaCode:'product code recognised', lbOwn:'Own question', lbSave:'Save photo to notes', lbWord:'Label', lbSaved:'Saved to notes', lbQs:p => [`Which substrates is the ${p} suitable for?`, `Which lengths are available for the ${p}?`], 
     outdoor:'☀ Outdoor', outdoorTitle:'Outdoor mode: black on white, large type and buttons (sunlight, gloves)', asOf:'as of', sites:'Job sites', siteWord:'Job site', newSiteTitle:'Create a job site', newSite:'+ New job site', sitePh:'Name, e.g. Basel Messeplatz, hall 3',
     create:'Create', cancel:'Cancel', general:'General', counts:(q, n) => `${q} ${q === 1 ? 'question' : 'questions'} · ${n} ${n === 1 ? 'note' : 'notes'}`,
     localNote:'Job sites, chats, notes and photos stay in this browser only.', tabChat:'Chat', tabNotes:n => `Notes & photos (${n})`,
@@ -730,6 +748,7 @@ const MORE = {
     ex:{ install:'BS-6,1 speed in wood', trap:'Trap: DT-14-4,8×51', ask:'Does the sleeve fit?', sel:'Sleeve for TI-T25-6,3 on concrete', cmp:'isofast vs isotak', price:'Price question' },
   },
   fr: {
+    camTitle:'Photo d’une étiquette ou d’une fiche : reconnaître le produit', lbTitle:'Lecture de l’étiquette', lbReading:'Lecture de l’étiquette (OCR) …', lbFound:'Reconnu', lbNone:'Aucun produit SFS reconnu sur la photo. Saisissez la référence ou rapprochez-vous.', lbText:'Texte reconnu', lbViaArt:'via n° d’article', lbViaCode:'code produit reconnu', lbOwn:'Ma question', lbSave:'Photo dans les notes', lbWord:'Étiquette', lbSaved:'Enregistré dans les notes', lbQs:p => [`Pour quel support la ${p} convient-elle ?`, `Quelles longueurs existent pour la ${p} ?`], 
     outdoor:'☀ Extérieur', outdoorTitle:'Mode extérieur : noir sur blanc, grands caractères et boutons (soleil, gants)', asOf:'version du', sites:'Chantiers', siteWord:'Chantier', newSiteTitle:'Créer un chantier', newSite:'+ Nouveau chantier', sitePh:'Nom, p. ex. Basel Messeplatz, halle 3',
     create:'Créer', cancel:'Annuler', general:'Général', counts:(q, n) => `${q} question${q === 1 ? '' : 's'} · ${n} note${n === 1 ? '' : 's'}`,
     localNote:'Chantiers, discussions, notes et photos restent uniquement dans ce navigateur.', tabChat:'Chat', tabNotes:n => `Notes et photos (${n})`,
@@ -746,6 +765,7 @@ const MORE = {
     ex:{ install:'Vitesse BS-6,1 bois', trap:'Piège : DT-14-4,8×51', ask:'La douille convient ?', sel:'Douille pour TI-T25-6,3 sur béton', cmp:'isofast vs isotak', price:'Question de prix' },
   },
   it: {
+    camTitle:'Foto di un’etichetta o scheda: riconoscere il prodotto', lbTitle:'Lettura etichetta', lbReading:'Lettura dell’etichetta (OCR) …', lbFound:'Riconosciuto', lbNone:'Nessun prodotto SFS riconosciuto nella foto. Digita il codice o scatta più da vicino.', lbText:'Testo riconosciuto', lbViaArt:'tramite n. articolo', lbViaCode:'codice prodotto riconosciuto', lbOwn:'Domanda libera', lbSave:'Foto nelle note', lbWord:'Etichetta', lbSaved:'Salvato nelle note', lbQs:p => [`Per quale supporto è adatta la ${p}?`, `Quali lunghezze esistono per la ${p}?`], 
     outdoor:'☀ Esterno', outdoorTitle:'Modalità esterni: nero su bianco, testo e pulsanti grandi (sole, guanti)', asOf:'versione del', sites:'Cantieri', siteWord:'Cantiere', newSiteTitle:'Crea un cantiere', newSite:'+ Nuovo cantiere', sitePh:'Nome, es. Basel Messeplatz, capannone 3',
     create:'Crea', cancel:'Annulla', general:'Generale', counts:(q, n) => `${q} domand${q === 1 ? 'a' : 'e'} · ${n} not${n === 1 ? 'a' : 'e'}`,
     localNote:'Cantieri, chat, note e foto restano solo in questo browser.', tabChat:'Chat', tabNotes:n => `Note e foto (${n})`,
@@ -1282,12 +1302,12 @@ $('#clearBtn').onclick = function () {
 
 // ---------- notes & photos
 let pending = [];
-function shrink(file) {   // photo -> JPEG data URL, longest side 1280 px (fits browser storage)
+function shrink(file, max = 1280, q = 0.72) {   // photo -> JPEG data URL (notes: 1280 px fits browser storage)
   return new Promise((ok, bad) => {
     const url = URL.createObjectURL(file), im = new Image();
-    im.onload = () => { const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
       c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.72)); };
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', q)); };
     im.onerror = () => { URL.revokeObjectURL(url); bad(); };
     im.src = url;
   });
@@ -1318,6 +1338,50 @@ function renderNotes() {
     list.append(box);
   });
 }
+
+// ---------- photo of a box label -> SFS product (OCR on the server, matched against article numbers and codes)
+async function scanLabel(file) {
+  if (busy || !file) return;
+  if (view !== 'chat') { view = 'chat'; renderSite(); }
+  hero.hidden = true; setBusy(true);
+  let src; try { src = await shrink(file, 1600, 0.85); } catch { setBusy(false); return; }
+  const card = el('article', 'card'), top = el('div', 'card-top'), clock = el('span', 'num', '');
+  top.append(el('span', 'eng'), el('b', null, T().lbTitle), el('span', 'grow'), clock);
+  const grid = el('div', 'lbl-grid'), img = el('img'); img.src = src; img.alt = T().lbWord;
+  img.onclick = () => openViewer(src, 'img', T().lbWord, '');
+  const right = el('div'), prog = el('div', 'prog'), bar = el('div', 'bar'), st = el('ul', 'steps'), li = el('li', 'live');
+  bar.append(el('i')); li.append(el('span', 'dot'), el('span', 'lbl', T().lbReading)); st.append(li); prog.append(bar, st); right.append(prog);
+  grid.append(img, right); card.append(top, grid); log.append(card); toBottom();
+  const t0 = performance.now();
+  let r;
+  try {
+    const res = await fetch('/api/label', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: await (await fetch(src)).blob() });
+    if (!res.ok) throw new Error((await res.json()).detail || res.status);
+    r = await res.json();
+  } catch (e) { right.replaceChildren(el('div', 'err', T().error + e.message)); setBusy(false); return; }
+  clock.textContent = ((performance.now() - t0) / 1000).toFixed(2) + ' s';
+  right.replaceChildren();
+  if (r.products.length) {
+    right.append(el('h4', 'dtitle', T().lbFound));
+    r.products.forEach(p => {
+      const box = el('div', 'lbl-prod'), qs = el('div', 'qs');
+      box.append(el('div', 'code', p.code), el('div', 'why', p.via === 'art_no' ? `${T().lbViaArt} ${p.art_no}${p.source ? ' · ' + p.source : ''}` : T().lbViaCode));
+      T().lbQs(p.code).forEach(q => { const b = el('button', 'btn sm', q); b.type = 'button'; b.onclick = e => { e.stopPropagation(); send(q, { noCtx: true }); }; qs.append(b); });
+      const own = el('button', 'btn sm dark', T().lbOwn); own.type = 'button';
+      own.onclick = e => { e.stopPropagation(); qi.value = p.code + ': '; autosize(); qi.focus(); };
+      qs.append(own); box.append(qs); right.append(box);
+    });
+  } else right.append(el('div', 'lbl-none', T().lbNone));
+  if (r.lines.length) { const d = el('details'); d.append(el('summary', 'linkish', T().lbText), el('div', 'lbl-text', r.lines.join('\n'))); right.append(d); }
+  const foot = el('div', 'foot'); foot.append(el('span', 'pill', `${r.model} · ${r.ocr_ms} ms`), el('span', 'grow'));
+  const save = el('button', 'act', T().lbSave); save.type = 'button';
+  save.onclick = e => { e.stopPropagation(); const s = site();
+    s.notes.unshift({ id: uid(), at: Date.now(), text: `${T().lbWord}: ` + (r.products.map(p => p.code + (p.art_no ? ` (Art.-Nr. ${p.art_no})` : '')).join(', ') || '–'), photos: [src] });
+    if (persist()) { toast(T().lbSaved); save.disabled = true; syncSiteChrome(); } else s.notes.shift(); };
+  foot.append(save); right.append(foot);
+  say(T().lbFound); setBusy(false); toBottom();
+}
+$('#camIn').onchange = e => { const file = e.target.files[0]; e.target.value = ''; scanLabel(file); };
 
 // ---------- print: site card (one answer) or site report (all answers + notes)
 function printTurns(turns, title, withNotes) {
