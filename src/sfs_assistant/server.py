@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import images
 from .config import SETTINGS
 from .core.types import Result
 from .engines.jan import engine as jan_engine
@@ -28,6 +29,7 @@ app.mount("/vendor", StaticFiles(directory=WEB / "vendor"), name="vendor")  # me
 # selectable in the UI: ours, and Jan's BM25 + Apertus-8B baseline (engines/jan) for side-by-side comparison
 ENGINES: dict[str, Callable[..., Result]] = {"alpine": answer, "jan": jan_engine.answer}
 jan_engine.warm()  # load his BM25 chunk cache in the background
+images.library()  # index the SFS picture library once (file names only)
 
 STAGE_LABEL = {
     "normalise": "Frage analysiert",
@@ -71,6 +73,8 @@ def ask(q: str, engine: str = "alpine") -> StreamingResponse:
                 "duration_s": r.duration_s,
                 "sources": [s.__dict__ for s in r.sources],
                 "trace": [t.__dict__ for t in r.trace],
+                # SFS system pictures of the products the answer names (illustration only, not a source)
+                "images": images.for_answer(q, r.answer, r.route, r.refusal_category),
             })
         except Exception as exc:  # surface errors to the UI
             events.put({"type": "error", "message": str(exc)})

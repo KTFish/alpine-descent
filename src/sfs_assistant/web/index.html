@@ -125,6 +125,22 @@
   .cite:hover { border-color:var(--acc); color:var(--acc); background:var(--acc-soft); }
   .cite.nolink { cursor:default; } .cite.nolink:hover { border-color:var(--line2); color:var(--ink2); background:var(--surface2); }
 
+  /* product pictures (SFS image library, illustration only) */
+  .pics { padding:0 16px 6px; }
+  .pics h4 { display:flex; align-items:baseline; gap:8px; margin:6px 2px 8px; font-size:11.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
+  .pics h4 small { font-size:11.5px; font-weight:400; letter-spacing:0; text-transform:none; }
+  .strip { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px; }
+  .pic { display:flex; flex-direction:column; text-align:left; padding:0; border:1px solid var(--line); border-radius:12px; background:#fff; cursor:zoom-in; overflow:hidden; transition:border-color .12s, transform .12s, box-shadow .12s; animation:pop .25s ease-out both; }
+  .pic:hover { border-color:color-mix(in srgb, var(--acc) 50%, var(--line)); transform:translateY(-1px); box-shadow:var(--shadow-lg); }
+  .pic .ph { aspect-ratio:4/3; overflow:hidden; background:#fff; }
+  .pic img { display:block; width:100%; height:100%; object-fit:cover; transform:scale(1.18); transition:transform .3s; }
+  .pic:hover img { transform:scale(1.26); }
+  .pic .cap { padding:7px 10px 9px; border-top:1px solid var(--line); background:var(--surface2); display:flex; flex-direction:column; gap:4px; min-height:54px; }
+  .pic .sub { font-size:11.5px; font-weight:600; color:var(--ink2); }
+  .pic .codes { display:flex; flex-wrap:wrap; gap:4px; }
+  .pic .codes span { font:11px/1.6 var(--mono); padding:0 5px; border-radius:5px; background:var(--bg2); color:var(--mute); }
+  .pic .codes span.hit { background:var(--acc-soft); color:var(--acc); font-weight:600; }
+
   /* sources */
   .srcs { padding:2px 16px 12px; }
   .srcs h4 { margin:6px 2px 7px; font-size:11.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }
@@ -334,6 +350,8 @@ const I18N = {
     whyIdle:'Ask a question: its path through the pipeline is highlighted here. Click an earlier answer to see its path.', running:'running …',
     fit:'Fit', lgPassed:'passed', lgLive:'running', lgLlm:'Apertus (gateway)', lgSql:'SQL fact tables', timing:'Time per step', raw:'Pipeline trace (JSON, all details)',
     connecting:'Connecting …', page:'Page', newTab:'New tab', newTabTitle:'Open in new tab', citeTitle:'Open document at this page', img:'IMG',
+    pics:"What it looks like", picNote:"SFS image library · illustration, not a source", picKind:{ system:"System image", application:"Roof build-up" },
+    substrate:{"steel": "Steel deck", "concrete": "Concrete", "timber": "Timber", "aerated": "Aerated concrete", "critical": "Critical deck"}, variant:{"thick insulation": "thick insulation", "thin insulation": "thin insulation"},
     source:'Source', sources:n => `Sources (${n})`, showPath:'Show path', copy:'Copy', copied:'Answer copied', copyFail:'Copy not possible',
     durTitle:'measured pipeline run time', error:'Error: ', lost:'Connection to the server lost. Please try again.',
     summary:(n, s, r) => `${n} steps · ${s} s · path: ${r}`, diagramFail:'Could not draw the diagram: ',
@@ -364,6 +382,8 @@ const I18N = {
     whyIdle:'Stell eine Frage: ihr Weg durch die Pipeline wird hier markiert. Klick auf eine frühere Antwort zeigt deren Weg.', running:'läuft …',
     fit:'Einpassen', lgPassed:'durchlaufen', lgLive:'läuft gerade', lgLlm:'Apertus (Gateway)', lgSql:'SQL-Faktentabellen', timing:'Zeit je Schritt', raw:'Pipeline-Trace (JSON, alle Details)',
     connecting:'Verbinde …', page:'Seite', newTab:'Neuer Tab', newTabTitle:'In neuem Tab öffnen', citeTitle:'Dokument an dieser Seite öffnen', img:'BILD',
+    pics:"So sieht es aus", picNote:"SFS-Bilddatenbank · Illustration, keine Quelle", picKind:{ system:"Systembild", application:"Dachaufbau" },
+    substrate:{"steel": "Stahltrapezblech", "concrete": "Beton", "timber": "Holz", "aerated": "Porenbeton", "critical": "Kritischer Untergrund"}, variant:{"thick insulation": "dicke Dämmung", "thin insulation": "dünne Dämmung"},
     source:'Quelle', sources:n => `Quellen (${n})`, showPath:'Weg anzeigen', copy:'Kopieren', copied:'Antwort kopiert', copyFail:'Kopieren nicht möglich',
     durTitle:'gemessene Laufzeit der Pipeline', error:'Fehler: ', lost:'Verbindung zum Server unterbrochen. Bitte erneut versuchen.',
     summary:(n, s, r) => `${n} Schritte · ${s} s · Weg: ${r}`, diagramFail:'Diagramm konnte nicht gezeichnet werden: ',
@@ -394,6 +414,8 @@ const I18N = {
     whyIdle:'Posez une question : son parcours dans le pipeline est mis en évidence ici. Cliquez sur une réponse précédente pour voir son parcours.', running:'en cours …',
     fit:'Ajuster', lgPassed:'parcouru', lgLive:'en cours', lgLlm:'Apertus (passerelle)', lgSql:'Tables de faits SQL', timing:'Durée par étape', raw:'Trace du pipeline (JSON, tous les détails)',
     connecting:'Connexion …', page:'Page', newTab:'Nouvel onglet', newTabTitle:'Ouvrir dans un nouvel onglet', citeTitle:'Ouvrir le document à cette page', img:'IMG',
+    pics:"Aperçu", picNote:"Photothèque SFS · illustration, pas une source", picKind:{ system:"Image système", application:"Complexe de toiture" },
+    substrate:{"steel": "Tôle d’acier", "concrete": "Béton", "timber": "Bois", "aerated": "Béton cellulaire", "critical": "Support critique"}, variant:{"thick insulation": "isolant épais", "thin insulation": "isolant mince"},
     source:'Source', sources:n => `Sources (${n})`, showPath:'Voir le parcours', copy:'Copier', copied:'Réponse copiée', copyFail:'Copie impossible',
     durTitle:'durée mesurée du pipeline', error:'Erreur : ', lost:'Connexion au serveur interrompue. Veuillez réessayer.',
     summary:(n, s, r) => `${n} étapes · ${s} s · parcours : ${r}`, diagramFail:'Impossible de dessiner le diagramme : ',
@@ -424,6 +446,8 @@ const I18N = {
     whyIdle:'Fai una domanda: il suo percorso nella pipeline viene evidenziato qui. Clicca su una risposta precedente per vederne il percorso.', running:'in corso …',
     fit:'Adatta', lgPassed:'percorso', lgLive:'in corso', lgLlm:'Apertus (gateway)', lgSql:'Tabelle dati SQL', timing:'Tempo per fase', raw:'Traccia della pipeline (JSON, tutti i dettagli)',
     connecting:'Connessione …', page:'Pagina', newTab:'Nuova scheda', newTabTitle:'Apri in una nuova scheda', citeTitle:'Apri il documento a questa pagina', img:'IMG',
+    pics:"Com’è fatto", picNote:"Archivio immagini SFS · illustrazione, non una fonte", picKind:{ system:"Immagine di sistema", application:"Pacchetto copertura" },
+    substrate:{"steel": "Lamiera grecata", "concrete": "Calcestruzzo", "timber": "Legno", "aerated": "Calcestruzzo cellulare", "critical": "Supporto critico"}, variant:{"thick insulation": "isolante spesso", "thin insulation": "isolante sottile"},
     source:'Fonte', sources:n => `Fonti (${n})`, showPath:'Mostra percorso', copy:'Copia', copied:'Risposta copiata', copyFail:'Impossibile copiare',
     durTitle:'durata misurata della pipeline', error:'Errore: ', lost:'Connessione al server interrotta. Riprova.',
     summary:(n, s, r) => `${n} fasi · ${s} s · percorso: ${r}`, diagramFail:'Impossibile disegnare il diagramma: ',
@@ -756,6 +780,26 @@ function inline(text, sources) {
   return frag;
 }
 
+// SFS system pictures of the products the answer names; the server only sends them for real answers
+function renderPics(pics) {
+  const t = T(), box = el('div', 'pics'), h = el('h4', null, t.pics); h.append(el('small', null, t.picNote));
+  const strip = el('div', 'strip');
+  pics.forEach((p, i) => {
+    const sub = [t.substrate[p.substrate] || p.substrate, t.variant[p.variant]].filter(Boolean).join(' · ');
+    const label = `${t.picKind[p.kind] || ''} · ${sub} · ${p.codes.join(' + ')}`;
+    const b = el('button', 'pic'); b.type = 'button'; b.title = label; b.style.animationDelay = (i * 70) + 'ms';
+    const im = document.createElement('img'); im.loading = 'lazy'; im.alt = label; im.src = '/doc?path=' + encodeURIComponent(p.thumb);
+    const cap = el('div', 'cap'), codes = el('div', 'codes');
+    p.codes.forEach(c => codes.append(el('span', p.hits.includes(c) ? 'hit' : null, c)));
+    cap.append(el('span', 'sub', sub), codes);
+    const ph = el('div', 'ph'); ph.append(im);
+    b.append(ph, cap);
+    b.onclick = e => { e.stopPropagation(); openSource({ path: p.path, label, version: t.picNote }); };
+    strip.append(b);
+  });
+  box.append(h, strip);
+  return box;
+}
 function renderAnswer(item, d, qlang) {
   const { card } = item;
   const lines = d.answer.split('\n').filter(l => !CONF_LINE.test(l));
@@ -768,6 +812,7 @@ function renderAnswer(item, d, qlang) {
   if (ask) { const a = el('div', 'ask'), t = el('div'); t.append(inline(ask, d.sources)); a.append(icon('q'), t); body.append(a); }
   card.append(body);
   if (d.route === 'refuse') card.classList.add('refuse');
+  if (d.images && d.images.length) card.append(renderPics(d.images));
 
   if (d.sources.length) {
     const box = el('div', 'srcs'); box.append(el('h4', null, d.sources.length === 1 ? T().source : T().sources(d.sources.length)));
