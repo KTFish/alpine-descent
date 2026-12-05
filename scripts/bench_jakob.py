@@ -6,7 +6,9 @@
 Kit: release `team-benchmark-rev3-repaired-r1` (questions, labels, fields-repaired.sqlite, score.py), extracted
 outside git. Predictions follow the kit README: id, question, outcome, answer, citations, elapsed_seconds.
 
-Outcome: route template/rag -> "answer", clarify -> "clarification", refuse -> "insufficient_evidence".
+Outcome: route template/rag -> "answer", clarify -> "clarification", refuse -> "insufficient_evidence"; an answer
+with a refusal_category (our sourced "not documented: ... lists X, not Y" trap answers) -> "insufficient_evidence",
+the same rule as our own scorer (eval/scorer.py response_kind).
 
 Citations: engines that retrieve from fields-repaired.sqlite (jakob, jan_fields) return the passage ids they cite;
 those are passed through unchanged. Every other engine cites (document, physical page) from its own index, so each
@@ -135,6 +137,8 @@ def main() -> int:
                             ids.append(pid)
                 cites = [c for c in (mapper.source(pid) for pid in dict.fromkeys(ids)) if c]
                 outcome = OUTCOME.get(r.route, "answer")
+                if outcome == "answer" and r.refusal_category:  # a sourced "not documented" (trap) is an abstention
+                    outcome = "insufficient_evidence"
                 row = {"id": q["id"], "question": q["question"], "outcome": outcome, "answer": r.answer or "",
                        "citations": cites if outcome in ("answer", "sourced_correction") else [],
                        "elapsed_seconds": round(dt, 3)}

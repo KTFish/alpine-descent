@@ -48,7 +48,7 @@ load_dotenv(WORKSPACE / "alpinedescent" / ".env")  # LLM_* (does not override wh
 from src.generation import ApertusGenerator  # noqa: E402
 from src.generation.lang import detect  # noqa: E402
 from src.generation.llm import model_writer  # noqa: E402
-from src.pipeline import make_gate, run  # noqa: E402
+from src.pipeline import everything, make_gate, run  # noqa: E402
 from src.retrieval.retrieve import default_retriever  # noqa: E402
 
 CONFIDENCE = {"high": "Hoch", "medium": "Mittel", "low": "Niedrig"}
@@ -123,6 +123,26 @@ def answer(question: str, lang_hint: str | None) -> dict[str, Any]:
     }
 
 
+def retrieve(question: str) -> dict[str, Any]:
+    """His retrieval alone, over all folders (the caller has already gated): ranked (file, physical page) pairs.
+    Used by our RAG path as one more RRF list (alpinedescent retrieval/search.py, FLAGS.ghassen_retriever)."""
+    import time
+
+    t0 = time.perf_counter()
+    res = RETRIEVER.retrieve(question, everything(question))
+    chunks = list(res.chunks) if res else []
+    # finish() returns prompt order (r1, r3, r5, ..., r6, r4, r2); undo it to get rank order
+    half = (len(chunks) + 1) // 2
+    ranked: list[Any] = [None] * len(chunks)
+    ranked[0::2], ranked[1::2] = chunks[:half], chunks[half:][::-1]
+    hits = []
+    for c in ranked:
+        key = (c.file_path.replace("\\", "/"), c.page)
+        if key not in hits:
+            hits.append(key)
+    return {"hits": [{"path": f, "page": pg} for f, pg in hits], "ms": round((time.perf_counter() - t0) * 1000, 1)}
+
+
 class Handler(BaseHTTPRequestHandler):
     def _json(self, status: int, body: dict[str, Any]) -> None:
         data = json.dumps(body, ensure_ascii=False, default=str).encode("utf-8")
@@ -138,13 +158,15 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
-        if self.path.rstrip("/") != "/answer":
+        if self.path.rstrip("/") not in ("/answer", "/retrieve"):
             return self._json(404, {"error": "not found"})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
             q = str(body.get("question") or "").strip()
             if not q:
                 return self._json(400, {"error": "question missing"})
+            if self.path.rstrip("/") == "/retrieve":
+                return self._json(200, retrieve(q))
             return self._json(200, answer(q, body.get("lang_hint")))
         except Exception as exc:
             traceback.print_exc()

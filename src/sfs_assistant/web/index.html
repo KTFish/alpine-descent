@@ -459,7 +459,7 @@
         <button class="mi" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
         <label class="mi"><span data-i18n="engineLbl"></span>
           <select id="engine" class="engine" data-i18n-title="engineTitle">
-            <option value="alpine">Alpine Descent engine</option>
+            <option value="alpine">Final pipeline · Alpine Descent</option>
             <option value="jan">Jan · BM25 baseline (8B)</option>
             <option value="ghassen">Ghassen · hybrid + 70B claims</option>
             <option value="ghassen8b">Ghassen · hybrid + 8B claims</option>
@@ -546,7 +546,7 @@
       </div>
       <div class="pane" id="pane-pipe">
         <div id="pp">
-          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Alpine Descent (ours)</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
+          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Final pipeline · Alpine Descent</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
           <div id="why" class="idle"></div>
           <div class="legend"><span><i style="border:3px solid #000"></i><span data-i18n="lgPassed"></span></span><span><i style="border:3px solid var(--red)"></i><span data-i18n="lgLive"></span></span><span><i style="background:#f0ecff;border:1px solid #7b61ff"></i><span data-i18n="lgLlm"></span></span><span id="lgSqlItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i><span data-i18n="lgSql"></span></span><span id="lgIdxItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i>Index / database</span><span id="lgAuxItem"><i style="background:#fff3e0;border:1px solid #e08a00"></i>other open model (embedder, reranker, gate)</span><span class="zoom"><button id="zOut" title="−">−</button><button id="zFit" data-i18n="fit"></button><button id="zIn" title="+">+</button><button id="zFull" title="Full screen">⤢</button></span></div>
           <div id="mm"></div>
@@ -710,8 +710,8 @@ const DIAGRAM_DE = `flowchart TD
   RT -->|"„gibt's die noch?“ + Eintrag in Ersetzt-Tabelle"| AV["Verfügbarkeit aus SQL<br/>ersetzt / umbenannt / gestrichen<br/>mit Datum, Dokument, Seite"]
   RT -->|"Garantie für Produkt X"| WAR["Garantie aus SQL<br/>Garantiedokumente des Produkts"]
   RT -->|"Preis · Shop · Windlast · fremd"| REF["Begründete Ablehnung<br/>+ Verweis (Webshop, Roof Calculator)"]
-  RT -->|"Code / Länge existiert nicht"| PREM["Fallen-Antwort aus SQL · „nicht dokumentiert“<br/>dokumentierte Spanne + nächste Längen"]
-  RT -->|"Produkt / Untergrund / Aufbau erkannt · Mat.-Nr. · Längen"| TPL["SQL-Vorlagen (deterministisch)<br/>Auswahl: CL → Tülle + Befestiger (inkl. Bimsbeton)<br/>rückwärts: Tülle → Befestiger / CL · Paar in Tabellen<br/>Untergrund: Dicke · Setztiefe · Vorbohren<br/>Kombinationen · Katalogwerte ohne Datenblatt<br/>Mat.-Nr. · Längen · VPE · Hartplatte"]
+  RT -->|"Code / Länge / Variante (-B) existiert nicht"| PREM["Fallen-Antwort aus SQL · „nicht dokumentiert“<br/>dokumentierte Spanne + nächste Längen"]
+  RT -->|"Produkt / Untergrund / Aufbau erkannt · Mat.-Nr. · Längen"| TPL["SQL-Vorlagen (deterministisch)<br/>Auswahl: CL → Tülle + Befestiger (inkl. Bimsbeton)<br/>rückwärts: Tülle → Befestiger / CL · Paar in Tabellen<br/>Untergrund: Dicke · Setztiefe · Vorbohren<br/>Kombinationen · Katalogwerte ohne Datenblatt<br/>Mat.-Nr. · Längen · VPE · Hartplatte<br/>Bedingung der Frage nicht in der Tabelle<br/>(Plattendicke, Bahndicke) → nicht dokumentiert"]
   RT -->|"vage · „diese Schraube“ · Produkt / Untergrund / Aufbau fehlt"| CLR["Rückfrage"]
   RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>+ ETA / DoP / Garantie-Dokumente, wenn gefragt<br/>RRF · neueste Version gewinnt · Top 8"]
   RW -.-> RET
@@ -743,8 +743,8 @@ const DIAGRAM_EN = `flowchart TD
   RT -->|"“still available?” + entry in replaced table"| AV["Availability from SQL<br/>replaced / renamed / discontinued<br/>with date, document, page"]
   RT -->|"warranty for product X"| WAR["Warranty from SQL<br/>the product's warranty documents"]
   RT -->|"price · shop · wind load · third-party"| REF["Reasoned refusal<br/>+ pointer (web shop, Roof Calculator)"]
-  RT -->|"code / length does not exist"| PREM["Trap answer from SQL · “not documented”<br/>documented range + nearest lengths"]
-  RT -->|"product / substrate / build-up recognised · mat. no. · lengths"| TPL["SQL templates (deterministic)<br/>selection: CL → sleeve + fastener (incl. pumice concrete)<br/>reverse: sleeve → fasteners / CL · pair in tables<br/>substrate: thickness · setting depth · pre-drilling<br/>combinations · catalogue values without a sheet<br/>mat. no. · lengths · PU · hardboard"]
+  RT -->|"code / length / variant (-B) does not exist"| PREM["Trap answer from SQL · “not documented”<br/>documented range + nearest lengths"]
+  RT -->|"product / substrate / build-up recognised · mat. no. · lengths"| TPL["SQL templates (deterministic)<br/>selection: CL → sleeve + fastener (incl. pumice concrete)<br/>reverse: sleeve → fasteners / CL · pair in tables<br/>substrate: thickness · setting depth · pre-drilling<br/>combinations · catalogue values without a sheet<br/>mat. no. · lengths · PU · hardboard<br/>a condition of the question not in the table<br/>(board thickness, membrane thickness) → not documented"]
   RT -->|"vague · “this screw” · product / substrate / build-up missing"| CLR["Follow-up question"]
   RT -->|"everything else"| RET["Search<br/>product pages + BM25 (question + EN)<br/>+ ETA / DoP / warranty documents when asked<br/>RRF · newest version wins · top 8"]
   RW -.-> RET
@@ -1118,7 +1118,7 @@ function openSource(s) {
 }
 // ---------- diagram
 let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
-const ENGINE_NAME = { alpine:'Alpine Descent engine', jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
+const ENGINE_NAME = { alpine:'Final pipeline · Alpine Descent', jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
   jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Clef gate + hybrid (8B)', jakob_std8b:'Jakob · Standard 8B' };
 // teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
 const REMOTE = new Set(['ghassen', 'ghassen8b', 'jan2', 'jakob', 'jakob_std8b']);
@@ -1808,7 +1808,7 @@ let busy = false;
 function setBusy(b) { busy = b; sendBtn.disabled = b; }
 
 const engineSel = $('#engine');
-engineSel.value = ['alpine', 'jan', 'compare', 'compare_all', ...REMOTE].includes(localStorage.getItem('ad-engine')) ? localStorage.getItem('ad-engine') : 'alpine';
+engineSel.value = 'alpine';  // every visit starts on the final pipeline (cross-pipeline benchmark, 5 Dec); others stay one click away
 // teammate engines whose service is not running are shown but disabled
 fetch('/api/engines').then(r => r.json()).then(av => {
   REMOTE.forEach(e => { const o = engineSel.querySelector(`option[value="${e}"]`); if (o && !av[e]) { o.disabled = true; o.textContent = ENGINE_NAME[e] + ' (offline)'; } });

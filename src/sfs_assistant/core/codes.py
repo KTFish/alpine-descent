@@ -73,6 +73,7 @@ _CAND = re.compile(
     r"(?![A-Za-z0-9])"
 )
 MAT_NO = re.compile(r"(?<!\d)(\d{6,7})(?!\d)")
+_VARIANTS = {"B", "P", "SP"}  # variant letters printed after a length in the range tables (case as printed)
 
 
 def candidates(text: str) -> list[str]:
@@ -126,6 +127,20 @@ class CodeIndex:
             m_sp = re.fullmatch(r"(.*\d(?:,\d+)?)\s+(\d{2,4})", surf)
             if m_sp and split(key(f"{m_sp.group(1)}x{m_sp.group(2)}"))[0] in self.families:
                 surf = f"{m_sp.group(1)}×{m_sp.group(2)}"
+            # a variant letter after the length ("BS-4.8×50-B") is its own row with its own material no. and PU; the
+            # candidate regex stops before "-B", so the plain ×50 row was answered (Jakob's 108, D20). Kept only when
+            # that exact variant is a known code.
+            sv = re.search(re.escape(surf) + r"\s?-\s?([A-Za-z]{1,2})(?![A-Za-z0-9])", clean(text))
+            if sv and key(f"{surf}{sv.group(1)}") in self.codes:
+                surf = f"{surf}-{sv.group(1)}"
+            elif sv and sv.group(1) in _VARIANTS and key(surf) in self.codes:
+                # an existing code with a variant letter that does not exist ("BS-6,1×60-B"): not the plain row's
+                # number but the premise check's "not documented"
+                vk = key(f"{surf}{sv.group(1)}")
+                fam, ln = split(key(surf))
+                found.setdefault(vk, Resolved(f"{surf}-{sv.group(1)}", vk, fam if fam in self.families else None, ln,
+                                              False, fam in self.families))
+                continue
             # try progressively shorter prefixes of the candidate (handles trailing words glued by regex)
             toks = surf
             k = key(toks)

@@ -4,9 +4,13 @@ fused with reciprocal rank fusion, then a doc-role prior and newest-wins demotio
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
+import urllib.request
 from collections import defaultdict
+from pathlib import PurePosixPath
 from typing import Any
 
 from ..config import FLAGS
@@ -192,6 +196,41 @@ def _section_pins(text: str, keys: list[str], limit: int = 2) -> list[int]:
     return out[:limit]
 
 
+GHASSEN_URL = os.getenv("SFS_GHASSEN_RETRIEVE_URL", "http://127.0.0.1:8201/retrieve")
+GHASSEN_TIMEOUT_S = float(os.getenv("SFS_GHASSEN_RETRIEVE_TIMEOUT_S", "3"))
+_by_file: dict[str, list[str]] | None = None
+
+
+def _ghassen_pages(question: str) -> list[int]:
+    """Ghassen's ranked (file, physical page) hits mapped onto our page_uids. [] when his service is down, slow or
+    finds nothing: the other lists carry on alone."""
+    global _by_file
+    try:
+        body = json.dumps({"question": question}).encode("utf-8")
+        req = urllib.request.Request(GHASSEN_URL, data=body, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=GHASSEN_TIMEOUT_S) as r:
+            hits = json.loads(r.read().decode("utf-8")).get("hits") or []
+    except Exception as exc:  # noqa: BLE001
+        log.info("ghassen retriever unavailable: %s", exc)
+        return []
+    if _by_file is None:
+        _by_file = defaultdict(list)
+        for d in facts._q("SELECT doc_id, path FROM docs WHERE path IS NOT NULL"):
+            _by_file[PurePosixPath(d["path"].replace("\\", "/")).name.lower()].append(d["doc_id"])
+    out: list[int] = []
+    for h in hits:
+        docs = _by_file.get(PurePosixPath(str(h.get("path") or "")).name.lower())
+        if not docs or h.get("page") is None:
+            continue
+        for r in facts._q(
+            f"SELECT page_uid FROM pages WHERE page_pdf=? AND doc_id IN ({','.join('?' * len(docs))})",
+            (h["page"], *docs),
+        ):
+            if r["page_uid"] not in out:
+                out.append(r["page_uid"])
+    return out
+
+
 def search(
     question: str, en_query: str | None, resolved: list[codes.Resolved], k: int = 8
 ) -> tuple[list[EvidenceItem], dict[str, Any]]:
@@ -206,6 +245,8 @@ def search(
         lists["bm25_en"] = _fts(_terms(en_query))
     if FLAGS.use_dense:
         lists["dense"] = _dense(en_query or question)
+    if FLAGS.ghassen_retriever:
+        lists["ghassen"] = _ghassen_pages(question)
     # only with a named product: "Su quali supporti vale l'ETA?" / "how fast to report a warranty claim?" (no product)
     # then pulled one product's ETA or warranty and got answered from it, incompletely (C11: 2 FPs)
     intent = doc_intent(question + " " + (en_query or "")) if FLAGS.doc_intent and resolved else []
@@ -226,7 +267,7 @@ def search(
         memo_too = f"AND p.doc_id IN ({in_fam} UNION SELECT doc_id FROM docs WHERE role = 'memo')"
         hits = _fts(terms, where=memo_too, args=tuple(intent))
         lists["doc_intent"] = own + [u for u in hits if u not in own]
-    weights = {"entity": 3.0, "bm25_q": 1.0, "bm25_en": 1.0, "dense": 1.0, "doc_intent": 2.0}
+    weights = {"entity": 3.0, "bm25_q": 1.0, "bm25_en": 1.0, "dense": 1.0, "doc_intent": 2.0, "ghassen": 2.0}
     fused: dict[int, float] = defaultdict(float)
     for name, uids in lists.items():
         for rank, uid in enumerate(uids):

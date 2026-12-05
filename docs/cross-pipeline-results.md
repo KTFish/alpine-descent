@@ -43,7 +43,7 @@ No SFS document text is on this page: only question IDs, counts and short descri
    On the 108, "templates ours, rest Ghassen 70B" raises outcome 71 → 87, but it keeps our 10 wrong facts and 13 answered traps.
    Gains have to come from **components** (retrieval list, fixes), not from switching whole pipelines.
 
-**Recommendation:** ship our pipeline as the single final system. Before the freeze, fix the 3 constraint FPs and narrow the
+**Recommendation (done, §7):** ship our pipeline as the single final system. Before the freeze, fix the 3 constraint FPs and narrow the
 rpm answer. Add Ghassen's retriever as an extra search list in our RAG path **only if** it is measured in time.
 Section 6 has the plan.
 
@@ -280,7 +280,40 @@ the batch file Nick needs (`started_at`, `finished_at`, `duration_s`, sources, K
 
 ---
 
-## 7. How to reproduce
+## 7. The final pipeline, measured (5 Dec, 11:55 to 12:05)
+
+Paired runs, same machine and gateway, all three started at once: **A** = `feat/core-pipeline` before the fixes
+(`84b8826`), **B** = A + the constraint fixes, **C** = B + Ghassen's retriever as an extra RRF list in our RAG search
+(`SFS_FLAG_GHASSEN_RETRIEVER=1`, his `/retrieve` on :8201, weight 2.0).
+
+| Config | 108: outcome / core / grounded / strict | 108: wrong facts | 108: traps answered | 108: needless refusals | 231: score / FP | 231: needless refusals | Products: right / FP | 231 p95 |
+|---|---|---:|---:|---:|---|---:|---|---|
+| A (before) | 77 / 54 / 35† / 31† | 9 | 7/23 | 21/85 | +153.0 / 6 | 17 | 34/34 / 0 | 1.37 s |
+| **B (shipped)** | **79 / 57 / 37† / 33†** | **7** | **5/23** | 21/85 | **+153.0 / 6** | 17 | **34/34 / 0** | 1.47 s |
+| C (+ Ghassen retriever) | 80 / 57 / 37† / 32† | 7 | 5/23 | 19/85 | +147.0 / 9 | 13 | 34/34 / 0 | 2.20 s |
+
+The 108 numbers here are higher than in §2.1 (71 / 48) for A as well: `bench_jakob.py` now maps an answer that carries a
+`refusal_category` (our sourced "not documented: … lists X, not Y") to `insufficient_evidence`, the same rule as our
+own scorer. Before, those trap answers counted as answers. The other engines in §2.1 were scored with the old rule.
+
+**What B changes** (all deterministic, no model change):
+- `core/codes.py`: a variant letter after the length is read ("BS-4.8×50-B" → its own row 2143937 / PU 3,000 instead of
+  the plain ×50 row); a variant that does not exist ("BS-6,1×60-B") goes to the premise check's "not documented".
+- `paths/pullthrough.py`: a named membrane at a thickness that is not in the table ("Fatrafol 810/V at 2.5 mm", listed
+  only at 1.5 mm) → "not documented: listed only at 1.5 mm", instead of the 1.5 mm row's values.
+- `paths/hardboard.py`: a cover-board thickness that is not documented ("8 mm Aquapanel", documented 6 and 12.5 mm) →
+  "not documented" from the table, instead of falling through to RAG, which read the sheet as a yes.
+
+**Why C is not shipped:** +4 correct answers on the 231 but 3 new false positives. One is clearly real: SY-091 "RP75
+Tülle in 380" described the RP75n instead of saying the length does not exist. The FP rule wins. Ghassen's retriever stays on
+the roadmap and is behind a flag (`ghassen_retriever`, off).
+
+**Still open on the 108 (B):** D20 is now correct but the range summary under it adds the longest version's material
+number (scored as a value mismatch); FS-009 / D03 give both rpm ranges, as Nick's own expected answer for FS-009 does
+("In Holz 300–700 U/min (in Stahl 1000–3000 U/min)"); D15 (speed, no substrate) gives both instead of asking back;
+DEV-XLSX, D26, B03 as before.
+
+## 8. How to reproduce
 
 All teammate pipelines run from git worktrees with their code untouched (one exception: on Windows, the service swaps
 Jakob's `selectors`-based Clef pipe read for a thread-based one with the same timeout and checks), next to the repo, as local HTTP services (their code all lives in

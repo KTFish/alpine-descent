@@ -35,6 +35,10 @@ class Flags:
     # G3 via Kev (our fine-tuned Apertus-8B decision model, gates/probes.py run_kev) instead of three 70B calls;
     # C30 paired run: Kev 82.0 / 20 FP vs 70B 71.5 / 22 FP. Falls back to the 70B router when Kev is unreachable.
     kev_router: bool = True
+    # Ghassen's hybrid retriever (docling index, BGE-M3 + bge-reranker) as one more RRF list in our RAG search; his
+    # service's /retrieve (engines/services/ghassen_service.py). Our search alone when it is unreachable.
+    # Cross-pipeline benchmark: R@1 63/87 vs ours 29/87 on Jakob's gold pages (docs/cross-pipeline-results.md).
+    ghassen_retriever: bool = False
     verify_8b_support: bool = True
     verify_70b_downgrade: bool = True
     support_prompt_v1: bool = False  # ablation: old lenient support prompt

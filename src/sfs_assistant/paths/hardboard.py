@@ -54,6 +54,14 @@ ASK_S = {
 }
 
 
+NOT_DOC = {
+    "de": "Nicht dokumentiert: Die Vorbohr-Empfehlung für {board} nennt Deckplatten von {lst} mm, aber keine von {t} mm",
+    "en": "Not documented: the pre-drilling recommendation for {board} lists cover boards of {lst} mm, but none of {t} mm",
+    "fr": "Non documenté : la recommandation de pré-perçage pour {board} indique des panneaux de {lst} mm, mais aucun de {t} mm",
+    "it": "Non documentato: la raccomandazione di preforatura per {board} indica pannelli da {lst} mm, ma nessuno da {t} mm",
+}
+
+
 def is_predrill_question(text: str, sl: Slots) -> bool:
     # a board + system + screw material question reads the same table ("Fermacell ... isotak avec vis acier carbone,
     # ça va ?" went to the writer and got a confident generic answer, C19 SY-086)
@@ -102,7 +110,18 @@ def hardboard_answer(question: str, sl: Slots, lang: Lang) -> Draft | None:
     d = Draft(route="template")
     if tf is None or tf not in documented:
         if tf is not None:
-            return None  # a thickness that is not documented: do not extrapolate
+            # a thickness that is not documented: do not extrapolate, and say so from the table itself. Before, this
+            # fell through to RAG, which read the board's sheet as a yes (Jakob's 108, D06: 8 mm Aquapanel)
+            r0 = rows[0]
+            ev = _row_evidence("E1", r0, "hardboard_predrill", " | ".join(dict.fromkeys(
+                f"{r['board']} cover {r['cover_mm']} mm roof {r['roof_mm']} {r['system']}" for r in rows)))
+            txt = NOT_DOC[lang].format(board=r0["board"], lst=", ".join(_fmt(v, lang) for v in documented),
+                                       t=_fmt(tf, lang))
+            d.evidence.append(ev)
+            d.sentences.append(f"{txt} {_cite(ev)}.")
+            d.claims.append(Claim(text=txt, evidence_ids=[ev.id], quote=ev.text))
+            d.refusal_category = "not_documented"
+            return d
         d = Draft(route="clarify", confidence="Mittel")
         d.clarifying_question = ASK_T[lang].format(lst=", ".join(_fmt(v, lang) for v in documented))
         return d

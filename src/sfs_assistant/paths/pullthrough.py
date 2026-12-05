@@ -51,6 +51,14 @@ ASK_NAME = {
 }
 
 
+NAMED_NONE = {
+    "de": "Nicht dokumentiert: Die isoweld Pull-through-Tabelle enthält {n} nur mit {lst} mm, nicht mit {th} mm; der Wert lässt sich nicht übertragen",
+    "en": "Not documented: the isoweld pull-through table lists {n} only at {lst} mm, not at {th} mm; that value does not transfer",
+    "fr": "Non documenté : le tableau isoweld de déboutonnage contient {n} seulement en {lst} mm, pas en {th} mm ; la valeur ne se transpose pas",
+    "it": "Non documentato: la tabella isoweld di strappo contiene {n} solo da {lst} mm, non da {th} mm; il valore non è trasferibile",
+}
+
+
 def _fmt(x: float, lang: Lang) -> str:
     s = f"{x:g}"
     return s if lang == "en" else s.replace(".", ",")
@@ -80,7 +88,21 @@ def pullthrough_answer(question: str, sl: Slots, lang: Lang) -> Draft | None:
         th = _THICK.search(question)
         if th:
             t = float(th.group(1).replace(",", "."))
-            named = [r for r in named if abs((r["thickness_mm"] or 0) - t) < 0.01] or named
+            same = [r for r in named if abs((r["thickness_mm"] or 0) - t) < 0.01]
+            if not same:
+                # "Fatrafol 810/V at 2.5 mm" when only 1.5 mm is listed: the 1.5 mm value does not transfer (Jakob's
+                # 108, D13); say what is documented instead of answering with the other thickness's row
+                for r in named[:3]:
+                    d.evidence.append(_ev(len(d.evidence) + 1, r))
+                lst = ", ".join(sorted({_fmt(r["thickness_mm"], lang) for r in named if r["thickness_mm"]}))
+                txt = NAMED_NONE[lang].format(n=re.sub(r"\s*\d[.,]\d+\s*mm$", "", named[0]["name"]), lst=lst,
+                                              th=_fmt(t, lang))
+                d.sentences.append(f"{txt} {_cite(d.evidence[0])}.")
+                d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in d.evidence],
+                                      quote=" | ".join(e.text for e in d.evidence)))
+                d.refusal_category = "not_documented"
+                return d
+            named = same
         for r in named[:3]:
             ev = _ev(len(d.evidence) + 1, r)
             d.evidence.append(ev)
