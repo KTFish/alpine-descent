@@ -419,6 +419,9 @@ material-number answer instead of "EAN not in the documents". That is a near mis
 Ghassen made the same change to his own gate in `7f31df1`: Kev only; refuse when Kev says non-technical with
 confidence ≥ 0.90; ask back when Kev says vague with ≥ 0.6 and no product is named.
 
+
+Jan's 34 product questions on the final version (rules off, 15:05): 27 correct + 7 correct refusals, 0 FP, cited 30/34 (run `finalNoRules.products`).
+
 ## 11. How to reproduce
 
 All teammate pipelines run from git worktrees with their code untouched (one exception: on Windows, the service swaps
