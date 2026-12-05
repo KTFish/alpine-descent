@@ -182,6 +182,7 @@
   .cite > span { padding:1px 0; overflow-wrap:anywhere; }
   .cite:active { transform:scale(.97); }
   @media (hover:hover) { button.cite:hover { border-color:var(--red); } button.cite:hover b { background:var(--red); } }
+  .cite.more { padding:0 7px; font-family:var(--f-bold); font-weight:700; font-size:12px; cursor:pointer; }
   .cite.nolink { cursor:default; border-color:var(--line); } .cite.nolink b { background:var(--mute); }
 
   /* tap answers to a follow-up question */
@@ -1015,13 +1016,25 @@ function inline(text, sources) {
     tok[k] = t;
   }
   const frag = document.createDocumentFragment();
-  tok.forEach(t => {
-    if (typeof t === 'string') { if (t) frag.append(document.createTextNode(t)); return; }
-    const c = el(t.s.path ? 'button' : 'span', 'cite' + (t.s.path ? '' : ' nolink'));
+  const chip = t => { const c = el(t.s.path ? 'button' : 'span', 'cite' + (t.s.path ? '' : ' nolink'));
     c.append(el('b', null, String(t.i + 1)), el('span', null, t.s.label)); c.title = t.s.path ? T().citeTitle : t.s.label;
     if (t.s.path) c.onclick = e => { e.stopPropagation(); openSource(t.s); };
-    frag.append(c);
+    return c; };
+  // several sources for one statement: show two, the rest behind "+N" (all are listed under "Quellen" too)
+  let run = [];
+  const flush = () => {
+    run.slice(0, 2).forEach(t => frag.append(chip(t)));
+    const rest = run.slice(2);
+    if (rest.length) { const m = el('button', 'cite more', '+' + rest.length); m.type = 'button'; m.title = rest.map(t => t.s.label).join(' · ');
+      m.onclick = e => { e.stopPropagation(); m.replaceWith(...rest.map(chip)); }; frag.append(m); }
+    run = [];
+  };
+  tok.forEach((t, k) => {
+    if (typeof t !== 'string') { run.push(t); return; }
+    if (run.length && !t.trim() && k + 1 < tok.length && typeof tok[k + 1] !== 'string') return;   // space between two chips
+    flush(); if (t) frag.append(document.createTextNode(t));
   });
+  flush();
   return frag;
 }
 
@@ -1234,7 +1247,7 @@ function renderSites() {
   const list = $('#sitelist'); list.replaceChildren();
   db.sites.forEach(s => {
     const b = el('button', 'site' + (s.id === db.active ? ' on' : '')); b.type = 'button';
-    b.append(el('b', null, siteName(s)), el('small', null, T().counts(s.turns.length, s.notes.length)));
+    b.append(el('b', null, siteName(s)), el('small', null, T().counts(s.turns.filter(t => !t.kind).length, s.notes.length)));
     b.onclick = () => switchSite(s.id);
     list.append(b);
   });
@@ -1267,6 +1280,7 @@ function renderSite() {
 }
 function qBubble(text, l) { const b = el('div', 'msg-q'); if (l) b.append(el('span', 'lg', l.toUpperCase())); b.append(document.createTextNode(text)); log.append(b); }
 function renderStoredTurn(turn) {
+  if (turn.kind === 'label') { renderLabelTurn(turn); return; }
   qBubble(turn.q, turn.lang);
   const engines = Object.keys(turn.results);
   let parent = log; if (engines.length > 1) { parent = el('div', 'pair'); log.append(parent); }
@@ -1340,30 +1354,20 @@ function renderNotes() {
 }
 
 // ---------- photo of a box label -> SFS product (OCR on the server, matched against article numbers and codes)
-async function scanLabel(file) {
-  if (busy || !file) return;
-  if (view !== 'chat') { view = 'chat'; renderSite(); }
-  hero.hidden = true; setBusy(true);
-  let src; try { src = await shrink(file, 1600, 0.85); } catch { setBusy(false); return; }
+// a scan is stored in the job site's chat as { kind:'label', results:{}, label:{ lines, products, model, ocr_ms, ms, thumb } }
+function labelCard() {
   const card = el('article', 'card'), top = el('div', 'card-top'), clock = el('span', 'num', '');
   top.append(el('span', 'eng'), el('b', null, T().lbTitle), el('span', 'grow'), clock);
-  const grid = el('div', 'lbl-grid'), img = el('img'); img.src = src; img.alt = T().lbWord;
-  img.onclick = () => openViewer(src, 'img', T().lbWord, '');
-  const right = el('div'), prog = el('div', 'prog'), bar = el('div', 'bar'), st = el('ul', 'steps'), li = el('li', 'live');
-  bar.append(el('i')); li.append(el('span', 'dot'), el('span', 'lbl', T().lbReading)); st.append(li); prog.append(bar, st); right.append(prog);
-  grid.append(img, right); card.append(top, grid); log.append(card); toBottom();
-  const t0 = performance.now();
-  let r;
-  try {
-    const res = await fetch('/api/label', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: await (await fetch(src)).blob() });
-    if (!res.ok) throw new Error((await res.json()).detail || res.status);
-    r = await res.json();
-  } catch (e) { right.replaceChildren(el('div', 'err', T().error + e.message)); setBusy(false); return; }
-  clock.textContent = ((performance.now() - t0) / 1000).toFixed(2) + ' s';
+  const grid = el('div', 'lbl-grid'), img = el('img'), right = el('div'); img.alt = T().lbWord;
+  img.onclick = () => openViewer(img.src, 'img', T().lbWord, '');
+  grid.append(img, right); card.append(top, grid); log.append(card);
+  return { img, right, clock };
+}
+function renderLabel(right, L, notePhoto) {   // notePhoto(): the larger copy for notes (live scan only)
   right.replaceChildren();
-  if (r.products.length) {
+  if (L.products.length) {
     right.append(el('h4', 'dtitle', T().lbFound));
-    r.products.forEach(p => {
+    L.products.forEach(p => {
       const box = el('div', 'lbl-prod'), qs = el('div', 'qs');
       box.append(el('div', 'code', p.code), el('div', 'why', p.via === 'art_no' ? `${T().lbViaArt} ${p.art_no}${p.source ? ' · ' + p.source : ''}` : T().lbViaCode));
       T().lbQs(p.code).forEach(q => { const b = el('button', 'btn sm', q); b.type = 'button'; b.onclick = e => { e.stopPropagation(); send(q, { noCtx: true }); }; qs.append(b); });
@@ -1372,14 +1376,43 @@ async function scanLabel(file) {
       qs.append(own); box.append(qs); right.append(box);
     });
   } else right.append(el('div', 'lbl-none', T().lbNone));
-  if (r.lines.length) { const d = el('details'); d.append(el('summary', 'linkish', T().lbText), el('div', 'lbl-text', r.lines.join('\n'))); right.append(d); }
-  const foot = el('div', 'foot'); foot.append(el('span', 'pill', `${r.model} · ${r.ocr_ms} ms`), el('span', 'grow'));
+  if (L.lines.length) { const d = el('details'); d.append(el('summary', 'linkish', T().lbText), el('div', 'lbl-text', L.lines.join('\n'))); right.append(d); }
+  const foot = el('div', 'foot'); foot.append(el('span', 'pill', `PP-OCR · ${(L.ms / 1000).toFixed(2)} s`), el('span', 'grow'));
   const save = el('button', 'act', T().lbSave); save.type = 'button';
-  save.onclick = e => { e.stopPropagation(); const s = site();
-    s.notes.unshift({ id: uid(), at: Date.now(), text: `${T().lbWord}: ` + (r.products.map(p => p.code + (p.art_no ? ` (Art.-Nr. ${p.art_no})` : '')).join(', ') || '–'), photos: [src] });
-    if (persist()) { toast(T().lbSaved); save.disabled = true; syncSiteChrome(); } else s.notes.shift(); };
+  save.onclick = async e => { e.stopPropagation(); save.disabled = true; const s = site();
+    let photo = L.thumb; if (notePhoto) { try { photo = await notePhoto(); } catch { /* keep the thumbnail */ } }
+    s.notes.unshift({ id: uid(), at: Date.now(), text: `${T().lbWord}: ` + (L.products.map(p => p.code + (p.art_no ? ` (Art.-Nr. ${p.art_no})` : '')).join(', ') || '–'), photos: [photo] });
+    if (persist()) { toast(T().lbSaved); syncSiteChrome(); } else { s.notes.shift(); save.disabled = false; } };
   foot.append(save); right.append(foot);
-  say(T().lbFound); setBusy(false); toBottom();
+}
+function renderLabelTurn(turn) {
+  const { img, right, clock } = labelCard();
+  img.src = turn.label.thumb; clock.textContent = (turn.label.ms / 1000).toFixed(2) + ' s';
+  renderLabel(right, turn.label, null);
+}
+async function scanLabel(file) {
+  if (busy || !file) return;
+  if (view !== 'chat') { view = 'chat'; renderSite(); }
+  hero.hidden = true; setBusy(true);
+  let src, thumb; try { src = await shrink(file, 1600, 0.85); thumb = await shrink(file, 480, 0.7); } catch { setBusy(false); return; }
+  const { img, right, clock } = labelCard(); img.src = src;
+  const prog = el('div', 'prog'), bar = el('div', 'bar'), st = el('ul', 'steps'), li = el('li', 'live');
+  bar.append(el('i')); li.append(el('span', 'dot'), el('span', 'lbl', T().lbReading)); st.append(li); prog.append(bar, st); right.append(prog);
+  toBottom();
+  const t0 = performance.now();
+  let r;
+  try {
+    const res = await fetch('/api/label', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: await (await fetch(src)).blob() });
+    if (!res.ok) throw new Error((await res.json()).detail || res.status);
+    r = await res.json();
+  } catch (e) { right.replaceChildren(el('div', 'err', T().error + e.message)); setBusy(false); return; }
+  const ms = Math.round(performance.now() - t0);
+  clock.textContent = (ms / 1000).toFixed(2) + ' s';
+  const s = site(), turn = { id: uid(), kind: 'label', q: T().lbWord, at: Date.now(), lang: null, results: {},
+    label: { lines: r.lines, products: r.products, model: r.model, ocr_ms: r.ocr_ms, ms, thumb } };
+  s.turns.push(turn); if (!persist()) s.turns.pop();
+  renderLabel(right, turn.label, () => shrink(file));
+  say(T().lbFound); setBusy(false); syncSiteChrome(); toBottom();
 }
 $('#camIn').onchange = e => { const file = e.target.files[0]; e.target.value = ''; scanLabel(file); };
 
@@ -1440,9 +1473,12 @@ engineSel.onchange = () => { localStorage.setItem('ad-engine', engineSel.value);
 
 // what a follow-up refers to: the last answered question of this job site
 function lastCtx() {
-  const t = [...site().turns].reverse().find(t => { const d = primaryResult(t); return d && !d.error && d.route !== 'refuse'; });   // refusals are no reference
-  if (!t) return null;
-  const d = primaryResult(t); return { prev: d.question || t.q, asked: askedBack(d) };
+  for (const t of [...site().turns].reverse()) {
+    if (t.kind) return null;   // a label scan starts something new
+    const d = primaryResult(t);
+    if (d && !d.error && d.route !== 'refuse') return { prev: d.question || t.q, asked: askedBack(d) };   // refusals are no reference
+  }
+  return null;
 }
 function syncCtx() {
   const c = view === 'chat' && !ctxOff ? lastCtx() : null, box = $('#ctx');
