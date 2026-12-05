@@ -26,7 +26,7 @@ from .i18n import conf_line, t
 from .paths import (
     applicability, availability, compat, dop, hardboard, rag, refusal, selection, template, tia, tools, unknown, warranty,
 )
-from .paths import clband, describe, eta, installation, lineage, newest, pullthrough, systems
+from .paths import accessory, clband, describe, eta, installation, lineage, newest, pullthrough, systems
 from .paths.base import Draft
 from .render import render
 from .retrieval import facts, search
@@ -303,6 +303,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         draft = refusal.refusal(g3_cat, q, lang, pr)  # type: ignore[arg-type]
         deterministic = True
     if draft is None and FLAGS.use_template_path:
+        # "Was ist das isoweld Magnetset?": the catalogue's tools list, quoted (FS-X10 flipped in the RAG writer)
+        draft = _safe(accessory.accessory_answer, q, lang)
+        deterministic = draft is not None
+    if draft is None and FLAGS.use_template_path:
         # "BS-5,5 for timber?": a size the family does not have and no document mentions -> the documented sizes
         draft = _safe(unknown.unknown_answer, q, pr, lang)
         deterministic = draft is not None
@@ -553,7 +557,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
                 hints.append("Product changes on record: " + "; ".join(
                     f"{s.get('old_code')} -> {s.get('new_code') or s.get('change_type')} ({s.get('effective_date')})" for s in pr.supersessions[:3]))
             try:
-                draft, gen_info = rag.generate(q, lang, sl, evidence, hints)
+                if FLAGS.self_consistency >= 2:
+                    draft, gen_info = rag.generate_sc(q, lang, sl, evidence, hints, n=FLAGS.self_consistency)
+                else:
+                    draft, gen_info = rag.generate(q, lang, sl, evidence, hints)
             except Exception as exc:  # gateway failure: degrade to a safe answer, never crash
                 log.warning("generation failed: %s", exc)
                 gen_info = {"error": str(exc)[:200]}

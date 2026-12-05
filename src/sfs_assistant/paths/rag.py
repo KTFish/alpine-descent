@@ -88,7 +88,8 @@ def _parse(text: str) -> tuple[dict[str, Any] | None, bool]:
     return (data, True) if isinstance(data, dict) and data else (None, False)
 
 
-def generate(question: str, lang: Lang, slots: Slots, evidence: list[EvidenceItem], hints: list[str]) -> tuple[Draft, dict[str, Any]]:
+def generate(question: str, lang: Lang, slots: Slots, evidence: list[EvidenceItem], hints: list[str],
+             temperature: float = 0) -> tuple[Draft, dict[str, Any]]:
     user = (
         f"Question ({LANG_NAME[lang]}): {question}\n"
         + (f"Detected: {json.dumps({k: v for k, v in slots.__dict__.items() if v}, ensure_ascii=False)}\n" if slots else "")
@@ -111,7 +112,7 @@ def generate(question: str, lang: Lang, slots: Slots, evidence: list[EvidenceIte
             info["thinking_ms"] = th.ms
         except Exception as exc:
             info["thinking_error"] = str(exc)
-    res = llm.chat(messages, model=SETTINGS.model_writer, max_tokens=600, temperature=0)
+    res = llm.chat(messages, model=SETTINGS.model_writer, max_tokens=600, temperature=temperature)
     info["gen_ms"] = res.ms
     info["writer"] = SETTINGS.model_writer
     info["gen_tokens"] = res.completion_tokens
@@ -135,6 +136,69 @@ def generate(question: str, lang: Lang, slots: Slots, evidence: list[EvidenceIte
     if data.get("list_may_be_incomplete"):
         d.notes.append("incomplete")
     return d, info
+
+
+# ---- self-consistency (FLAGS.self_consistency >= 2)
+# The 8B writer is not deterministic on the gateway even at temperature 0: FS-X10 flipped between a correct and a
+# wrong answer from run to run (C39-C42). A second sample, drawn in parallel at a higher temperature, tests whether
+# a claim is stable: a claim of the main draft is kept only if the second sample states the same product codes and
+# numbers (claims without any: a clearly overlapping claim). An unstable claim is dropped before verification.
+_KEY_TOK = re.compile(r"[A-Z]{1,5}[A-Z0-9]*(?:[-/][A-Z0-9][\w,]*)+|\d+(?:[.,]\d+)?")
+
+
+def _keys(text: str) -> set[str]:
+    out = set()
+    for t in _KEY_TOK.findall(text):
+        t = t.replace(".", ",").rstrip(",")
+        if re.fullmatch(r"\d", t):
+            continue  # single digits ("1 set", list markers) carry no fact on their own
+        out.add(t.upper())
+    return out
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[^\W\d_]{4,}", text.lower())}
+
+
+def _backed(claim: Claim, other: list[Claim]) -> bool:
+    k = _keys(claim.text)
+    pool_text = " ".join(c.text for c in other)
+    if k:
+        return k <= _keys(pool_text)
+    w = _words(claim.text)
+    if not w:
+        return True
+    return any(len(w & _words(c.text)) / max(1, len(w)) >= 0.5 for c in other)
+
+
+def generate_sc(question: str, lang: Lang, slots: Slots, evidence: list[EvidenceItem], hints: list[str],
+                n: int = 2) -> tuple[Draft, dict[str, Any]]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=n) as ex:
+        futs = [ex.submit(generate, question, lang, slots, evidence, hints, 0 if i == 0 else 0.4) for i in range(n)]
+        outs = []
+        for f in futs:
+            try:
+                outs.append(f.result())
+            except Exception as exc:  # a failed extra sample never blocks the main draft
+                outs.append((None, {"error": str(exc)[:200]}))
+    if outs[0][0] is None:
+        raise RuntimeError(outs[0][1].get("error", "writer failed"))
+    main, info = outs[0]
+    others = [d for d, _ in outs[1:] if d is not None]
+    if not others or not main.claims:
+        info["sc"] = {"samples": 1 + len(others), "kept": len(main.claims), "dropped": 0}
+        return main, info
+    kept, dropped = [], []
+    for c in main.claims:
+        (kept if all(_backed(c, o.claims) for o in others) else dropped).append(c)
+    info["sc"] = {"samples": 1 + len(others), "kept": len(kept), "dropped": [c.text[:80] for c in dropped],
+                  "other_claims": [len(o.claims) for o in others]}
+    main.claims = kept
+    if dropped:
+        main.notes.append("sc_dropped")
+    return main, info
 
 
 REWRITE_SYSTEM = (

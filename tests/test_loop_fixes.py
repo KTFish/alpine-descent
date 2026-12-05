@@ -1059,3 +1059,31 @@ def test_clband_merged_cell_and_number():
     from src.sfs_assistant.paths.clband import _num
 
     assert _num("10*") == 10.0 and _num("102") == 102.0 and _num(None) is None
+
+
+def test_accessory_line_joins():
+    from src.sfs_assistant.paths.accessory import _join
+
+    assert _join(["Set für isoweld® Induk-", "tionsschweißverfahren."]) == "Set für isoweld® Induktionsschweißverfahren."
+    assert _join(["mit BSA-N-4,8 und FI-R-20n-", "Tüllen."]) == "mit BSA-N-4,8 und FI-R-20n-Tüllen."
+    assert _join(["Montage-", "und Bedienungsanleitung"]) == "Montage- und Bedienungsanleitung"
+    assert _join(["Handinduktor", "•\t Zum Anschluss"]) == "Handinduktor; Zum Anschluss"
+
+
+def test_accessory_question_filter():
+    from src.sfs_assistant.paths.accessory import _OTHER, _WHAT
+
+    assert _WHAT.search("Was ist das isoweld Magnetset?") and not _OTHER.search("Was ist das isoweld Magnetset?")
+    assert _OTHER.search("Was kostet das Magnetset?")
+    assert _OTHER.search("Was ist der Unterschied zwischen BSA500 und AJ-M6?")
+
+
+def test_self_consistency_backing():
+    from src.sfs_assistant.core.types import Claim
+    from src.sfs_assistant.paths.rag import _backed
+
+    a = Claim(text="Das FI-Magnetset besteht aus 10 Magneten.", evidence_ids=[])
+    assert _backed(a, [Claim(text="FI-Magnetset: Set aus 10 Magneten.", evidence_ids=[])])
+    assert not _backed(a, [Claim(text="FI-Magnetset: Set aus 12 Magneten.", evidence_ids=[])])
+    c = Claim(text="Die Magnete kühlen die Lastverteilteller ab.", evidence_ids=[])
+    assert _backed(c, [Claim(text="um die Lastverteilteller abzukühlen, Magnete aufstellen", evidence_ids=[])])
