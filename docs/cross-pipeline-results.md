@@ -325,7 +325,28 @@ number (scored as a value mismatch); FS-009 / D03 give both rpm ranges, as Nick'
 ("In Holz 300–700 U/min (in Stahl 1000–3000 U/min)"); D15 (speed, no substrate) gives both instead of asking back;
 DEV-XLSX, D26, B03 as before.
 
-## 8. How to reproduce
+## 8. Ghassen's new push (`e0a2c55`, 12:43): measured
+
+His writer and checks: each claim cites 1–3 items (product sheet first) and keeps only items that hold its fact; the
+quote check also accepts a quote whose words sit on one table row; a material number from another variant's row
+(colour, PVC / TPO / EPDM) is dropped; a "variant row" (product + named variant values → the one matching row) goes
+first in the evidence; one material number per item, from its best source; broken writer JSON is read field by field;
+retrieval keeps at most 3 chunks per document ahead of other documents. No ingest code in this push.
+
+Jakob's 108, same scorer and adapter rule as §7 (12:45 to 12:53):
+
+| Engine | Outcome / core / grounded / strict | Wrong facts | Traps answered | Needless refusals | p50 / p95 |
+|---|---|---:|---:|---:|---|
+| Ghassen 70B, before (`4a4f087`) | 91 / 61 / 33† / 30† | 4 | 5/23 | 8/85 | 9.4 / 29.4 s |
+| **Ghassen 70B, new** | **91 / 67 / 45† / 41†** | 5 | 7/23 | 8/85 | **4.6 / 8.3 s** |
+| Ghassen 8B, new | 83 / 42 / 31† / 29† | 2 | 5/23 | 16/85 | 1.7 / 2.4 s |
+| Ours, final (§7) | 79 / 57 / 37† / 33† | 7 | 5/23 | 21/85 | 0.33 / 1.47 s |
+
+His own number (core 62 → 66, strict 28 → 38) reproduces. On this set he is now clearly ahead of us on correct answers
+and citations. The 231 (Nick-style: traps, prices, ask-backs) and the products for the new commit are running; the
+change does not add ask-backs or a premise check, which is where his 64 false positives on the 231 came from.
+
+## 9. How to reproduce
 
 All teammate pipelines run from git worktrees with their code untouched (one exception: on Windows, the service swaps
 Jakob's `selectors`-based Clef pipe read for a thread-based one with the same timeout and checks), next to the repo, as local HTTP services (their code all lives in

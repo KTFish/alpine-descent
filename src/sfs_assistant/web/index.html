@@ -781,6 +781,7 @@ const DIAGRAM_JAN = `flowchart TD
   class JS1,JS2,JGEN llm
 `;
 // Teammate pipelines as run in the dropdown (engines/remote.py, code untouched in ../wt-*). English only.
+// Ghassen @ e0a2c55 (5 Dec 12:43): variant row resolver, narrowed citations, per-document spread, JSON recovery
 const DIAGRAM_GHASSEN = w => `flowchart TD
   GQ(["Question (any language)"]) --> GG["Core gate<br/>our G1 rules: price · EAN · wind load · third-party goods<br/>+ one Kev call (Apertus-8B + LoRA): category · type · vague?"]
   GQ --> GS["Searches start at once, in parallel with the gate<br/>exact code match · named rows (code + length, mat. no.)<br/>BM25 · BGE-M3 dense (GPU node)"]
@@ -790,11 +791,11 @@ const DIAGRAM_GHASSEN = w => `flowchart TD
   GG -->|"no known product and vague"| GCLR["“Which product?”<br/>fixed follow-up question"]
   GG -->|"handle (all folders)"| GM
   GSP --> GM["Merge lists · RRF<br/>collapse duplicate pages · max 2 chunks per page<br/>newest version wins · follow product links<br/>pin replaced / discontinued rows"]
-  GM --> GR["Rerank the rest<br/>chunk + section + whole-page context<br/>keep above the threshold"]
+  GM --> GR["Rerank the rest<br/>chunk + section + whole-page context<br/>max 3 chunks per document ahead of others<br/>keep above the threshold"]
   GR -->|"nothing kept"| GND["Not documented"]
-  GR --> GE["Evidence pack<br/>structured fact rows first, then chunks"]
-  GE --> GW["Write claims · Apertus-${w}<br/>JSON: text, evidence ids, quote"]
-  GW --> GV["Deterministic verify (no model)<br/>quote fuzzy match ≥ 0.75 · numbers and codes whitelisted<br/>near-miss code (TI vs TIA) · row of another product or length"]
+  GR --> GE["Evidence pack<br/>variant row first (product + colour / membrane named → V1)<br/>structured fact rows, then chunks"]
+  GE --> GW["Write claims · Apertus-${w}<br/>JSON: text, 1–3 evidence ids (best first), quote<br/>broken JSON read field by field"]
+  GW --> GV["Deterministic verify (no model)<br/>quote fuzzy match ≥ 0.75, or its words on one table row<br/>numbers and codes whitelisted · near-miss code (TI vs TIA)<br/>row of another product, length or variant (colour, PVC / TPO / EPDM)<br/>citations narrowed to items holding the fact · one number per item, best source"]
   GV -->|"nothing left"| GND
   GV --> GO["Render answer<br/>citations (file, page) · condition sentences<br/>number re-check · confidence"]
   GREF --> GO
