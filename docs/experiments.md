@@ -154,3 +154,24 @@ on the LLM writer, which is why the FP count became stable between runs.
 - An agentic multi-step writer and context compression. The FPs at the start came from deterministic paths and
   the scorer, not from the writer's context, and a multi-step loop adds latency and more room for unsupported
   claims.
+
+## Writer size: Apertus-8B vs Apertus-70B (5 Dec, 03:25, `819cb68`, only `SFS_WRITER_MODEL` changed)
+
+| Writer | Score | FP | Needless refusals | p95 | Writer-route answers: median / max |
+|---|---|---|---|---|---|
+| apertus-v1-5-8b (C42) | **+149.0** | **7** | 17 | **1.75 s** | 1.1 s / 3.7 s |
+| apertus-v1-5-70b (C43-writer70b) | +110.5 | 18 | 13 | 9.1 s | 6.5 s / 21.8 s |
+
+**What changed with the 70B writer:**
+- **New FPs:** it answers more readily. 8 questions the 8B correctly refused became FPs:
+  - a third-party adhesive and a third-party EPDM membrane
+  - an undocumented pull-out value
+  - an RP75 length that does not exist
+  - "fine?" pair checks
+- **Fixed:** 4 questions (FS-X10, SY-044, SY-158, SY-203).
+- **Needless refusals:** 4 fewer.
+- **Latency:** answers on the writer route took about 6× longer.
+
+**Decision:** the 8B stays the writer. A "70B only when the 8B fails" fallback would act on exactly the refusals that
+became FPs, so it was not built. For this task, a larger writer trades the uncertainty handling SFS scores for
+coverage.
