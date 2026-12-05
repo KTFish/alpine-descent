@@ -1,4 +1,4 @@
-# The final pipeline in plain words
+# Kev-gated hybrid RAG: the final pipeline in plain words
 
 One page to present from. Diagram: [final-pipeline-diagram.pdf](final-pipeline-diagram.pdf), or the Pipeline panel in
 the chat. Numbers: [cross-pipeline-results.md](cross-pipeline-results.md).

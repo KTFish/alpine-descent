@@ -10,6 +10,8 @@ Trusted answers from SFS product documents with Apertus, for the person on the r
 
 ## 1. Summary
 
+The final pipeline is a **Kev-gated hybrid RAG**: our fine-tuned Apertus-8B gate (Kev) plus a SQL product check decide whether and how to answer; SQL templates answer product facts exactly; open questions go to a hybrid search (our BM25 and product lists plus the teammate's BM25 + BGE-M3 + reranker index), and Apertus writes and checks every statement against its source.
+
 A roofer on a flat roof holds a box of fasteners, types the product code into a phone and asks: "can I use this on wood?". The answer is somewhere in 819 SFS documents (product sheets, catalogues, yearly technical memos, approvals) in German, English, French or Italian. A wrong answer is expensive, because a fastener in the wrong substrate can fail in a storm. SFS therefore asked for an assistant that cites document and page for every statement, says "not documented" instead of guessing, asks back when a key input is missing, and follows the newest document when two disagree.
 
 We started from a plain search-and-write baseline and improved it in nine measured steps (Section 2). The final pipeline (engine `alpine`, commit `ad40700`) joins our gates and table answers with a teammate's document reading and search. It takes product data **from checked tables, not from a language model**, and lets **Apertus** decide, write and check everything else: a router we fine-tuned on Apertus-8B decides in about 0.1 s whether to answer, ask back or refuse; Apertus-8B writes short statements with verbatim quotes; and Apertus-70B checks every statement against the cited page with a one-token yes or no.

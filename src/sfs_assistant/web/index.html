@@ -459,7 +459,7 @@
         <button class="mi" id="demoBtn" type="button" data-i18n-title="demoTitle">Demo</button>
         <label class="mi"><span data-i18n="engineLbl"></span>
           <select id="engine" class="engine" data-i18n-title="engineTitle">
-            <option value="alpine">Final pipeline · Amine + Ghassen's retrieval + Jakob's fixes</option>
+            <option value="alpine">Kev-gated hybrid RAG · final pipeline</option>
             <option value="amine">Amine · SQL templates + Kev router + 8B claims (before the fixes)</option>
             <option value="jan">Jan · BM25 baseline (8B)</option>
             <option value="ghassen">Ghassen · hybrid + 70B claims</option>
@@ -548,7 +548,7 @@
       </div>
       <div class="pane" id="pane-pipe">
         <div id="pp">
-          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Final pipeline</option><option value="amine">Amine · before the fixes</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan_fields">Jan · on Jakob's DB</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
+          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Kev-gated hybrid RAG (final)</option><option value="amine">Amine · before the fixes</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan_fields">Jan · on Jakob's DB</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
           <div id="why" class="idle"></div>
           <div class="legend"><span><i style="border:3px solid #000"></i><span data-i18n="lgPassed"></span></span><span><i style="border:3px solid var(--red)"></i><span data-i18n="lgLive"></span></span><span><i style="background:#f0ecff;border:1px solid #7b61ff"></i><span data-i18n="lgLlm"></span></span><span id="lgSqlItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i><span data-i18n="lgSql"></span></span><span id="lgIdxItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i>Index / database</span><span id="lgAuxItem"><i style="background:#fff3e0;border:1px solid #e08a00"></i>other open model (embedder, reranker, gate)</span><span class="zoom"><button id="zOut" title="−">−</button><button id="zFit" data-i18n="fit"></button><button id="zIn" title="+">+</button><button id="zFull" title="Full screen">⤢</button></span></div>
           <div id="mm"></div>
@@ -1134,7 +1134,7 @@ function openSource(s) {
 }
 // ---------- diagram
 let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
-const ENGINE_NAME = { alpine:"Final pipeline · Amine's gates + templates, Ghassen's ingestion + retrieval, fixes from Jakob's benchmark", amine:'Amine · SQL templates + Kev router + 8B claims (before the fixes)', jan_fields:"Jan · Kev gate + BM25 on Jakob's DB (8B)", jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
+const ENGINE_NAME = { alpine:"Kev-gated hybrid RAG (final) · Kev gate + SQL product check, SQL templates, Ghassen's ingestion + retrieval, fixes from Jakob's benchmark", amine:'Amine · SQL templates + Kev router + 8B claims (before the fixes)', jan_fields:"Jan · Kev gate + BM25 on Jakob's DB (8B)", jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
   jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Clef gate + hybrid (8B)', jakob_std8b:'Jakob · Standard 8B' };
 // teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
 const REMOTE = new Set(['amine', 'ghassen', 'ghassen8b', 'jan2', 'jan_fields', 'jakob', 'jakob_std8b']);

@@ -22,7 +22,7 @@ diagram](final-pipeline-diagram.pdf), and [the session log](session-log-2026-12-
 
 ## 1. Summary
 
-**Final pipeline (engine `alpine`, commit `ad40700`):** Amine's front end (SQL premise check, Kev router, ask-backs,
+**Final pipeline: Kev-gated hybrid RAG (engine `alpine`, commit `ad40700`):** Amine's front end (SQL premise check, Kev router, ask-backs,
 ~25 SQL templates, statement checks) + Ghassen's ingestion and retrieval as a second search list (weight 2.0) + the
 fixes from Jakob's benchmark, with a Kev-only gate: no keyword lists. Measured (§9, §10): 231 +154.0 / 7 FP, 65 correct
 answers; Jakob's 108 77 / 56 / 33 (outcome / core / strict); products 34/34, 0 FP (D with keyword rules, §9). Config C (§7) was the starting point of
