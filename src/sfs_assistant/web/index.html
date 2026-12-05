@@ -347,6 +347,29 @@
   .viewer iframe { flex:1; border:1px solid #c8c8c8; width:100%; height:100%; background:#fff; }
   .viewer img { max-width:100%; max-height:100%; margin:auto; object-fit:contain; background:#fff; border:1px solid #c8c8c8; }
   .viewer .empty { margin:auto; padding:30px; text-align:center; max-width:340px; }
+  /* PDF reader (pdf.js): one calm page column, the cited page marked */
+  .viewer.pdfv { padding:0; flex-direction:column; background:var(--paper); }
+  .pdfbar { flex:none; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:8px 20px 10px; border-bottom:1px solid var(--line); font-size:13px; }
+  .pdfbar .grp { display:inline-flex; align-items:stretch; border:2px solid var(--ink); height:32px; }
+  .pdfbar .grp > * + * { border-left:2px solid var(--ink); }
+  .pdfbar .grp button { min-width:32px; padding:0 8px; font-family:var(--f-bold); font-weight:700; font-size:14px; line-height:1; }
+  .pdfbar .grp button:disabled { opacity:.3; cursor:default; }
+  @media (hover:hover) { .pdfbar .grp button:not(:disabled):hover { background:var(--ink); color:#fff; } }
+  .pdfbar .pgno { display:inline-flex; align-items:center; gap:5px; padding:0 9px; font-variant-numeric:tabular-nums; color:var(--sub); white-space:nowrap; }
+  .pdfbar .pgno input { width:3.4em; border:0; border-bottom:2px solid var(--line); background:transparent; text-align:right; font:inherit; font-family:var(--f-bold); font-weight:700; color:var(--ink); padding:2px 0; outline:0; }
+  .pdfbar .pgno input:focus { border-bottom-color:var(--red); }
+  .pdfbar .zl { min-width:62px !important; font-size:12.5px !important; font-variant-numeric:tabular-nums; }
+  .pdfbar .cit { font-family:var(--f-bold); font-weight:700; font-size:12.5px; color:var(--red); text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
+  .pdfbar .grow { flex:1; }
+  .pdfbar .icon-act { color:var(--ink); }
+  .pdfpages { position:relative; flex:1; min-height:0; overflow:auto; background:var(--mist); padding:22px 20px 40px; --pw:600px; overscroll-behavior:contain; }
+  .pg { position:relative; width:var(--pw); margin:0 auto 18px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.10), 0 10px 30px rgba(0,0,0,.08); }
+  .pg canvas { position:absolute; inset:0; width:100%; height:100%; display:block; animation:fadein .25s var(--ease) both; }
+  @keyframes fadein { from { opacity:0; } to { opacity:1; } }
+  .pg .no { position:absolute; right:0; bottom:-17px; font-size:11px; color:var(--mute); font-variant-numeric:tabular-nums; }
+  .pg.cited { outline:3px solid var(--red); outline-offset:5px; }
+  .pg .tag { position:absolute; left:-5px; top:-5px; transform:translateY(-100%); background:var(--red); color:#fff; font-family:var(--f-bold); font-weight:700; font-size:11px; letter-spacing:.04em; text-transform:uppercase; padding:3px 8px; z-index:1; }
+  .pdfload { display:flex; align-items:center; justify-content:center; gap:10px; height:100%; color:var(--sub); font-size:14px; }
   #pp { flex:1; overflow:auto; padding:18px 20px; background:var(--mist); }
   .dtitle { font-family:var(--f-bold); font-weight:700; font-size:13px; margin:0 0 8px; }
   #why { font-size:14px; line-height:1.5; padding:10px 12px; background:#fff; border-left:4px solid var(--ink); margin-bottom:12px; }
@@ -403,6 +426,8 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="5"/><rect x="14" y="16" width="7" height="5"/><rect x="3" y="16" width="7" height="5"/><path d="M6.5 8v8M10 18.5h4M6.5 12h8a3 3 0 0 1 3 3v1"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H3v-9h18v9h-3"/><rect x="6" y="14" width="12" height="7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M6.5 9.5L12 15l5.5-5.5M4 20h16"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12"/><path d="M5 15H4V4h11v1"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></symbol>
@@ -758,7 +783,7 @@ const CLASSDEF = {
 const MORE = {
   de: {
     more:'Mehr', engineLbl:'Engine',
-    camTitle:'Foto vom Etikett oder Datenblatt: Produkt erkennen', lbTitle:'Etikett lesen', lbReading:'Lese Etikett (OCR) …', lbFound:'Erkannt', lbNone:'Kein SFS-Produkt auf dem Foto erkannt. Bitte Produktnummer eintippen oder näher fotografieren.', lbText:'Erkannter Text', lbViaArt:'über Art.-Nr.', lbViaCode:'Produktcode erkannt', lbOwn:'Eigene Frage', lbSave:'Foto zu Notizen', lbWord:'Etikett', lbSaved:'In Notizen gespeichert', lbRemove:'Foto entfernen', lbNoneShort:'Kein SFS-Produkt erkannt', lbPick:'Mehrere Produkte auf dem Foto: beim richtigen auf „Eigene Frage“ tippen', lbAskPh:'Frage zum Produkt auf dem Foto … (optional)', lbQs:p => [`Für welchen Untergrund ist die ${p} geeignet?`, `Welche Längen gibt es von der ${p}?`], 
+    camTitle:'Foto vom Etikett oder Datenblatt: Produkt erkennen', lbTitle:'Etikett lesen', lbReading:'Lese Etikett (OCR) …', lbFound:'Erkannt', lbNone:'Kein SFS-Produkt auf dem Foto erkannt. Bitte Produktnummer eintippen oder näher fotografieren.', lbText:'Erkannter Text', lbViaArt:'über Art.-Nr.', lbViaCode:'Produktcode erkannt', lbOwn:'Eigene Frage', lbSave:'Foto zu Notizen', lbWord:'Etikett', lbSaved:'In Notizen gespeichert', lbRemove:'Foto entfernen', lbNoneShort:'Kein SFS-Produkt erkannt', lbPick:'Mehrere Produkte auf dem Foto: beim richtigen auf „Eigene Frage“ tippen', lbAskPh:'Frage zum Produkt auf dem Foto … (optional)', pdfPrint:'Drucken', pdfDownload:'Herunterladen', pdfCited:'Zitierte Seite', pdfPrev:'Vorherige Seite', pdfNext:'Nächste Seite', pdfZoomIn:'Vergrössern', pdfZoomOut:'Verkleinern', pdfFit:'Breite', pdfLoading:'PDF wird geladen …', pdfToCited:'Zur zitierten Seite', lbQs:p => [`Für welchen Untergrund ist die ${p} geeignet?`, `Welche Längen gibt es von der ${p}?`], 
     outdoor:'☀ Draussen', outdoorTitle:'Draussen-Modus: schwarz auf weiss, grosse Schrift und Tasten (Sonne, Handschuhe)', asOf:'Stand', sites:'Baustellen', siteWord:'Baustelle', newSiteTitle:'Neue Baustelle anlegen', newSite:'+ Neue Baustelle', sitePh:'Name, z. B. Basel Messeplatz, Halle 3',
     create:'Anlegen', cancel:'Abbrechen', general:'Allgemein', counts:(q, n) => `${q} ${q === 1 ? 'Frage' : 'Fragen'} · ${n} ${n === 1 ? 'Notiz' : 'Notizen'}`,
     localNote:'Baustellen, Chats, Notizen und Fotos bleiben nur in diesem Browser.', tabChat:'Chat', tabNotes:n => `Notizen & Fotos (${n})`,
@@ -776,7 +801,7 @@ const MORE = {
   },
   en: {
     more:'More', engineLbl:'Engine',
-    camTitle:'Photo of a label or product sheet: recognise the product', lbTitle:'Reading label', lbReading:'Reading the label (OCR) …', lbFound:'Recognised', lbNone:'No SFS product recognised in the photo. Please type the product number or take a closer photo.', lbText:'Recognised text', lbViaArt:'via art. no.', lbViaCode:'product code recognised', lbOwn:'Own question', lbSave:'Save photo to notes', lbWord:'Label', lbSaved:'Saved to notes', lbRemove:'Remove photo', lbNoneShort:'No SFS product recognised', lbPick:'Several products on the photo: tap “Own question” on the right one', lbAskPh:'Ask about the product on the photo … (optional)', lbQs:p => [`Which substrates is the ${p} suitable for?`, `Which lengths are available for the ${p}?`], 
+    camTitle:'Photo of a label or product sheet: recognise the product', lbTitle:'Reading label', lbReading:'Reading the label (OCR) …', lbFound:'Recognised', lbNone:'No SFS product recognised in the photo. Please type the product number or take a closer photo.', lbText:'Recognised text', lbViaArt:'via art. no.', lbViaCode:'product code recognised', lbOwn:'Own question', lbSave:'Save photo to notes', lbWord:'Label', lbSaved:'Saved to notes', lbRemove:'Remove photo', lbNoneShort:'No SFS product recognised', lbPick:'Several products on the photo: tap “Own question” on the right one', lbAskPh:'Ask about the product on the photo … (optional)', pdfPrint:'Print', pdfDownload:'Download', pdfCited:'Cited page', pdfPrev:'Previous page', pdfNext:'Next page', pdfZoomIn:'Zoom in', pdfZoomOut:'Zoom out', pdfFit:'Fit', pdfLoading:'Loading PDF …', pdfToCited:'Go to cited page', lbQs:p => [`Which substrates is the ${p} suitable for?`, `Which lengths are available for the ${p}?`], 
     outdoor:'☀ Outdoor', outdoorTitle:'Outdoor mode: black on white, large type and buttons (sunlight, gloves)', asOf:'as of', sites:'Job sites', siteWord:'Job site', newSiteTitle:'Create a job site', newSite:'+ New job site', sitePh:'Name, e.g. Basel Messeplatz, hall 3',
     create:'Create', cancel:'Cancel', general:'General', counts:(q, n) => `${q} ${q === 1 ? 'question' : 'questions'} · ${n} ${n === 1 ? 'note' : 'notes'}`,
     localNote:'Job sites, chats, notes and photos stay in this browser only.', tabChat:'Chat', tabNotes:n => `Notes & photos (${n})`,
@@ -794,7 +819,7 @@ const MORE = {
   },
   fr: {
     more:'Plus', engineLbl:'Moteur',
-    camTitle:'Photo d’une étiquette ou d’une fiche : reconnaître le produit', lbTitle:'Lecture de l’étiquette', lbReading:'Lecture de l’étiquette (OCR) …', lbFound:'Reconnu', lbNone:'Aucun produit SFS reconnu sur la photo. Saisissez la référence ou rapprochez-vous.', lbText:'Texte reconnu', lbViaArt:'via n° d’article', lbViaCode:'code produit reconnu', lbOwn:'Ma question', lbSave:'Photo dans les notes', lbWord:'Étiquette', lbSaved:'Enregistré dans les notes', lbRemove:'Retirer la photo', lbNoneShort:'Aucun produit SFS reconnu', lbPick:'Plusieurs produits sur la photo : touchez « Ma question » sur le bon', lbAskPh:'Question sur le produit de la photo … (facultatif)', lbQs:p => [`Pour quel support la ${p} convient-elle ?`, `Quelles longueurs existent pour la ${p} ?`], 
+    camTitle:'Photo d’une étiquette ou d’une fiche : reconnaître le produit', lbTitle:'Lecture de l’étiquette', lbReading:'Lecture de l’étiquette (OCR) …', lbFound:'Reconnu', lbNone:'Aucun produit SFS reconnu sur la photo. Saisissez la référence ou rapprochez-vous.', lbText:'Texte reconnu', lbViaArt:'via n° d’article', lbViaCode:'code produit reconnu', lbOwn:'Ma question', lbSave:'Photo dans les notes', lbWord:'Étiquette', lbSaved:'Enregistré dans les notes', lbRemove:'Retirer la photo', lbNoneShort:'Aucun produit SFS reconnu', lbPick:'Plusieurs produits sur la photo : touchez « Ma question » sur le bon', lbAskPh:'Question sur le produit de la photo … (facultatif)', pdfPrint:'Imprimer', pdfDownload:'Télécharger', pdfCited:'Page citée', pdfPrev:'Page précédente', pdfNext:'Page suivante', pdfZoomIn:'Agrandir', pdfZoomOut:'Réduire', pdfFit:'Largeur', pdfLoading:'Chargement du PDF …', pdfToCited:'Aller à la page citée', lbQs:p => [`Pour quel support la ${p} convient-elle ?`, `Quelles longueurs existent pour la ${p} ?`], 
     outdoor:'☀ Extérieur', outdoorTitle:'Mode extérieur : noir sur blanc, grands caractères et boutons (soleil, gants)', asOf:'version du', sites:'Chantiers', siteWord:'Chantier', newSiteTitle:'Créer un chantier', newSite:'+ Nouveau chantier', sitePh:'Nom, p. ex. Basel Messeplatz, halle 3',
     create:'Créer', cancel:'Annuler', general:'Général', counts:(q, n) => `${q} question${q === 1 ? '' : 's'} · ${n} note${n === 1 ? '' : 's'}`,
     localNote:'Chantiers, discussions, notes et photos restent uniquement dans ce navigateur.', tabChat:'Chat', tabNotes:n => `Notes et photos (${n})`,
@@ -812,7 +837,7 @@ const MORE = {
   },
   it: {
     more:'Altro', engineLbl:'Motore',
-    camTitle:'Foto di un’etichetta o scheda: riconoscere il prodotto', lbTitle:'Lettura etichetta', lbReading:'Lettura dell’etichetta (OCR) …', lbFound:'Riconosciuto', lbNone:'Nessun prodotto SFS riconosciuto nella foto. Digita il codice o scatta più da vicino.', lbText:'Testo riconosciuto', lbViaArt:'tramite n. articolo', lbViaCode:'codice prodotto riconosciuto', lbOwn:'Domanda libera', lbSave:'Foto nelle note', lbWord:'Etichetta', lbSaved:'Salvato nelle note', lbRemove:'Rimuovi foto', lbNoneShort:'Nessun prodotto SFS riconosciuto', lbPick:'Più prodotti nella foto: tocca «Domanda libera» su quello giusto', lbAskPh:'Domanda sul prodotto nella foto … (facoltativa)', lbQs:p => [`Per quale supporto è adatta la ${p}?`, `Quali lunghezze esistono per la ${p}?`], 
+    camTitle:'Foto di un’etichetta o scheda: riconoscere il prodotto', lbTitle:'Lettura etichetta', lbReading:'Lettura dell’etichetta (OCR) …', lbFound:'Riconosciuto', lbNone:'Nessun prodotto SFS riconosciuto nella foto. Digita il codice o scatta più da vicino.', lbText:'Testo riconosciuto', lbViaArt:'tramite n. articolo', lbViaCode:'codice prodotto riconosciuto', lbOwn:'Domanda libera', lbSave:'Foto nelle note', lbWord:'Etichetta', lbSaved:'Salvato nelle note', lbRemove:'Rimuovi foto', lbNoneShort:'Nessun prodotto SFS riconosciuto', lbPick:'Più prodotti nella foto: tocca «Domanda libera» su quello giusto', lbAskPh:'Domanda sul prodotto nella foto … (facoltativa)', pdfPrint:'Stampa', pdfDownload:'Scarica', pdfCited:'Pagina citata', pdfPrev:'Pagina precedente', pdfNext:'Pagina successiva', pdfZoomIn:'Ingrandisci', pdfZoomOut:'Riduci', pdfFit:'Larghezza', pdfLoading:'Caricamento PDF …', pdfToCited:'Vai alla pagina citata', lbQs:p => [`Per quale supporto è adatta la ${p}?`, `Quali lunghezze esistono per la ${p}?`], 
     outdoor:'☀ Esterno', outdoorTitle:'Modalità esterni: nero su bianco, testo e pulsanti grandi (sole, guanti)', asOf:'versione del', sites:'Cantieri', siteWord:'Cantiere', newSiteTitle:'Crea un cantiere', newSite:'+ Nuovo cantiere', sitePh:'Nome, es. Basel Messeplatz, capannone 3',
     create:'Crea', cancel:'Annulla', general:'Generale', counts:(q, n) => `${q} domand${q === 1 ? 'a' : 'e'} · ${n} not${n === 1 ? 'a' : 'e'}`,
     localNote:'Cantieri, chat, note e foto restano solo in questo browser.', tabChat:'Chat', tabNotes:n => `Note e foto (${n})`,
@@ -895,20 +920,118 @@ function kindOf(path) {
 function docUrl(s) { return '/doc?path=' + encodeURIComponent(s.path) + (kindOf(s.path) === 'pdf' && s.page_pdf ? '#page=' + s.page_pdf : ''); }
 // show a document page or a picture in the side panel (phones: new tab)
 function openViewer(url, kind, title, meta) {
-  if ((narrow() && !url.startsWith('data:')) || kind === 'doc') { window.open(url, '_blank', 'noopener'); return; }
+  if ((narrow() && kind !== 'pdf' && !url.startsWith('data:')) || kind === 'doc') { window.open(url, '_blank', 'noopener'); return; }
+  if (pdfDoc) { pdfDoc.destroy(); pdfDoc = null; } pdfTok = null;
   const pane = $('#pane-src'); pane.replaceChildren();
   const head = el('div', 'shead'), l = el('div', 'l');
   l.append(el('b', null, title), el('small', null, meta || ''));
   head.append(l);
-  if (!url.startsWith('data:')) {
+  if (!url.startsWith('data:') && kind !== 'pdf') {
     const ext = el('a', 'btn sm dark'); ext.href = url; ext.target = '_blank'; ext.rel = 'noopener'; ext.title = T().newTabTitle; ext.textContent = T().newTab;
     head.append(ext);
   }
   const v = el('div', 'viewer');
-  if (kind === 'pdf') { const f = document.createElement('iframe'); f.src = url; f.title = title; v.append(f); }  // fresh iframe so #page always jumps
-  else { const im = document.createElement('img'); im.src = url; im.alt = title; v.append(im); }
+  if (kind !== 'pdf') { const im = document.createElement('img'); im.src = url; im.alt = title; v.append(im); }
   pane.append(head, v);
   openPanel('src');
+  if (kind === 'pdf') showPdf(v, url, title);
+}
+
+// ---------- PDF reader: pdf.js 6 (Apache-2.0, vendor/pdfjs, works offline); pages are drawn only near the screen
+let pdfjsP = null, pdfDoc = null, pdfTok = null;
+const loadPdfjs = () => pdfjsP || (pdfjsP = import('/vendor/pdfjs/pdf.min.js').then(m => { m.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js'; return m; }).catch(e => { pdfjsP = null; throw e; }));
+function printPdf(url) {   // the original file in a hidden frame, so the print is the real document
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { window.open(url, '_blank', 'noopener'); } setTimeout(() => f.remove(), 120000); };
+  f.src = url; document.body.append(f);
+}
+async function showPdf(v, url, title) {
+  const tok = pdfTok = {}, base = url.split('#')[0], want = +((url.split('#')[1] || '').match(/page=(\d+)/) || [])[1] || 1;
+  const file = decodeURIComponent((base.match(/path=([^&]+)/) || [])[1] || 'document.pdf').split('/').pop();
+  v.classList.add('pdfv');
+  const bar = el('div', 'pdfbar'), sc = el('div', 'pdfpages'), load = el('div', 'pdfload');
+  load.append(el('span', 'spin'), document.createTextNode(T().pdfLoading)); sc.append(load);
+  const btn = (txt, title, cls) => { const b = el('button', cls || null, txt); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); return b; };
+  const icon = (tag, name, title) => { const b = el(tag, 'icon-act'); b.title = title; b.setAttribute('aria-label', title); b.innerHTML = `<svg class="i"><use href="#i-${name}"/></svg>`; if (tag === 'button') b.type = 'button'; return b; };
+  const prev = btn('‹', T().pdfPrev), next = btn('›', T().pdfNext), pgno = el('span', 'pgno'), inp = el('input'), tot = el('span');
+  inp.inputMode = 'numeric'; inp.setAttribute('aria-label', T().page); pgno.append(inp, tot);
+  const nav = el('div', 'grp'); nav.append(prev, pgno, next);
+  const zo = btn('−', T().pdfZoomOut), zl = btn(T().pdfFit, T().pdfFit, 'zl'), zi = btn('+', T().pdfZoomIn), zg = el('div', 'grp'); zg.append(zo, zl, zi);
+  const cit = el('button', 'cit', T().pdfCited + ' ' + want); cit.type = 'button'; cit.title = T().pdfToCited;
+  const pr = icon('button', 'print', T().pdfPrint), dl = icon('a', 'down', T().pdfDownload), nt = icon('a', 'ext', T().newTabTitle);
+  dl.href = base; dl.download = file; nt.href = url; nt.target = '_blank'; nt.rel = 'noopener';
+  pr.onclick = () => printPdf(base);
+  bar.append(nav, zg, cit, el('span', 'grow'), pr, dl, nt);
+  v.append(bar, sc);
+  let lib, doc;
+  try { lib = await loadPdfjs(); doc = await lib.getDocument({ url: base, standardFontDataUrl: '/vendor/pdfjs/standard_fonts/', wasmUrl: '/vendor/pdfjs/wasm/', iccUrl: '/vendor/pdfjs/iccs/' }).promise; }
+  catch (e) {   // fall back to the browser's own reader
+    if (pdfTok !== tok) return;
+    sc.replaceChildren(); const f = document.createElement('iframe'); f.src = url; f.title = title; f.style.cssText = 'width:100%;height:100%;border:0;background:#fff'; sc.style.padding = '0'; sc.append(f); return;
+  }
+  if (pdfTok !== tok) { doc.destroy(); return; }
+  pdfDoc = doc;
+  const N = doc.numPages, cited = Math.min(Math.max(want, 1), N);
+  if (want > N) cit.hidden = true;
+  tot.textContent = '/ ' + N;
+  const p0 = (await doc.getPage(cited)).getViewport({ scale: 1 });
+  if (pdfTok !== tok) return;
+  sc.replaceChildren();
+  const ZS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3]; let zoom = 1, fitW = 0, cur = cited, pin = cited;   // pin: keep this page at the top while page sizes settle
+  const width = () => Math.round(fitW * zoom);
+  const slots = [];
+  for (let n = 1; n <= N; n++) {
+    const d = el('div', 'pg'); d.dataset.n = n; d.style.aspectRatio = `${p0.width} / ${p0.height}`; d.append(el('span', 'no', String(n)));
+    if (n === cited && want <= N) { d.classList.add('cited'); d.append(el('span', 'tag', T().pdfCited)); }
+    sc.append(d); slots.push({ n, d, real: false, drawn: 0, task: null });
+  }
+  const measure = () => { fitW = Math.max(220, Math.min(sc.clientWidth - 40, 1100)); sc.style.setProperty('--pw', width() + 'px'); };
+  const vis = new Set();
+  async function draw(s) {
+    const w = s.d.clientWidth; if (!w || s.drawn === w || s.task || !vis.has(s)) return;
+    const page = await doc.getPage(s.n); if (pdfTok !== tok || !vis.has(s)) return;
+    const vp1 = page.getViewport({ scale: 1 });
+    if (!s.real) {   // the real page size; keep the reading position if a page above the screen changes height
+      const h0 = s.d.offsetHeight; s.d.style.aspectRatio = `${vp1.width} / ${vp1.height}`; s.real = true;
+      const dh = s.d.offsetHeight - h0;
+      if (pin) sc.scrollTop = topOf(pin); else if (dh && s.d.offsetTop + h0 <= sc.scrollTop + 4) sc.scrollTop += dh;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), vp = page.getViewport({ scale: (s.d.clientWidth / vp1.width) * dpr });
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    s.task = page.render({ canvas: c, canvasContext: c.getContext('2d'), viewport: vp });
+    try { await s.task.promise; } catch { s.task = null; return; }
+    s.task = null; if (pdfTok !== tok || !vis.has(s)) return;   // scrolled away meanwhile
+    s.d.querySelector('canvas')?.remove(); s.d.prepend(c); s.drawn = s.d.clientWidth;
+    if (s.drawn !== w) draw(s);
+  }
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const s = slots[+e.target.dataset.n - 1];
+    if (e.isIntersecting) { vis.add(s); draw(s); }
+    else { vis.delete(s); if (s.task) { s.task.cancel(); s.task = null; } s.d.querySelector('canvas')?.remove(); s.drawn = 0; }
+  }), { root: sc, rootMargin: '900px 0px' });
+  const sync = () => { inp.value = cur; prev.disabled = cur <= 1; next.disabled = cur >= N; zl.textContent = zoom === 1 ? T().pdfFit : Math.round(zoom * 100) + ' %'; zo.disabled = zoom === ZS[0]; zi.disabled = zoom === ZS[ZS.length - 1]; };
+  const topOf = n => slots[n - 1].d.offsetTop - 22 - (n === cited ? 26 : 0);
+  const go = (n, smooth) => { n = Math.min(Math.max(1, n), N); cur = n; pin = smooth ? null : n; sync(); sc.scrollTo({ top: topOf(n), behavior: smooth ? 'smooth' : 'auto' }); };
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev => sc.addEventListener(ev, () => { pin = null; }, { passive: true }));
+  let raf = 0;
+  sc.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0;
+    const y = sc.scrollTop + sc.clientHeight * 0.35; let lo = 0, hi = N - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (slots[mid].d.offsetTop <= y) lo = mid; else hi = mid - 1; }
+    if (cur !== lo + 1) { cur = lo + 1; sync(); } }); });
+  const rezoom = z => { const keep = cur, off = sc.scrollTop - slots[keep - 1].d.offsetTop, h = slots[keep - 1].d.offsetHeight || 1;
+    zoom = z; measure(); sc.scrollTop = pin ? topOf(pin) : slots[keep - 1].d.offsetTop + off * (slots[keep - 1].d.offsetHeight / h); sync(); vis.forEach(draw); };
+  prev.onclick = () => go(cur - 1, true); next.onclick = () => go(cur + 1, true);
+  inp.onchange = () => { const n = parseInt(inp.value, 10); if (n) go(n, false); else sync(); };
+  inp.onfocus = () => inp.select();
+  zo.onclick = () => rezoom(ZS[Math.max(0, ZS.indexOf(zoom) - 1)]); zi.onclick = () => rezoom(ZS[Math.min(ZS.length - 1, ZS.indexOf(zoom) + 1)]); zl.onclick = () => rezoom(1);
+  cit.onclick = () => go(cited, true);
+  sc.addEventListener('keydown', e => { if (e.target === inp) return; if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(cur + 1, true); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1, true); } });
+  sc.tabIndex = 0;
+  let rt = 0; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (pdfTok !== tok) { ro.disconnect(); return; } const w = fitW; measure(); if (fitW !== w) rezoom(zoom); }, 120); });
+  measure(); sync();
+  slots.forEach(s => io.observe(s.d));
+  go(cited, false);
+  ro.observe(sc);
 }
 function openSource(s) {
   if (!s || !s.path) return;
