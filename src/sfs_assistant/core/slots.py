@@ -54,7 +54,8 @@ _BUILDUP = re.compile(
     r"|\b(?:bei|at|à|con|with|avec|mit)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$"  # "mit": loop round 52
     # "Welche Schraube für Stahltrapez 0,88 mm, isotak, 240 mm?": a bare thickness after a comma closing the
     # question (loop round 70); 40 mm and more, so a deck or board thickness is not taken
-    r"|,\s*(\d{3}|[4-9]\d)\s*mm\s*[?!.]*\s*$"
+    # (not the decimal comma of "bac acier de 0,75 mm ?", read as CL 75 mm, fresh v3)
+    r"|(?<!\d),\s*(\d{3}|[4-9]\d)\s*mm\s*[?!.]*\s*$"
     # "Welche Länge FI-R-20n für 95 mm?": a length asked FOR a thickness closing the question (loop round 41 refused)
     r"|(?:welche länge|what length|which length|quelle longueur|quale lunghezza)\b.{0,40}?"
     r"\b(?:für|for|pour|per)\s+(\d{2,3})\s*mm\s*[?!.]*\s*$",

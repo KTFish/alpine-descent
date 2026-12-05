@@ -1,7 +1,18 @@
-"""Steel deck sheet thickness: "Welche Schraube nehm ich für Trapezblech 0,5 mm?" listed all 11 steel-deck fasteners
-of the system overview (fresh questions, 5 Dec), but the product sheets give a minimum deck thickness per fastener
-(0.5 mm only for BS-S-6,1; 0.6-1.5 mm for the others). Filters product_application (Steel) by that minimum and names
-the fasteners left out. SQL only; Sika private-label sheets excluded.
+"""Substrate limits from the product sheets: a "which fastener" question that carries a constraint on the substrate.
+
+The system overview lists every fastener per substrate. Answering a constrained question with that list was the one
+false positive the fresh questions found (5 Dec): "Welche Schraube nehm ich für Trapezblech 0,5 mm?" listed all 11
+steel-deck fasteners, although only BS-S-6,1 allows 0.5 mm. Batch 3 showed the same for "Holz mit nur 15 mm Schalung"
+(every timber sheet: min. 18 mm), "Beton C8/10" (min. C12/15), "40 mm Betonplatte" (min. 40-60 mm), stainless-only
+questions and an aluminium deck (no sheet lists aluminium).
+
+product_application (one row per sheet and substrate) is filtered by the stated value:
+- steel deck thickness: min. <= t; the max. is quoted, not filtered ("max. 2×1.25 mm" is two overlapping sheets)
+- timber board thickness, concrete slab thickness: min. <= t
+- concrete grade C a/b: the sheet's min. grade <= a
+- stainless (Edelstahl, inox, A2/A4): codes with "-S-" (BS-S-4,8, IR2-S-4,8, DT-S-4,8, IW-S-5,0, LBS-S-8,0)
+Sheets without a readable value are listed apart ("no minimum given"), never counted as allowed. SQL only; Sika
+private-label sheets excluded.
 """
 
 from __future__ import annotations
@@ -13,31 +24,64 @@ from ..retrieval import facts
 from .base import Draft
 from .template import _cite, _row_evidence
 
-_DECK = re.compile(r"trapez|stahlblech|stahlprofil|blech|steel deck|steel sheet|deck|tôle|bac acier|lamiera|grecata", re.I)
-_THICK = re.compile(r"(?<![\d.,])([0-2][.,]\d{1,2})\s*mm", re.I)
-_MIN = re.compile(r"min\.?\s*(\d+(?:[.,]\d+)?)\s*mm", re.I)
+_ALU = re.compile(r"alu(?:minium|minum|minio)?(?![a-z])|alluminio", re.I)
+_STEEL = re.compile(r"trapez|(?<!edel)stahl|(?<!stainless )(?<!stainless-)steel|tôle|bac acier|lamiera|grecata|(?<![a-z])blech", re.I)
+# not OSB: whether the sheets' "timber" covers OSB boards is not documented
+_TIMBER = re.compile(r"holz|timber|wood|bois|legno|schalung", re.I)
+_CONCRETE = re.compile(r"beton|concrete|béton|calcestruzzo", re.I)
+_AERATED = re.compile(r"porenbeton|gasbeton|aerated|cellulaire|cellulare|ytong", re.I)
+_STAINLESS = re.compile(r"edelstahl|stainless|inox|(?<![\w-])A[24](?![\w-])", re.I)
+_INSUL = re.compile(r"dämm|insul|isol|aufbau|build|klemm|clamp|serrage|serraggio|(?<![a-z])cl(?![a-z])", re.I)
+_SLAB = re.compile(r"platte|decke|slab|dalle|soletta|dick|thick|stark|stärke|épais|spess", re.I)
+# a sleeve, plate, tool or bit question is not a "which fastener" question ("Gibt es Edelstahl-Tüllen für Holz?")
+_NOT_FASTENER = re.compile(r"tülle|sleeve|douille|boccol|hülse|teller|plate|plaquette|rondelle|piastr|rondell|bit|"
+                           r"bohrer|drill|foret|punta|werkzeug|tool|outil|utensil|setzger|gerät", re.I)
+# a "which fastener" question; "La vite va bene per lamiera da 1 mm?" means one unnamed screw: ask which (C49 SY-165)
+_WHICH = re.compile(r"welche|which|what|was für|quel(?:le)?s?(?![a-z])|qual[ei]?(?![a-z])|wofür|womit|"
+                    r"gibt es (?:eine|einen)? ?(?:schraube|befestiger)", re.I)
+_MM = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,]\d{1,2})?)\s*mm", re.I)
+_GRADE = re.compile(r"(?<![A-Za-z])C\s?(\d{1,2})\s?/\s?(\d{1,2})(?!\d)")
+_MIN = re.compile(r"min\.?\s*(?:C\s?)?(\d+(?:[.,]\d+)?)", re.I)
 
+SUB = {"Steel": {"de": "Stahltrapezblech", "en": "steel deck", "fr": "bac acier", "it": "lamiera grecata"},
+       "Timber": {"de": "Holz", "en": "timber", "fr": "bois", "it": "legno"},
+       "Structural concrete": {"de": "Beton", "en": "concrete", "fr": "béton", "it": "calcestruzzo"}}
+INOX = {"de": " in Edelstahl", "en": " in stainless steel", "fr": " en inox", "it": " in acciaio inox"}
+WHAT = {"thick": {"de": "Dicke", "en": "thickness", "fr": "épaisseur", "it": "spessore"},
+        "grade": {"de": "Betonqualität", "en": "concrete grade", "fr": "classe de béton", "it": "classe di calcestruzzo"}}
 T_OK = {
-    "de": "Für Stahltrapezblech {t} mm erlauben laut Produktdatenblättern (Mindestblechdicke): {lst}",
-    "en": "For a {t} mm steel deck, the product sheets allow (minimum deck thickness): {lst}",
-    "fr": "Pour un bac acier de {t} mm, les fiches produit autorisent (épaisseur minimale) : {lst}",
-    "it": "Per lamiera grecata da {t} mm le schede prodotto ammettono (spessore minimo): {lst}",
+    "de": "Für {sub}{v}{inox} erlauben laut Produktdatenblättern: {lst}",
+    "en": "For {sub}{v}{inox}, the product sheets allow: {lst}",
+    "fr": "Pour {sub}{v}{inox}, les fiches produit autorisent : {lst}",
+    "it": "Per {sub}{v}{inox} le schede prodotto ammettono: {lst}",
 }
 T_NO = {
-    "de": "Mehr Blechdicke verlangen: {lst}",
-    "en": "These need a thicker deck: {lst}",
-    "fr": "Exigent une tôle plus épaisse : {lst}",
-    "it": "Richiedono una lamiera più spessa: {lst}",
+    "de": "Nicht ausreichend laut Produktdatenblatt: {lst}",
+    "en": "Not sufficient per their product sheets: {lst}",
+    "fr": "Insuffisant selon leur fiche produit : {lst}",
+    "it": "Non sufficiente secondo la scheda prodotto: {lst}",
 }
 T_NONE = {
-    "de": "Für Stahltrapezblech {t} mm ist in den Produktdatenblättern kein Befestiger freigegeben; die geringste "
-    "dokumentierte Mindestblechdicke ist {m} mm ({lst})",
-    "en": "No fastener is documented for a {t} mm steel deck; the lowest documented minimum deck thickness is {m} mm "
-    "({lst})",
-    "fr": "Aucune fixation n'est documentée pour un bac acier de {t} mm ; l'épaisseur minimale documentée la plus "
-    "faible est {m} mm ({lst})",
-    "it": "Nessun fissaggio è documentato per lamiera da {t} mm; lo spessore minimo documentato più basso è {m} mm "
-    "({lst})",
+    "de": "Für {sub}{v}{inox} ist in den Produktdatenblättern kein Befestiger dokumentiert. Die Datenblätter verlangen: {lst}",
+    "en": "No fastener is documented for {sub}{v}{inox}. The product sheets require: {lst}",
+    "fr": "Aucune fixation n'est documentée pour {sub}{v}{inox}. Les fiches produit exigent : {lst}",
+    "it": "Nessun fissaggio è documentato per {sub}{v}{inox}. Le schede prodotto richiedono: {lst}",
+}
+T_NOVAL = {
+    "de": "Ohne Angabe zur {w} im Produktdatenblatt: {lst}",
+    "en": "No {w} given in the product sheet: {lst}",
+    "fr": "Sans indication de {w} dans la fiche produit : {lst}",
+    "it": "Senza indicazione di {w} nella scheda prodotto: {lst}",
+}
+NOT_ALU = {
+    "de": "Aluminium-Trapezblech ist in den SFS-Produktdatenblättern nicht als Untergrund aufgeführt; dokumentiert sind "
+    "Stahltrapezblech, Holz, Beton und Porenbeton. Bitte an den SFS Anwendungstechnik-Support wenden.",
+    "en": "Aluminium decks are not listed as a substrate in the SFS product sheets; documented are steel deck, timber, "
+    "concrete and aerated concrete. Please contact SFS technical support.",
+    "fr": "Les bacs aluminium ne figurent pas comme support dans les fiches produit SFS ; sont documentés : bac acier, "
+    "bois, béton et béton cellulaire. Veuillez contacter le support technique SFS.",
+    "it": "La lamiera in alluminio non è indicata come supporto nelle schede prodotto SFS; sono documentati lamiera "
+    "grecata in acciaio, legno, calcestruzzo e calcestruzzo cellulare. Rivolgersi al supporto tecnico SFS.",
 }
 
 
@@ -50,58 +94,102 @@ def _fmt(x: float, lang: Lang) -> str:
     return s if lang == "en" else s.replace(".", ",")
 
 
+def _loc(text: str, lang: Lang) -> str:
+    """The sheet's "min. 0.7 mm" with the reader's decimal comma ("min. 0,7 mm"); C12/15 and 2×1.25 alike."""
+    return text if lang == "en" else re.sub(r"(?<=\d)\.(?=\d)", ",", text)
+
+
+def _substrate(q: str) -> str | None:
+    hits = [s for s, rx in (("Steel", _STEEL), ("Timber", _TIMBER), ("Structural concrete", _CONCRETE)) if rx.search(q)]
+    if _AERATED.search(q) or len(hits) != 1:
+        return None
+    return hits[0]
+
+
 def deck_thickness_answer(question: str, lang: Lang) -> Draft | None:
-    if not _DECK.search(question):
+    q = question
+    if _ALU.search(q) and (_STEEL.search(q) or re.search(r"deck|dach|roof|toit|tetto|tôle|bac", q, re.I)):
+        d = Draft(route="refuse", confidence="Hoch", refusal_category="not_documented")
+        d.sentences.append(NOT_ALU[lang])
+        return d
+    sub = _substrate(q)
+    if sub is None or _NOT_FASTENER.search(q) or not _WHICH.search(q):
         return None
-    ts = [_num(m.group(1)) for m in _THICK.finditer(question)]
-    ts = [t for t in ts if 0.2 <= t <= 2.0]
-    if len(ts) != 1:
+    inox = bool(_STAINLESS.search(q))
+    vals = [_num(m.group(1)) for m in _MM.finditer(q)]
+    t: float | None = None
+    grade: int | None = None
+    if sub == "Steel":
+        vs = [v for v in vals if 0.2 <= v <= 3.0]
+        if len(vs) == 1:
+            t = vs[0]
+    elif not _INSUL.search(q):
+        vs = [v for v in vals if (v <= 60 if sub == "Timber" else 10 <= v <= 300)]
+        if len(vs) == 1 and (sub == "Timber" or _SLAB.search(q)):
+            t = vs[0]
+    if sub == "Structural concrete":
+        g = _GRADE.search(q)
+        grade = int(g.group(1)) if g else None
+    if t is None and grade is None and not inox:
         return None
-    t = ts[0]
+    if (t is not None) and (grade is not None):
+        return None  # two limits at once: not combined here
     rows = [dict(r) for r in facts._q(
         "SELECT a.*, d.title FROM product_application a JOIN docs d ON d.doc_id = a.doc_id "
-        "WHERE a.substrate = 'Steel' AND d.title NOT LIKE '%Sarnafast%' ORDER BY a.family_code")]
-    ok, no = [], []
-    for r in rows:
-        m = _MIN.search(r.get("thickness") or "")
-        if not m:
-            return None  # a sheet without a readable minimum: do not filter on a guess
-        r["_min"] = _num(m.group(1))
-        (ok if r["_min"] <= t + 1e-9 else no).append(r)
+        "WHERE a.substrate = ? AND d.title NOT LIKE '%Sarnafast%' ORDER BY a.family_code", (sub,))]
+    if inox:
+        rows = [r for r in rows if "-S-" in r["family_code"]]
     if not rows:
         return None
+    field = "quality" if grade is not None else "thickness"
+    ok, no, noval = [], [], []
+    for r in rows:
+        raw = r.get(field) or ""
+        mn = _MIN.search(raw)
+        if t is None and grade is None:  # stainless only: every row of the substrate
+            ok.append(r)
+            continue
+        if not mn:
+            noval.append(r)
+            continue
+        r["_min"] = _num(mn.group(1))
+        val = grade if grade is not None else t
+        good = r["_min"] <= val + 1e-9
+        (ok if good else no).append(r)
+
     d = Draft(route="template", confidence="Hoch")
-    d.notes.append("no_buildup_question")
+    if t is not None or grade is not None:
+        d.notes.append("no_buildup_question")
+    v = f" C{grade}/{_GRADE.search(q).group(2)}" if grade is not None else (
+        f" {_fmt(t, lang)} mm" if t is not None else "")
+    fmt = dict(sub=SUB[sub][lang], v=v, inox=INOX[lang] if inox else "")
 
-    cites: list[str] = []
+    constrained = t is not None or grade is not None
 
-    def item(r: dict) -> str:
-        ev = _row_evidence(f"E{len(d.evidence) + 1}", r, "product_application",
-                           f"{r['family_code']} steel deck thickness: {r['thickness']}")
-        d.evidence.append(ev)
-        cites.append(_cite(ev))
-        return f"{r['family_code']} (min. {_fmt(r['_min'], lang)} mm)"  # claim text without citations (whitelist)
+    def group(rs: list[dict], tmpl: str, **kw: str) -> None:
+        if not rs:
+            return
+        n0 = len(d.evidence)
+        for r in rs:
+            d.evidence.append(_row_evidence(f"E{len(d.evidence) + 1}", r, "product_application",
+                                            f"{r['family_code']} {r['substrate']}: quality {r.get('quality')}; "
+                                            f"thickness {r.get('thickness')}; setting depth {r.get('setting_depth')}"))
+        # the sheet's own wording of the limit next to each code ("BS-4,8 (min. 0.7 mm; max. 2×1.25 mm)")
+        lst = "; ".join(f"{r['family_code']} ({_loc((r.get(field) or '').strip(), lang)})"
+                        if constrained and (r.get(field) or "").strip() not in ("", "–") else r["family_code"]
+                        for r in rs)
+        txt = tmpl.format(lst=lst, **kw)
+        ev = d.evidence[n0:]
+        d.sentences.append(f"{txt} {' '.join(dict.fromkeys(_cite(e) for e in ev))}.")
+        d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in ev], quote=" | ".join(e.text for e in ev)))
 
     if ok:
-        txt = T_OK[lang].format(t=_fmt(t, lang), lst="; ".join(item(r) for r in ok))
-        d.sentences.append(f"{txt} {' '.join(dict.fromkeys(cites))}.")
-        d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in d.evidence],
-                              quote=" | ".join(e.text for e in d.evidence)))
-        n0 = len(d.evidence)
-        lst = ", ".join(f"{r['family_code']} ({_fmt(r['_min'], lang)} mm)" for r in no)
-        if no:
-            d.sentences.append(T_NO[lang].format(lst=lst) + ".")
-            for r in no:
-                d.evidence.append(_row_evidence(f"E{len(d.evidence) + 1}", r, "product_application",
-                                                f"{r['family_code']} steel deck thickness: {r['thickness']}"))
-            d.claims.append(Claim(text=T_NO[lang].format(lst=lst), evidence_ids=[e.id for e in d.evidence[n0:]],
-                                  quote=" | ".join(e.text for e in d.evidence[n0:])))
-    else:
-        lo = min(r["_min"] for r in no)
-        best = [r for r in no if r["_min"] == lo]
-        txt = T_NONE[lang].format(t=_fmt(t, lang), m=_fmt(lo, lang), lst=", ".join(item(r) for r in best))
-        d.sentences.append(f"{txt} {' '.join(dict.fromkeys(cites))}.")
-        d.claims.append(Claim(text=txt, evidence_ids=[e.id for e in d.evidence],
-                              quote=" | ".join(e.text for e in d.evidence)))
+        group(ok, T_OK[lang], **fmt)
+        group(no, T_NO[lang])
+    elif no:
+        group(no, T_NONE[lang], **fmt)
         d.refusal_category = "not_documented"
+    else:
+        return None
+    group(noval, T_NOVAL[lang], w=WHAT["grade" if grade is not None else "thick"][lang])
     return d

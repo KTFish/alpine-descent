@@ -173,6 +173,9 @@ def _sheet_info(question: str, sl: Slots, lang: Lang) -> tuple[set[str], Draft] 
     if not m:
         return None
     t = float(next(g for g in m.groups() if g).replace(",", "."))
+    from .deck_thickness import _STAINLESS
+
+    inox = bool(_STAINLESS.search(question))
     ok, no, d = [], [], Draft(route="template", confidence="Hoch")
     allowed: set[str] = set()
     # only the fasteners of the steel selection tables (the answer is about choosing from them)
@@ -183,6 +186,8 @@ def _sheet_info(question: str, sl: Slots, lang: Lang) -> tuple[set[str], Draft] 
         r = dict(r)
         if codes.key(r["family_code"]) not in in_tables:
             continue
+        if inox and "-S-" not in r["family_code"]:
+            continue  # "Quelle vis inox pour bac acier de 0,75 mm ?" listed carbon-steel screws too (fresh v3)
         mm = re.search(r"min\.\s*([\d.,]+)\s*mm", r.get("thickness") or "")
         if not mm:
             continue

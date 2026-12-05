@@ -1133,3 +1133,36 @@ def test_use_with_sleeves_is_a_partner_question():
     from src.sfs_assistant.paths import compat
 
     assert compat._WHICH_GOES.search("Can the IR2-4,8 be used with sleeves?")
+
+
+def test_decimal_comma_is_not_a_buildup():
+    from src.sfs_assistant.core import slots
+
+    assert slots._BUILDUP.search("Quelle vis inox pour bac acier de 0,75 mm ?") is None
+    m = slots._BUILDUP.search("Welche Schraube für Stahltrapez 0,88 mm, isotak, 240 mm?")
+    assert m and "240" in m.groups()
+
+
+def test_substrate_limits():
+    from src.sfs_assistant.paths import deck_thickness as dt
+
+    d = dt.deck_thickness_answer("Welche Befestiger gehen in Beton C8/10?", "de")
+    assert d is not None and d.refusal_category == "not_documented"
+    d = dt.deck_thickness_answer("Which fastener can be set in a 40 mm thick concrete slab?", "en")
+    assert d is not None and "TI-T25-6,3" in d.sentences[0] and "DT-4,8" not in d.sentences[0]
+    d = dt.deck_thickness_answer("Welche Edelstahlschraube für Beton?", "de")
+    assert d is not None and "DT-S-4,8" in d.sentences[0] and "DT-4,8 " not in d.sentences[0]
+    assert dt.deck_thickness_answer("Which fasteners are approved for 0.5 mm aluminium deck?", "en").route == "refuse"
+    assert dt.deck_thickness_answer("Gibt es Edelstahl-Tüllen für Holz?", "de") is None
+    assert dt.deck_thickness_answer("Welche Schraube für 160 mm Dämmung auf Beton?", "de") is None
+
+
+def test_sleeve_material_is_plastic():
+    from src.sfs_assistant.gates import premise
+    from src.sfs_assistant.paths import sleeve_material
+
+    q = "Gibt es Edelstahl-Tüllen für Holz?"
+    d = sleeve_material.sleeve_material_answer(q, premise.check(q), "de")
+    assert d is not None and "RP50n" in d.sentences[0] and "BS-S-4,8" not in d.sentences[0]
+    q = "Welche Tülle für 140 mm auf Stahltrapezblech?"
+    assert sleeve_material.sleeve_material_answer(q, premise.check(q), "de") is None
