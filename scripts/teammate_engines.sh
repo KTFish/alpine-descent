@@ -22,9 +22,13 @@ for port in 8009 8088; do
 done
 
 (cd "$ROOT/wt-ghassen" && uv run --project . python "$SVC/ghassen_service.py" --port 8201 > "$RUNS/ghassen/service.log" 2>&1 &)
+(cd "$ROOT/wt-ghassen" && LLM_NAME=apertus-v1-5-8b uv run --project . python "$SVC/ghassen_service.py" --port 8221 > "$RUNS/ghassen/service-8b.log" 2>&1 &)
 (cd "$ROOT/wt-jan" && uv run --project . python "$SVC/jan_service.py" --port 8202 --corpus ghassen > "$RUNS/jan/service-8202.log" 2>&1 &)
 (cd "$ROOT/wt-jan" && uv run --project . python "$SVC/jan_service.py" --port 8212 --corpus fields > "$RUNS/jan/service-8212.log" 2>&1 &)
-(cd "$RUNS/jakob/kit" && uv run --no-project --python 3.12 python "$SVC/jakob_service.py" --port 8203 > "$RUNS/jakob/service.log" 2>&1 &)
+# Jakob: his released runtime (wt-jakob = origin/jacob_dev/release/clef-hybrid-runtime); Clef worker on the GPU node,
+# paths in wt-jakob/.env (see docs/clef-runtime.md there). jakob_service.py = the older kit-only typed-facts pipeline.
+(cd "$ROOT/wt-jakob" && uv run --project . python "$SVC/jakob_runtime_service.py" --port 8203 --pipeline clef-retry > "$RUNS/jakob/service-clef.log" 2>&1 &)
+(cd "$ROOT/wt-jakob" && uv run --project . python "$SVC/jakob_runtime_service.py" --port 8213 --pipeline baseline > "$RUNS/jakob/service-std8b.log" 2>&1 &)
 
 sleep 20
-for p in 8201 8202 8212 8203; do printf '%s ' "$p"; curl -s -m 3 "http://127.0.0.1:$p/health" | head -c 90; echo; done
+for p in 8201 8221 8202 8212 8203 8213; do printf '%s ' "$p"; curl -s -m 3 "http://127.0.0.1:$p/health" | head -c 90; echo; done

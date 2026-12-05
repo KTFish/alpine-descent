@@ -108,7 +108,8 @@ def main() -> int:
     stem = f"jakob108_{a.engine}{('_' + a.tag) if a.tag else ''}_{datetime.now():%Y%m%d_%H%M%S}"
     pred_path = a.out / f"{stem}.predictions.jsonl"
     mapped = native = unmapped = 0
-    with pred_path.open("w", encoding="utf-8") as f:
+    route_path = a.out / f"{stem}.routes.jsonl"  # engine route per case, kept out of the kit's prediction format
+    with pred_path.open("w", encoding="utf-8") as f, route_path.open("w", encoding="utf-8") as routes:
         for i, q in enumerate(questions, 1):
             t0 = time.perf_counter()
             try:
@@ -138,6 +139,7 @@ def main() -> int:
                        "citations": cites if outcome in ("answer", "sourced_correction") else [],
                        "elapsed_seconds": round(dt, 3)}
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            routes.write(json.dumps({"id": q["id"], "route": r.route if r is not None else "error"}) + "\n")
             print(f"[{i:3}/{len(questions)}] {q['id']:<8} {row['outcome']:<22} cites={len(row['citations'])} {dt:5.1f}s")
     print(f"citations: native {native}, mapped {mapped}, unmappable {unmapped}")
     if a.limit:

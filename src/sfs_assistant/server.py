@@ -31,7 +31,7 @@ app.mount("/vendor", StaticFiles(directory=WEB / "vendor"), name="vendor")  # me
 # selectable in the UI: ours, Jan's first BM25 + Apertus-8B baseline (engines/jan), and the teammates' current
 # pipelines, each served untouched from its own worktree (engines/remote.py, engines/services/)
 ENGINES: dict[str, Callable[..., Result]] = {"alpine": answer, "jan": jan_engine.answer}
-ENGINES.update({name: remote.engine(name) for name in ("ghassen", "jan2", "jakob")})
+ENGINES.update({name: remote.engine(name) for name in ("ghassen", "ghassen8b", "jan2", "jakob", "jakob_std8b")})
 jan_engine.warm()  # load his BM25 chunk cache in the background
 images.library()  # index the SFS picture library once (file names only)
 threading.Thread(target=label.warm, daemon=True).start()  # load the OCR models in the background

@@ -57,6 +57,8 @@ def score(item: dict, res) -> tuple[str, bool]:
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default="../data/derived/bench/product_questions.jsonl")
     ap.add_argument("--out", default="../data/derived/bench/product_questions_result.jsonl")

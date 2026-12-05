@@ -9,7 +9,8 @@ Service contract: GET /health -> {"ok": true, "engine", "config"}; POST /answer 
 page_pdf, path}], "passage_ids": [int], "trace": [{stage, ms, info}]}. `passage_ids` is filled only by engines that
 retrieve from Jakob's benchmark database (fields-repaired.sqlite), so his scorer can grade their citations natively.
 
-Ports (override with SFS_ENGINE_<NAME>_URL): ghassen 8201, jan 8202, jakob 8203, jan_fields 8212.
+Ports (override with SFS_ENGINE_<NAME>_URL): ghassen 8201, jan2 8202, jakob 8203 (Clef runtime), jan_fields 8212,
+jakob_std8b 8213 (his Standard 8B baseline).
 """
 
 from __future__ import annotations
@@ -26,11 +27,13 @@ from typing import Any
 from ..core import lang as langmod
 from ..core.types import Result, Source, StageTrace
 
-DEFAULT_PORTS = {"ghassen": 8201, "jan2": 8202, "jakob": 8203, "jan_fields": 8212}
+DEFAULT_PORTS = {"ghassen": 8201, "jan2": 8202, "jakob": 8203, "jan_fields": 8212, "jakob_std8b": 8213, "ghassen8b": 8221}
 LABELS = {
     "ghassen": "Ghassen · hybrid retrieval + 70B claims",
     "jan2": "Jan · Kev gate + BM25 (8B)",
-    "jakob": "Jakob · Standard 8B (benchmark DB)",
+    "jakob": "Jakob · Clef gate + hybrid retry (8B)",
+    "jakob_std8b": "Jakob · Standard 8B (benchmark DB)",
+    "ghassen8b": "Ghassen · hybrid retrieval + 8B claims",
     "jan_fields": "Jan · on Jakob's benchmark DB",
 }
 TIMEOUT_S = float(os.getenv("SFS_ENGINE_TIMEOUT_S", "120"))
