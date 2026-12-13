@@ -10,149 +10,130 @@ Trusted answers from SFS product documents with Apertus, for the person on the r
 
 ## 1. Summary
 
-The final pipeline is a **Kev-gated hybrid RAG**: our fine-tuned Apertus-8B gate (Kev) plus a SQL product check decide whether and how to answer; SQL templates answer product facts exactly; open questions go to a hybrid search (our BM25 and product lists plus the teammate's BM25 + BGE-M3 + reranker index), and Apertus writes and checks every statement against its source.
+A roofer on a flat roof holds a box of fasteners, types the product code into a phone and asks: "can I use this on wood?". The answer is somewhere in 819 SFS documents (product sheets, catalogues, yearly technical memos, approvals) in German, English, French or Italian. A fastener in the wrong substrate can fail in a storm, so SFS asked for an assistant that cites document and page for every statement, says "not documented" instead of guessing, asks back when a key input is missing, and follows the newest document when two disagree.
 
-A roofer on a flat roof holds a box of fasteners, types the product code into a phone and asks: "can I use this on wood?". The answer is somewhere in 819 SFS documents (product sheets, catalogues, yearly technical memos, approvals) in German, English, French or Italian. A wrong answer is expensive, because a fastener in the wrong substrate can fail in a storm. SFS therefore asked for an assistant that cites document and page for every statement, says "not documented" instead of guessing, asks back when a key input is missing, and follows the newest document when two disagree.
+We built three complete pipelines and chose the **hybrid RAG with Apertus-70B claims** as the final one (engine `hybrid70b`, branch `engine/hybrid-rag-70b`). Kev, our fine-tuned Apertus-8B gate, decides in about 0.1 s whether to answer, ask back or refuse. A hybrid search over 14,905 chunks, one per table row, sheet row or section, finds the evidence. Apertus-70B writes short claims, each with a word-for-word quote, and code drops every claim whose quote, numbers or product codes are not in the evidence.
 
-We started from a plain search-and-write baseline and improved it in nine measured steps (Section 2). The final pipeline (engine `alpine`, commit `ad40700`) joins our gates and table answers with a teammate's document reading and search. It takes product data **from checked tables, not from a language model**, and lets **Apertus** decide, write and check everything else: a router we fine-tuned on Apertus-8B decides in about 0.1 s whether to answer, ask back or refuse; Apertus-8B writes short statements with verbatim quotes; and Apertus-70B checks every statement against the cited page with a one-token yes or no.
+| Live benchmark, 108 cases | Kev-gated core | **Hybrid RAG + 70B claims** | Clef hybrid runtime |
+|---|---:|---:|---:|
+| Correct outcome (answer, ask back or "not documented") | 74 | **93** | 86 |
+| Core answer correct | 54 | **65** | 63 |
+| Grounded core correct (with a supporting citation) | 39 | 42 | **49** |
+| Strict pass | 39 | **41** | 33 |
+| Median / p95 server latency | **0.39 s / 2.46 s** | 7.96 s / 27.95 s | 5.91 s / 8.59 s |
 
-| | First full run (C4) | Final pipeline (`ad40700`) |
-|---|---|---|
-| Score on 231 questions (false positive −3, correct +1, needless refusal −0.5) | +8.0 | **+154.0** |
-| False positives (confident answers the documents do not support) | 27 | **7** |
-| Median / p95 answer time | 0.93 s / 3.17 s | **0.36 s / 2.2 s** |
+We chose it for five measured reasons, each in Section 2:
 
-On a teammate's 34 product questions it was right 34 times with no false positive; on a second teammate's 108-case benchmark it chose the expected outcome in 77 (Section 5).
+1. It gets the most outcomes, core answers and strict passes right on the one benchmark that has its own labels and scorer.
+2. It is the most even across question origins, while the other two do best on the questions their authors tuned on.
+3. Its search finds the right page first in 63 of 87 cases. The core pipeline's own search manages 29.
+4. With the same code, the 70B writer reads tables far better than the 8B.
+5. Apertus takes every decision: Kev gates the question and the 70B writes. In the Clef runtime, a non-Apertus model decides between answering and abstaining.
 
-How three answers look to the user (product codes replaced by placeholders):
+The price is speed. The 70B writer takes nearly all of the 8 s median, well above SFS's target of under 2 s.
 
-```
-Für CL 150 mm auf Beton: Tülle XX-50×120 mit Befestiger YY-6,3×130 (Art.-Nr. 1234567, VPE 500)
-(Flachdach-Katalog 2025, S. 1xx).
-KI Konfidenz: Hoch
+## 2. How we chose the final pipeline
 
-What is the build-up thickness (clamping length CL in mm)? Then I can select the exact sleeve and fastener length.
+![How we reached the final pipeline](figures/fig_journey.png)
 
-Je n'ai trouvé aucune information fiable à ce sujet dans la documentation SFS.
-Veuillez contacter le support technique SFS.
-Confiance IA: Faible
-```
+**Steps 1 to 4: the core pipeline.** We started from a plain baseline: keyword search over all pages, Apertus-8B writes, a verifier checks. It scored −4.5 on the 20 SFS practice questions, mostly because it could not resolve product codes. We then measured every change on 231 questions (the 20 practice questions plus 211 harder synthetic ones; scoring in Section 5) and kept a change only if it did not add false positives. Product facts moved into validated SQL tables and fixed templates. Gates learned to refuse prices and wind-load design and to ask back for a missing substrate or build-up thickness. Every claim was checked against its page. Kev replaced three 70B router calls (Section 4). The score went from +8 with 27 false positives on the first full run to +154.0 with 7, at 0.36 s median. This pipeline still runs in the app as `alpine`.
 
-## 2. From baseline to final
+**Steps 5 and 6: three pipelines, shared benchmarks.** In parallel, teammates built a hybrid RAG pipeline with a 70B writer and the Clef runtime, which scores the retrieved evidence before writing. We ran all three untouched from their own branches, on the same machine and gateway, on four sets: the 108-case benchmark with its own labels and scorer, our 231, 34 product questions, and 87 gold pages for retrieval alone.
 
-We measured every step on the same questions: the 20 SFS practice questions plus 211 harder synthetic ones (Section 5). About half of them should get no answer, and one confident error costs as much as three right answers, so a change only stayed if it did not add false positives.
+**Step 7: the live benchmark.** Each pipeline answered all 108 cases, 324 responses with no failed requests. The hybrid pipeline won on correct outcome, core answers and strict pass (table above).
 
-![From baseline to final](figures/fig_journey.png)
+**Why the hybrid pipeline, and not the other two.**
 
-**0. Baseline: search, write, check.** Keyword search over all pages, Apertus-8B writes the answer from the top pages, and a verifier checks it. On the 20 practice questions it scored −4.5: it could not resolve product codes, so it refused 11 answerable questions.
+- **The 108 is the fairest test we have.** Every pipeline does best on the set its author tuned on. The core pipeline's +154.0 is on our own 231, which we built and tuned against. Split by origin, the hybrid pipeline is the most even. On the benchmark's own 63 cases it gets 50 outcomes and 31 core answers right with 4 wrong facts. On the 45 practice and product cases it gets 41 and 30, with none wrong. The core pipeline gets 34 and 21 on the benchmark's own cases, with 8 wrong facts.
+- **Retrieval.** One chunk per table row and per sheet row, plus a reranker, put the gold page at rank 1 for 63 of 87 cases, against 29 for page-level BM25. The search takes about 0.4 s.
+- **The 70B writer.** On the same code and index, the 70B gets 67 core answers right on the 108 against 42 for the 8B. The gap is in reading values from tables.
+- **Clef.** It ranked second on the live benchmark, but its answer-or-abstain decision is made by Cloudflare's clef-flash, a model on a Qwen3.5-9B base. That is a risk under the challenge's model rules. It also fell to 75 false positives on our 231 and 12 on the product questions.
 
-**1. Product data from tables.** We parsed product ranges, catalogue articles, the sleeve-and-fastener selection tables and more into ten SQLite tables with validators (article numbers unique and cross-checked against the catalogue, lengths matching the code). Lookups are now answered by copying a checked row into a fixed template. Practice score: −4.5 → +4.0.
-
-**2. A harder test.** Twenty questions were too few to trust. We added 211 synthetic questions written from document pages, with traps such as lengths that do not exist. They exposed 40 false positives the practice set had hidden, and the first full run on all 231 questions scored **+8 with 27 false positives**. This became our real starting line.
-
-**3. Decide before answering.** A router now decides first: answer, ask back or refuse. Of five designs, keyword rules wrongly refused 44 answerable questions and 8B gates 18 to 48, while an Apertus-70B multiple-choice router refused none and caught 33 of 55 out-of-scope questions. Vague questions ("this screw", no roof build-up given) now get a question back; correct questions back doubled and the score rose to +17.
-
-**4. Check every claim, fail closed.** A claim must quote the cited page, every number and code in it must appear on that page, and Apertus-70B must answer "supported". If a check fails or times out, the claim is dropped. Claims are translated into the user's language and checked again. Score +19.5.
-
-**5. More answers from tables, and a live test loop.** Availability, successors and warranty periods now come from tables, and a curated supersession table implements "newest document wins" in code. In a live test loop we fed everyday questions to the assistant every few minutes and fixed what went wrong. Score **+54 with 24 false positives**.
-
-**6. Widen the deterministic paths.** Each loop round moved another family of questions from free-text answers to table answers, for example tools and accessories. Table answers grew from 33 to 94 of the 231 questions, each one replacing a free text that could get a digit wrong. Score **+78.5 with 20 false positives**.
-
-**7. Kev, our fine-tuned Apertus router.** Three 70B router calls per question were the slowest part of the gates. We trained a decision model on Apertus-8B with a LoRA adapter (Section 4). On the same code it beat the 70B router, +82.0 with 20 false positives against +71.5 with 22, and halved the gates' p95 time. It has been the default since run C31: **+86**.
-
-**8. Fix the standing errors one by one.** We read every remaining false positive, grouped them by cause and fixed each cause in code with a regression test: ask which product when the question only says "this", ask for the build-up when one length is requested, answer "not documented" for lengths that do not exist. A snapshot of 677 earlier test prompts is re-run after each change to catch side effects. Result: **+104.5 with 15 false positives**, median 0.36 s.
-
-**9. Team merge.** Four team members had built separate pipelines. We kept our front end (gates, table answers, checks), added a teammate's retrieval (his own document reading with OCR and table-row chunks, keyword + dense search and a reranker) as a second search list, and fixed the errors a second teammate's 108-case benchmark exposed. One fix parses "RP75 Tülle in 380" as the length RP75×380, which removed a real trap false positive. Our pipeline alone scored +154.5 with 6 false positives and 63 correct answers; with the teammate's retrieval it scores **+154.0 with 7 false positives and 65 correct answers**. Finally we switched the keyword rules off (Section 3): the score stayed identical.
+**What we gave up.** The core pipeline is 20 times faster and the only one that is safe on trap questions. On our 231, the hybrid pipeline gives 81 confident answers the documents do not support. It has no premise check for nonexistent lengths and no slot rules that ask back for a missing substrate (Section 6). We tried to get both: the core front end with the hybrid search as a second list. It kept the core pipeline's score on the 231 (+154.0, 7 false positives) but reached only 77 outcomes on the 108. A router that sends each question to one pipeline or the other also lost to the core pipeline alone on the 231.
 
 **What did not work.**
 
 | Tried | Measured effect | Decision |
 |---|---|---|
-| Dense retrieval (bge-m3) on our own page index | −25 points, +10 false positives: loosely related pages misled the writer | Removed; dense search now only inside the teammate's reranked list |
-| Keyword rules for price, shop and wind load | Same score without them (+154.0, 7 false positives); 77/56 vs 77/55 on the 108-case benchmark | Off (`keyword_rules=False`); Kev decides |
-| Teammate's full pipeline on our questions | Answers more on his benchmark, but 81 false positives on our 231 | Only his retrieval, behind our gates |
-| Opening more free-text answer paths | +11 answers, +7 false positives | Narrowed again |
-| A planning loop | Fewer false positives, +15 needless refusals | Not merged |
-| Repairing broken writer JSON | More false positives | Off |
-| Apertus-70B as the writer | About 39 s per answer | 70B only checks |
+| Apertus-8B as the hybrid pipeline's writer | 42 core answers on the 108, against 67 with the 70B | 70B writes |
+| Dense vectors on whole pages (core pipeline) | −25 points, +10 false positives: loosely related pages misled the writer | Dense search only over row-level chunks, behind a reranker |
+| Free-text 8B answers without claim checks | about 56 real false positives on the 231 | Every claim needs a quote that is in the evidence |
+| Scoring the evidence packet with Clef | best on its home benchmark, 75 false positives on the 231 | Not shipped; non-Apertus decision model |
+| Routing each question to one of the pipelines | below the core pipeline alone on the 231 | One pipeline |
 
 ## 3. Final architecture
 
-![How the assistant answers a question](figures/fig_system.png)
+![Hybrid RAG + 70B claims: how the SFS assistant is built](figures/fig_architecture.png)
 
-| Component | What it does | Runs on |
-|---|---|---|
-| Ingest | Ours: page text with a header (document, version, page); validated fact tables; supersession table. Teammate's: all 819 files accounted for, 588 read with Docling + OCR into row chunks, 147 skipped on purpose (memo attachments such as the 2017 catalogue and old approvals, declarations in other languages, videos without speech, disclaimer, duplicate DOCX) | Once per document release; GPU for OCR and embeddings |
-| Normalise | Language, product codes, material numbers, slots (substrate, build-up thickness CL, system), question type | CPU |
-| Gates (in parallel) | SQL premise check: does the code, length or variant exist, was it replaced; Kev router: category (technical, commercial, calculation, third-party, off-topic), question type, vague or not, and the category alone decides price, shop, wind-load and third-party refusals; two Apertus-8B scope checks (tool call, A/B token probability). Keyword rules off | CPU + one GPU for Kev |
-| Paths | Premise trap → "not documented" with the documented range and nearest lengths; missing or vague substrate, build-up or product → question back; about 25 SQL templates (sleeve + fastener by CL, material number, lengths, packaging, setting depth, pre-drilling, hardboard; a condition not in the table → not documented); availability, successor and warranty from tables; otherwise search | CPU |
-| Search | Our lists (product pages, keyword search on the question and an Apertus-8B English rewrite, approval and warranty documents when asked) and the teammate's list (keyword + bge-m3 dense + bge-reranker) fused by rank with his list at weight 2.0; newest version wins; top 8. If his service is down, our lists alone, retried after 60 s | CPU + GPU node |
-| Write + verify | Apertus-8B writes statements as JSON (text, source, quote); each needs its quote and every number and code on the page and an Apertus-70B "supported"; failing statements are dropped; none left → "not documented" + support pointer; membrane, substrate and brand guards | Apertus endpoint |
-| Render | Translation by Apertus-8B, (document, page) citations, `KI Konfidenz: Hoch / Mittel / Niedrig` | Apertus endpoint |
-| Access | Chat page with live progress steps; batch runner with measured timestamps; review page for experts | One Python process |
+| Component | What it does |
+|---|---|
+| Ingestion | Docling with OCR reads all four languages. Of the 819 files, 588 are read and 147 skipped on purpose (memo attachments such as the 2017 catalogue and old approvals, declarations in other languages, videos without speech). Every table row, sheet row and section becomes one chunk with its file and page: 14,905 chunks, 7,879 of them table rows and 718 sheet rows. 6,145 duplicate pages across languages and editions are removed. Codes, lengths and material numbers also go into fact tables (about 4,900 rows). |
+| Newest wins | Each document carries a version flag. A supersession table records 57 replaced rows from the yearly memos; replaced versions lose in search. |
+| Kev gate | Runs in parallel with the searches. Refuses when Kev calls a question non-technical (price, web shop, wind-load design, other makers, off-topic) with confidence ≥ 0.90; asks back when Kev calls it vague with confidence ≥ 0.6 and no product is named. |
+| Search | Exact code and material-number matching, BM25 and BGE-M3 dense search, fused with reciprocal rank fusion and reranked by bge-reranker-v2-m3. At most 3 chunks per document. |
+| Evidence | The exact product row, and the variant row when a variant is named, goes first; then the reranked chunks. |
+| Writer | Apertus-70B returns JSON claims. Each claim cites 1 to 3 evidence items and carries a word-for-word quote. |
+| Verifier | Code, no model. A claim is dropped if its quote, a number or a product code is not in the cited evidence, if it names the wrong product, or if it takes a value from another product's or variant's row. If nothing survives: "not documented", with the closest pages as sources. |
+| Answer | Text with at most 3 citations (file and page) and a confidence line; a source opens the PDF on the cited page. |
 
-**Newest document wins, in code.** Every file carries a family, role, version and date. Yearly memos that replace a product or rule are recorded in a supersession table, checked against the memo text at load time. Availability and successor questions are answered from it, and superseded pages are demoted and flagged in search. The language model never decides which document is newer.
+**Deployment and target.** At the event, the app, Kev, the index, the embedder and the reranker run on one rented GPU node (DataCrunch, RTX PRO 6000, 96 GB), all bound to 127.0.0.1; the chat is reached through an SSH tunnel. Apertus-70B comes from CSCS through the Keera gateway (OpenAI-compatible). Every model has open weights. Our target is SFS's own infrastructure. The runtime needs an OpenAI-compatible Apertus v1.5 endpoint, one GPU for Kev, the embedder and the reranker, the SQLite index and a Python process. Moving on premises or air-gapped changes the endpoint URLs: `LLM_BASE_URL` points to a self-hosted vLLM server with the open weights. Kev fits on one GPU; the 70B needs several data-centre GPUs or quantisation. We have not yet run Apertus self-hosted. In SFS's Azure environment, ingestion becomes a scheduled Databricks job, Apertus and Kev run on Databricks Model Serving or a vLLM container, and the app runs as a container behind SFS's sign-in.
 
-**When it refuses.** Kev's category decides out-of-scope refusals; if Kev is unreachable, the Apertus-70B router takes over. A known product code overrides "off-topic". The assistant says "not documented" when no statement survives verification, and it calls a product nonexistent only if its family table is fully validated and the code appears on no page.
-
-**Deployment and target.** At the event the whole pipeline runs on one rented GPU node (DataCrunch, RTX PRO 6000, 96 GB) next to the teammate's index, Kev, the embedder and the reranker, all bound to 127.0.0.1; the chat page is reached through an SSH tunnel. Apertus 70B and 8B come from CSCS through the Keera gateway (OpenAI-compatible); every other model has open weights. Our target is (a) on premises: the whole assistant inside SFS's own infrastructure. The runtime needs an OpenAI-compatible Apertus v1.5 endpoint that returns token probabilities, one GPU for Kev, the embedder and the reranker (optional; without them the 70B router decides and our lists search alone), one SQLite file, the search index and a Python process. Moving on premises or air-gapped (b) changes the endpoint URLs: `LLM_BASE_URL` to a self-hosted vLLM server with the open weights. The 8B and Kev fit on one GPU; the 70B needs several data-centre GPUs or quantisation. We have not yet run Apertus self-hosted. In SFS's Azure environment, ingest becomes a scheduled Databricks job, Apertus and Kev run on Databricks Model Serving or a vLLM container, and the app runs as a container behind SFS's sign-in.
-
-**Operation.** A new document release means rerunning ingest and adding new memos to the supersession table. For expert supervision we built a review page (tested, no expert verdicts yet): it runs a list of questions through the live assistant one by one, an expert picks a verdict per answer (correct, partial, wrong, should refuse, should ask, needless refusal), and the verdicts are scored like our evaluation and stamped with the code version.
+**Operation.** A new document release means rerunning ingestion; the version flags and the supersession table keep the newest document first. For expert review, the app has a review page: an expert runs a list of questions through the live assistant and picks a verdict per answer (correct, partial, wrong, should refuse, should ask, needless refusal). It is tested, but no expert verdicts exist yet.
 
 ## 4. Use of Apertus
 
-![Three jobs for Apertus](figures/fig_apertus.png)
+Apertus takes every model decision at runtime: Kev (Apertus-8B with our adapter) decides whether to answer, and Apertus-70B writes. We measured both models on the gateway first: the 70B writes about 10 tokens per second, the 8B about 160. The core pipeline therefore used the 70B only for one-token checks. The hybrid pipeline accepts the 70B's time as the writer because it reads tables better (Section 2), and leaves the fast decision to the 8B.
 
-Apertus v1.5 does every language task at runtime. We measured both models on the gateway before designing: the 70B writes at about 10 tokens per second (a 400-token answer takes about 39 s) and the 8B at about 160, but a one-token answer from the 70B costs only reading the prompt, 0.17 s at the median. So the 70B never writes: each 70B call returns one token, read from the probabilities. The 8B writes the statements, the English search rewrite and the translation. All calls run at temperature 0 with hard timeouts per stage.
-
-**Kev.** We trained a decision model with Kev (github.com/jaredpalmer/kev at 0588f85), using the Apertus patch from the Parlamentsthemen project plus our own fix. It adds a rank-16 LoRA adapter and pointer heads to the frozen Apertus-v1.5-8B and returns category, question type and "underspecified" in one call (about 0.1 s on the GPU node). The first adapter trained for 35 minutes on one A100 (Hugging Face Jobs, about $1.50) on 870 question → label records in the style of the practice set (no SFS document text, no test questions) plus 2,500 replay records from Kev's public suite, for 2 epochs. On held-out questions it beat the 70B router (category accuracy 0.889 against 0.806, question type 0.826 against 0.652). The deployed adapter (`aminechr54/sfs-kev-apertus8b` on Hugging Face) was retrained `[data, epochs]`.
+**Kev.** We trained a decision model with Kev (github.com/jaredpalmer/kev at 0588f85), using the Apertus patch from the Parlamentsthemen project plus our own fix. It adds a rank-16 LoRA adapter and pointer heads to the frozen Apertus-v1.5-8B and returns category, question type and "underspecified" in one call (about 0.1 s on the GPU node). The first adapter trained for 35 minutes on one A100 (Hugging Face Jobs, about $1.50) for 2 epochs. Its data was 870 question and label records in the style of the practice set (no SFS document text, no test questions) plus 2,500 replay records from Kev's public suite. On held-out questions it beat the 70B router: category accuracy 0.889 against 0.806, question type 0.826 against 0.652. In the core pipeline it also beat the 70B router end to end (+82.0 with 20 false positives against +71.5 with 22) and halved the gates' p95 time. The deployed adapter (`alpine-descent/sfs-kev-apertus8b` on Hugging Face) was retrained `[data, epochs]`.
 
 | Model (version) | Role | At runtime |
 |---|---|---|
-| Apertus-v1.5-70B (`apertus-v1-5-70b`) | Support checks (one token); fallback router; evaluation judge | Yes |
-| Apertus-v1.5-8B (`apertus-v1-5-8b`) | Statement writer, English search rewrite, translation; two scope checks | Yes |
-| Kev: Apertus-v1.5-8B + LoRA r16 + pointer heads (`aminechr54/sfs-kev-apertus8b`) | Router | Yes, self-hosted on the GPU node |
-| BAAI/bge-m3 | Dense embeddings in the teammate's search list | Yes |
-| BAAI/bge-reranker-v2-m3 | Reranks the teammate's search list | Yes |
-| Docling with RapidOCR | Reads documents and scanned pages into text and table rows | Ingest only |
-| PP-OCRv4 detection + recognition, PP-OCR mobile v2.0 angle classifier (PaddleOCR, Apache-2.0; ONNX via RapidOCR 1.4.4, CPU) | Chat only: reads a photographed box label; the product is accepted only if an article number or code matches the fact tables | Yes, chat only (not in batch) |
+| Apertus-v1.5-70B (`apertus-v1-5-70b`) | Writes the claims; judge in our 231 evaluation | Yes, Keera gateway |
+| Kev: Apertus-v1.5-8B + LoRA r16 + pointer heads (`alpine-descent/sfs-kev-apertus8b`) | Gate: answer, ask back or refuse | Yes, self-hosted on the GPU node |
+| BAAI/bge-m3 | Dense embeddings of the chunks and the question | Yes |
+| BAAI/bge-reranker-v2-m3 | Reranks the fused search list | Yes |
+| Docling with RapidOCR | Reads documents and scanned pages into text and table rows | Ingestion only |
 | Claude Opus 5.5 (closed); `[other development tools]` | Coding assistant, synthetic questions, Kev training labels | No: development only |
 
 ## 5. Evaluation
 
-**Questions.** Our 231: the 10 training and 10 extra practice questions from SFS, and 211 synthetic questions that Claude Opus 5.5 wrote from document pages (a script reopened every cited page and checked each number and code). About half expect no answer: prices, web shop, wind-load design, other manufacturers, products or lengths that do not exist. The 5 SFS test questions were never used for tuning. We also ran two teammates' sets with their own labels: 108 benchmark cases with a scorer, and 34 product questions.
+**Sets.**
 
-**Scoring.** Each answer is classified by a deterministic must-have / must-not check plus an Apertus-70B judge for paraphrases. A false positive scores −3, a correct answer, refusal or question back +1, and a needless refusal or question −0.5. Latency is measured per question against the live gateway.
+- **The 108-case benchmark (Revision 3)** has its own labels and scorer. "Outcome" means the right kind of response: answer, ask back or "not documented". "Core" means the core facts are right. "Grounded" adds a supporting citation. "Strict" passes every check. 23 cases are traps that must not be answered.
+- **Our 231** are the 10 training and 10 extra practice questions from SFS plus 211 synthetic questions that Claude Opus 5.5 wrote from document pages; a script reopened every cited page and checked each number and code. About half expect no answer: prices, web shop, wind-load design, other manufacturers, products or lengths that do not exist. A false positive scores −3, a correct answer, refusal or question back +1, and a needless refusal or question −0.5. An Apertus-70B judge handles paraphrases.
+- **34 product questions** are material-number and pack-unit lookups, 7 of them for lengths that do not exist.
+- **Retrieval** is scored on the 87 benchmark cases with a gold page; a hit needs the same file and the same page.
 
-**Results of the final pipeline.**
+The 5 SFS test questions were never used for tuning.
 
-| Set | Final pipeline | Comparison |
-|---|---|---|
-| Our 231 (score, false positives, correct answers) | **+154.0, 7, 65**; p50 0.36 s, p95 2.2 s | Ours before the teammate's search +154.5, 6, 63. Other team pipelines: teammate 70B −125.0 (81 FP), teammate 8B −83.0 (67 FP), Clef −131.5 (75 FP), tool-call gate −213.5 (95 FP) |
-| 108-case benchmark (outcome / core / strict) | **77 / 56 / 33** | Teammate 70B 91 / 67 / 41; ours before the fixes 77 / 54 / 31 |
-| 34 product questions | **34 / 34** (27 answers, 7 correct refusals), 0 FP | |
-| Retrieval only: gold page at rank 1 (87 gold pages) | | Teammate's search 63 / 87; ours 29 / 87 |
+**Results.**
 
-**What the numbers say.** The teammate's search finds the right page far more often, and inside our pipeline it adds 4 correct answers on the 231 (65 against 63 net) at the cost of about one false positive (an approval page-count nuance). His full pipeline answers more of the 108 benchmark cases, but on SFS-expert-style questions (traps, prices, questions that need a question back) it produces many false positives; that is why his search sits behind our gates. Switching off the keyword rules changed nothing on the 231 and one core case on the 108.
+| Set | Hybrid RAG + 70B | Kev-gated core | Clef runtime |
+|---|---|---|---|
+| Live 108: outcome / core / grounded / strict | **93 / 65** / 42 / **41** | 74 / 54 / 39 / 39 | 86 / 63 / **49** / 33 |
+| Our 231: score, false positives | −125.0, 81 | **+154.0, 7** | −131.5, 75 |
+| 34 products: material number right, false positives | 26 (20 without pack unit), 2 | **27, 0** (and all 7 nonexistent lengths refused) | 15, 12 |
+| Retrieval: gold page at rank 1, of 87 | **63** | 29 | not measured |
 
-**Caveats.** The 231 are partly synthetic and the pipeline was developed against them. The settings (search weight, rules off) were compared on the same sets they are reported on, one run each; differences of 1 or 2 items are within run-to-run noise. An earlier version (`c65d534`) chose the expected outcome on 145 of 200 unseen questions written by a separate agent; that set has not been rerun on the final pipeline.
+**What the numbers say.** The hybrid pipeline finds and reads the documents best; the core pipeline refuses and asks back best. The live run is one run on all three pipelines. The 231, product and retrieval rows come from separate runs on 5 December, the hybrid pipeline at commit `e0a2c55` and the core at `ad40700`. Some of the hybrid pipeline's false positives on the 231 are worded abstentions ("not in the documents") that the scorer counted as answers; in an earlier run that was 16 of 64. The rest are real. For example, it gives screw lengths for "160 mm insulation" without asking for the substrate, and describes a product instead of saying the asked length does not exist.
+
+**Caveats.** The 231 are partly synthetic, and the core pipeline was developed against them. The Clef runtime was tuned on the benchmark's own cases. Each result is one run, and the gateway is not deterministic even at temperature 0: differences of 1 or 2 cases are within run-to-run noise.
 
 ## 6. Limitations
 
-- The gateway is not deterministic even at temperature 0: the false-positive count moves by 1 to 2 between identical runs.
-- Some remaining false positives are "this length is not documented" answers that also name the documented range or nearest lengths, which the scorer reads as offering a product. SFS experts give the same pointer; whether it helps is open.
-- The assistant is cautious: on the earlier unseen set about one in four answerable questions was refused.
-- Each new memo must be added to the supersession table; superseded pages are demoted, not deleted.
-- The pipeline depends on the GPU node for Kev and the teammate's search; without them the 70B router decides and our lists search alone, which is slower and finds the right page less often.
-- The chat reads box labels (OCR) and handles short follow-ups ("und auf Beton?") by rewriting them into one visible full question; it does not keep a longer conversation history, and batch mode has neither. Label OCR was tested on synthetic labels only. The synthetic questions come from one model, and only 20 real SFS questions were available.
+- **Speed.** The median answer takes 7.96 s and the p95 27.95 s, against SFS's target of under 2 s. Nearly all of it is the 70B writer.
+- **Trap questions.** The pipeline has no premise check and no slot rules, so it can describe a product at a length that does not exist, or answer where it should ask for the substrate. The core pipeline handles this class with its premise check and slot rules, which keep it at 7 false positives on the 231. Putting them in front of the hybrid search and the 70B writer would be the next step; our earlier combination kept the core pipeline's 8B writer.
+- **Dependencies.** Kev, the embedder and the reranker run on the GPU node. Without Kev, the pipeline still answers over all documents and reports a gate error.
+- **Scope.** The pipeline answers one question at a time; concurrent calls are untested. The synthetic questions come from one model, and only 20 real SFS questions were available for tuning.
 
 ## 7. Reproducibility
 
-- **Needs:** Python 3.12 and `uv`, an Apertus v1.5 endpoint, optionally one GPU for Kev, the embedder and the reranker (`SFS_FLAG_KEV_ROUTER=0` switches Kev off).
-- **Setup:** copy `.env.example` to `.env`, set `LLM_NAME`, `LLM_BASE_URL`, `LLM_API_KEY` and `SFS_DATA_DIR` (outside the repository), then build the database once with `uv run python -m src.sfs_assistant.ingest.build_pages`, then `ingest.tables`, `ingest.load_supersession`, `ingest.aliases` and `ingest.visual`. The teammate's index is built with the code in `src/ingest` (and `src/common`).
-- **Run:** chat `uv run uvicorn src.sfs_assistant.server:app --port 8000`; review page `uv run uvicorn src.sfs_assistant.review:app --port 8010`; batch `uv run python -m src.sfs_assistant.batch QUESTIONS.xlsx --warmup`; evaluation `uv run python -m src.sfs_assistant.eval.run --sets train,extra,synth --judge --tag NAME`.
-- **Timestamps are measured.** The batch runner records `started_at`, `finished_at` and `duration_s` around the full pipeline call for every question, including failed ones, refuses to run with the response cache on, and reports the warm-up call separately. A dry run of 10 questions took 11.5 s (median 0.8 s, slowest 2.7 s).
-- **Not in the repository:** the SFS documents and everything derived from them (including the search index) and the synthetic questions. The Kev adapter is on Hugging Face (`aminechr54/sfs-kev-apertus8b`). Every evaluation run with its commit and flags is in `docs/eval-history.md`; final pipeline: engine `alpine`, branch `feat/core-pipeline`, commit `ad40700`.
+- **Needs:** Python 3.12 and `uv`, an Apertus v1.5 endpoint, one GPU for Kev, the embedder and the reranker.
+- **Index:** built from the SFS documents with `src/ingest` on `main` (`uv sync --extra ingest`). The phases and checks are in `docs/ingest-handover.md`.
+- **Pipeline:** branch `engine/hybrid-rag-70b`. Copy `.env.example` to `.env` and set `LLM_API_KEY`, `SFS_INDEX_DIR`, `RETRIEVAL_MODEL_URL` (embedder and reranker, `src/retrieval/model_server.py`) and `KEV_ENDPOINT_URL`. A question file runs with `scripts/run_pipeline.py --gate core`.
+- **App:** on `main`, `uv run uvicorn src.sfs_assistant.server:app --port 8000` serves the chat and the batch page; the review page is `src.sfs_assistant.review:app`. `scripts/engine_services.sh` starts the hybrid service (port 8201) and the Clef service (port 8203). The batch runner records `started_at`, `finished_at` and `duration_s` around each pipeline call, for any engine.
+- **Benchmarks:** `uv run python -m scripts.bench_dev108 --engine hybrid70b` (the 108 cases), `scripts.bench_products` (34 product questions), `src.sfs_assistant.eval.run --engine hybrid70b --sets train,extra,synth --judge` (our 231). Every run and its commit is in `docs/cross-pipeline-results.md` and `docs/benchmarks/`.
+- **Not in the repository:** the SFS documents and everything derived from them (including the index) and the synthetic questions. The Kev adapter is on Hugging Face (`alpine-descent/sfs-kev-apertus8b`).
 
 ## License
 
@@ -162,4 +143,4 @@ Text under CC BY 4.0, code under Apache-2.0. Apertus v1.5 is released under Apac
 
 1. Project Apertus (ETH Zurich, EPFL, CSCS), Apertus v1.5: https://huggingface.co/swiss-ai/Apertus-v1.5-8B, https://huggingface.co/swiss-ai/Apertus-v1.5-70B
 2. Kev decision models: https://github.com/jaredpalmer/kev; Apertus patch from Parlamentsthemen: https://github.com/prakash-aryan/parlamentsthemen
-3. SQLite FTS5, PyMuPDF, FastAPI, Docling, RapidOCR, BAAI bge-m3 and bge-reranker-v2-m3, rough.js (figures)
+3. Docling, RapidOCR, BAAI bge-m3 and bge-reranker-v2-m3, SQLite, FastAPI

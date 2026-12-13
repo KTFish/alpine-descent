@@ -1,50 +1,121 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Kalam:wght@400;700&display=block">
-<style>html,body{margin:0;background:#fff}svg{display:block}</style>
-<script src="rough.js"></script><script src="figlib.js"></script></head>
-<body><svg id="s" width="1600" height="900" viewBox="0 0 1600 900"></svg>
-<script>
-// eval runs on the same 231 questions (docs/eval-history.md); ablation and side-branch runs left out
-const D = [['C4',8,27],['C6',17,28],['C7',19.5,27],['C8',16,28],['C10',26.5,32],['C11',20,32],['C12',34,26],['C13',54,24],
-  ['C14',58.5,22],['C15',55.5,23],['C16',63,22],['C17',64.5,23],['C18',75,20],['C19',72,21],['C20',71.5,20],['C21',74.5,21],
-  ['C22',78.5,20],['C23',74.5,21],['C24',70.5,22],['C25',74.5,21],['C26',73,21],['C27',75,21],['C28',75.5,21],['C29',78,20],
-  ['C30',82,20],['C31',86,19],['C32',92.5,18],['C33',89,19],['C34',82,20],['C35',89,19],['C36',104.5,15]];
-// numbered steps of the story (section 2 of the report)
-const STEPS = [['C4', 2], ['C6', 3], ['C7', 4], ['C13', 5], ['C22', 6], ['C31', 7], ['C36', 8]];
-const SERIES = '#257de0', GRID = '#dee2e6', MUTE = '#666666';
-const X0 = 110, X1 = 1540, X = i => X0 + i * (X1 - X0) / (D.length - 1);
-function axis(y0, h, ymin, ymax, ticks, idx, labelX) {
-  const Y = v => y0 + h - (v - ymin) / (ymax - ymin) * h;
-  ticks.forEach(t => {
-    add(RC.line(X0 - 30, Y(t), X1 + 20, Y(t), { stroke: GRID, strokeWidth: 1, roughness: 0.3 }));
-    text(X0 - 42, Y(t) + 7, String(t), { anchor: 'end', size: 19, color: MUTE });
-  });
-  add(RC.linearPath(D.map((d, i) => [X(i), Y(d[idx])]), { stroke: SERIES, strokeWidth: 2.4, roughness: 0.5, seed: 4 }));
-  D.forEach((d, i) => add(RC.circle(X(i), Y(d[idx]), 9, { stroke: '#fff', strokeWidth: 1.5, fill: SERIES, fillStyle: 'solid', roughness: 0.2 })));
-  if (labelX) ['C4', 'C13', 'C22', 'C31', 'C36'].forEach(c => { const i = D.findIndex(d => d[0] === c); text(X(i), y0 + h + 30, c, { size: 19, color: MUTE }); });
-  return Y;
-}
-function badge(x, y, n) {
-  add(RC.circle(x, y, 40, { stroke: RED, strokeWidth: 2.2, fill: '#fff', fillStyle: 'solid', roughness: 0.8, seed: 30 + n }));
-  text(x, y + 9, String(n), { font: "'Kalam', cursive", size: 27, color: RED, weight: 700 });
-}
-document.fonts.load("24px 'Architects Daughter'").then(() => document.fonts.load("700 30px 'Kalam'")).then(() => {
-  init('s');
-  title(40, 58, 'From baseline to final, step by step (231 questions)');
-  // score panel
-  head(40, 120, 'Score', { anchor: 'start', color: INK });
-  text(140, 120, 'correct +1, false positive -3, needless refusal or question -0.5', { anchor: 'start', size: 19, color: MUTE });
-  const Ys = axis(160, 360, -10, 110, [0, 25, 50, 75, 100], 1, false);
-  STEPS.forEach(([c, n]) => { const i = D.findIndex(d => d[0] === c); badge(X(i), Ys(D[i][1]) - 42, n); });
-  text(X(D.length - 1) - 30, Ys(104.5) + 10, '+104.5', { anchor: 'end', size: 21 });
-  text(X(0) + 30, Ys(8) + 8, '+8', { anchor: 'start', size: 21 });
-  // false-positive panel
-  head(40, 600, 'False positives', { anchor: 'start', color: INK });
-  text(250, 600, 'confident answers the documents do not support', { anchor: 'start', size: 19, color: MUTE });
-  const Yf = axis(630, 170, 10, 35, [15, 25, 35], 2, true);
-  text(X(D.length - 1) - 16, Yf(15) + 30, '15', { anchor: 'end', size: 21 });
-  text(X(0) + 16, Yf(27) + 32, '27', { anchor: 'start', size: 21 });
-  done();
-});
-</script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alpine Descent: how we reached the final pipeline</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500..800&family=Inter:wght@400;600&display=block">
+<!-- Render: chrome --headless=new --hide-scrollbars --force-device-scale-factor=2 --window-size=1328,720
+     --virtual-time-budget=8000 --screenshot=figures/fig_journey.png figures/src/fig_journey.html
+     Same palette and type as figures/fig_architecture.png. Numbers: technical_report.md, docs/cross-pipeline-results.md. -->
+<style>
+:root{--bg:#F7F6F3;--ink:#1A1A1A;--sub:#4A4A48;--mute:#8C8981;--red:#EB3C24;--red-dk:#B82E1A;--band:#EFEDE8}
+html,body{margin:0;background:var(--bg)}
+svg{display:block;width:1328px;height:720px}
+text{font-family:Inter,Arial,sans-serif;fill:var(--ink);font-variant-numeric:tabular-nums}
+.band{fill:var(--band)}
+.bandlab{font:700 19px Archivo,Arial,sans-serif;fill:var(--mute)}
+.sh{fill:rgba(26,26,26,.07)}
+.box{fill:#fff;stroke:var(--ink);stroke-width:2.5}
+.fin .box{fill:var(--red);stroke:var(--red)}
+.fin text{fill:#fff}
+.n{font:700 15px Archivo,Arial,sans-serif;fill:var(--mute)}
+.fin .n{fill:#FFD9D2}
+.t{font:700 23px Archivo,Arial,sans-serif}
+.s{font-size:16px;fill:var(--sub)}
+.m{font:700 17px Inter,Arial,sans-serif;fill:var(--red-dk)}
+.fin .s,.fin .m{fill:#fff}
+.e{fill:none;stroke:var(--ink);stroke-width:2}
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1328 720" role="img" aria-label="How we reached the final pipeline. Building the core pipeline: a baseline at -4.5 on 20 practice questions; fact tables, gates and checks took the score from +8 to +104.5 on our 231 questions; Kev, a fine-tuned Apertus 8B router, beat the 70B router; the core pipeline reached +154.0 with 7 false positives. Choosing between three pipelines: the core, the hybrid RAG with a 70B writer and the Clef runtime ran on shared benchmarks, where the hybrid search put the right page first in 63 of 87 cases against 29; on the 108-case live benchmark the hybrid pipeline got 93 outcomes right, Clef 86, the core 74; the hybrid RAG + 70B claims pipeline is the final one.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1A1A1A"/></marker></defs>
+
+<rect class="band" x="24" y="20" width="1280" height="310"/>
+<text class="bandlab" x="54" y="62">Building the core pipeline, one measured step at a time</text>
+<rect class="band" x="24" y="360" width="1280" height="340"/>
+<text class="bandlab" x="1274" y="402" text-anchor="end">Choosing between three complete pipelines</text>
+
+<!-- row 1 -->
+<g transform="translate(54,96)">
+  <rect class="sh" x="6" y="6" width="270" height="200"/><rect class="box" width="270" height="200"/>
+  <text class="n" x="20" y="34">1</text>
+  <text class="t" x="20" y="72">Baseline</text>
+  <text class="s" x="20" y="104">search all pages, Apertus</text>
+  <text class="s" x="20" y="126">8B writes, a verifier checks</text>
+  <text class="m" x="20" y="176">-4.5 on 20 practice questions</text>
+</g>
+<g transform="translate(364,96)">
+  <rect class="sh" x="6" y="6" width="270" height="200"/><rect class="box" width="270" height="200"/>
+  <text class="n" x="20" y="34">2</text>
+  <text class="t" x="20" y="72">Tables, gates, checks</text>
+  <text class="s" x="20" y="104">fact rows answer lookups,</text>
+  <text class="s" x="20" y="126">ask back, check every claim</text>
+  <text class="m" x="20" y="176">+8 to +104.5 on our 231</text>
+</g>
+<g transform="translate(674,96)">
+  <rect class="sh" x="6" y="6" width="270" height="200"/><rect class="box" width="270" height="200"/>
+  <text class="n" x="20" y="34">3</text>
+  <text class="t" x="20" y="72">Kev on Apertus 8B</text>
+  <text class="s" x="20" y="104">LoRA router: answer, ask</text>
+  <text class="s" x="20" y="126">or refuse in about 0.1 s</text>
+  <text class="m" x="20" y="176">beat the 70B router</text>
+</g>
+<g transform="translate(984,96)">
+  <rect class="sh" x="6" y="6" width="270" height="200"/><rect class="box" width="270" height="200"/>
+  <text class="n" x="20" y="34">4</text>
+  <text class="t" x="20" y="72">Core pipeline</text>
+  <text class="s" x="20" y="104">safest on our trap-heavy</text>
+  <text class="s" x="20" y="126">question set, 0.36 s median</text>
+  <text class="m" x="20" y="176">+154.0, 7 false positives</text>
+</g>
+
+<!-- row 2 -->
+<g transform="translate(54,436)">
+  <rect class="sh" x="6" y="6" width="270" height="220"/><rect class="box" width="270" height="220"/>
+  <text class="n" x="20" y="34">5</text>
+  <text class="t" x="20" y="72">Three pipelines</text>
+  <text class="s" x="20" y="104">core, hybrid RAG with a</text>
+  <text class="s" x="20" y="126">70B writer, Clef runtime,</text>
+  <text class="s" x="20" y="148">each from its own branch</text>
+  <text class="m" x="20" y="196">same machine, same gateway</text>
+</g>
+<g transform="translate(364,436)">
+  <rect class="sh" x="6" y="6" width="270" height="220"/><rect class="box" width="270" height="220"/>
+  <text class="n" x="20" y="34">6</text>
+  <text class="t" x="20" y="72">Shared benchmarks</text>
+  <text class="s" x="20" y="104">108 labelled cases, 34</text>
+  <text class="s" x="20" y="126">product questions, gold</text>
+  <text class="s" x="20" y="148">pages for retrieval</text>
+  <text class="m" x="20" y="196">right page first: 63/87 vs 29</text>
+</g>
+<g transform="translate(674,436)">
+  <rect class="sh" x="6" y="6" width="270" height="220"/><rect class="box" width="270" height="220"/>
+  <text class="n" x="20" y="34">7</text>
+  <text class="t" x="20" y="72">Live benchmark</text>
+  <text class="s" x="20" y="104">all 108 cases, all three</text>
+  <text class="s" x="20" y="126">pipelines, 324 responses</text>
+  <text class="s" x="20" y="148">correct outcomes:</text>
+  <text class="m" x="20" y="196">hybrid 93, Clef 86, core 74</text>
+</g>
+<g class="fin" transform="translate(984,436)">
+  <rect class="sh" x="6" y="6" width="270" height="220"/><rect class="box" width="270" height="220"/>
+  <text class="n" x="20" y="34">FINAL</text>
+  <text class="t" x="20" y="72">Hybrid RAG +</text>
+  <text class="t" x="20" y="100">70B claims</text>
+  <text class="s" x="20" y="132">best search, most correct</text>
+  <text class="s" x="20" y="154">answers, Apertus decides</text>
+  <text class="m" x="20" y="196">65/108 core answers right</text>
+</g>
+
+<!-- arrows -->
+<path class="e" d="M324 196H362" marker-end="url(#a)"/>
+<path class="e" d="M634 196H672" marker-end="url(#a)"/>
+<path class="e" d="M944 196H982" marker-end="url(#a)"/>
+<path class="e" d="M1119 296V345H189V434" marker-end="url(#a)"/>
+<path class="e" d="M324 546H362" marker-end="url(#a)"/>
+<path class="e" d="M634 546H672" marker-end="url(#a)"/>
+<path class="e" d="M944 546H982" marker-end="url(#a)"/>
+</svg>
+</body>
+</html>
