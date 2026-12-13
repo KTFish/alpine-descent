@@ -1,11 +1,14 @@
-"""Offline router simulation on Jakob's 108: per case take ours or another engine's prediction, by our route."""
+"""Offline router simulation on the 108-case benchmark.
+
+Per case, take ours or another engine's prediction, by our route.
+"""
 import glob, json, os, subprocess, sys
-KIT = os.path.abspath("../jakob/kit")
+KIT = os.path.abspath("../clef/kit")
 def load(p): return {json.loads(l)["id"]: json.loads(l) for l in open(p, encoding="utf-8")}
-ours = load(sorted(glob.glob("jakob108_alpine_routes_*.predictions.jsonl"))[-1])
-routes = {k: v["route"] for k, v in load(sorted(glob.glob("jakob108_alpine_routes_*.routes.jsonl"))[-1]).items()}
-other_name = sys.argv[1] if len(sys.argv) > 1 else "ghassen"
-other = load(sorted(f for f in glob.glob(f"jakob108_{other_name}_2*.predictions.jsonl"))[-1])
+ours = load(sorted(glob.glob("dev108_alpine_routes_*.predictions.jsonl"))[-1])
+routes = {k: v["route"] for k, v in load(sorted(glob.glob("dev108_alpine_routes_*.routes.jsonl"))[-1]).items()}
+other_name = sys.argv[1] if len(sys.argv) > 1 else "hybrid70b"
+other = load(sorted(f for f in glob.glob(f"dev108_{other_name}_2*.predictions.jsonl"))[-1])
 print("our routes:", {r: list(routes.values()).count(r) for r in set(routes.values())})
 variants = {
     "ours_only": lambda i: ours[i],

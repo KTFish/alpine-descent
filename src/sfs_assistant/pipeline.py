@@ -232,7 +232,7 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     t0 = time.perf_counter()
     f_rewrite = _POOL.submit(rag.rewrite_en, q) if FLAGS.use_en_rewrite and lang != "en" else None
     f_ab = _POOL.submit(llm_gate.ab_scope_gate, q) if FLAGS.use_llm_gate else None
-    f_jan = _POOL.submit(llm_gate.jan_gate, q) if FLAGS.use_llm_gate else None
+    f_filter = _POOL.submit(llm_gate.filter_gate, q) if FLAGS.use_llm_gate else None
     f_probe = _POOL.submit(probes.run_kev if FLAGS.kev_router else probes.run, q) if FLAGS.g3_router else None
     rule = rules.check(q) if FLAGS.keyword_rules else None
     pr = premise.check(q)
@@ -254,16 +254,16 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         # question (loop round 77 refused it and asked "which product?")
         qt = "selection"
     try:
-        jan = f_jan.result(timeout=max(0.0, 1.5 - (time.perf_counter() - t0))) if f_jan else None
+        fgate = f_filter.result(timeout=max(0.0, 1.5 - (time.perf_counter() - t0))) if f_filter else None
     except cf.TimeoutError:
-        jan = None  # logged-only gate: never block the answer on it
+        fgate = None  # logged-only gate: never block the answer on it
     tr.add(
         "gates", t0,
         rule=(rule.category if rule else None),
         resolved=[(r.surface, r.exists) for r in pr.resolved],
         premise=[(i.surface, i.kind) for i in pr.issues],
         ab_p_in_scope=(round(ab.p_in_scope, 3) if ab else None),
-        jan=(jan.detail if jan else None),
+        filter_gate=(fgate.detail if fgate else None),
         g3=({k: round(v, 3) for k, v in probe.category_probs.items()} if probe else None),
         g3_qtype=(probe.qtype if probe else None),
         g3_vague=(round(probe.vague_p, 3) if probe and probe.vague_p is not None else None),
@@ -343,10 +343,10 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
         draft = _safe(unknown.unknown_answer, q, pr, lang)
         deterministic = draft is not None
     if draft is None and pr.issues and FLAGS.use_template_path:
-        draft = template.premise_answer(pr, lang)
+        draft = _safe(template.premise_answer, pr, lang)
         deterministic = draft is not None
     if draft is None and sl.mat_nos and FLAGS.use_template_path:
-        draft = template.matno_answer(sl.mat_nos, lang)
+        draft = _safe(template.matno_answer, sl.mat_nos, lang)
         deterministic = draft is not None
         if draft is not None and _FITS_WHAT.search(q) and not (sl.substrate or sl.board or len(pr.resolved) > 0):
             # "Schraube mit 2155075, passt die?" names the article but not what it should fit: identify it, then ask
@@ -457,16 +457,16 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     if draft is None and qt == "matno_lookup" and not sl.mat_nos and any(r.exists for r in pr.resolved) \
             and _ASKS_MATNO.search(q) and FLAGS.use_template_path:
         # "BS-6,1 x 300 Art.-Nr.?" (loop round 18): code -> number is the range table's row, not the writer's
-        draft = template.range_answer(pr, q, sl, lang)
+        draft = _safe(template.range_answer, pr, q, sl, lang)
         deterministic = draft is not None
     if draft is None and qt == "range_lookup" and pr.resolved and FLAGS.use_template_path and not _DIAMETER.search(q):
         # (not "Welchen Durchmesser hat die RP75n?": the range table has lengths, round 69 got the length range)
-        draft = template.range_answer(pr, q, sl, lang)
+        draft = _safe(template.range_answer, pr, q, sl, lang)
         deterministic = draft is not None
     if draft is None and qt in ("general", "matno_lookup") and FLAGS.use_template_path and len(q.split()) <= 4 \
             and len(pr.resolved) == 1 and pr.resolved[0].exists and pr.resolved[0].length and not sl.substrate:
         # "DT-4,8 152 mm?": a bare sized code asks for its row (the writer said "is documented in the catalogue")
-        draft = template.range_answer(pr, q, sl, lang)
+        draft = _safe(template.range_answer, pr, q, sl, lang)
         deterministic = draft is not None
     if draft is None and FLAGS.use_template_path and hardboard.is_predrill_question(q, sl):
         draft = _safe(hardboard.hardboard_answer, q, sl, lang)
@@ -564,7 +564,8 @@ def answer(question: str, *, lang_hint: str | None = None, progress: ProgressCb 
     ):
         draft = refusal.clarify(lang, "ask_product")
         deterministic = True
-    if draft is None and probe is None and not known_product and ab is not None and ab.p_in_scope < 0.15 and (jan is None or not jan.in_scope):
+    if draft is None and probe is None and not known_product and ab is not None and ab.p_in_scope < 0.15 \
+            and (fgate is None or not fgate.in_scope):
         draft = refusal.refusal("off_topic", q, lang, pr)
         deterministic = True
     path = None

@@ -1,4 +1,4 @@
-"""Out-of-tuning benchmark: Jan's 34 product questions (material no. / PU lookups and nonexistent lengths).
+"""Out-of-tuning benchmark: the 34 product questions (material no. / PU lookups and nonexistent lengths).
 
 The questions were written on the retrieval branch, not for this pipeline, and no fix round used them. Scoring is
 deterministic, no LLM judge:
@@ -62,7 +62,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", default="../data/derived/bench/product_questions.jsonl")
     ap.add_argument("--out", default="../data/derived/bench/product_questions_result.jsonl")
-    ap.add_argument("--engine", default="alpine", help="alpine | ghassen | jan2 | jakob (teammate services)")
+    ap.add_argument("--engine", default="alpine", help="alpine | hybrid70b | clef (engine services)")
     a = ap.parse_args()
     answer_fn = answer
     if a.engine != "alpine":

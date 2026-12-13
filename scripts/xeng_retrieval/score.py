@@ -9,7 +9,7 @@ import json
 import statistics
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[3] / "data/derived/teammates/retrieval"
+OUT = Path(__file__).resolve().parents[3] / "data/derived/engines/retrieval"
 gold = {(g["set"], g["id"]): g["locators"] for g in map(json.loads, (OUT / "gold.jsonl").read_text(encoding="utf-8").splitlines())}
 
 
@@ -26,7 +26,7 @@ def p95(xs):
 lines = ["| retriever | set | n | R@1 | R@5 | R@8 | R@20 | MRR@20 | p50 ms | p95 ms |", "|---|---|---|---|---|---|---|---|---|---|"]
 for f in sorted(OUT.glob("ranked_*.jsonl")):
     rows = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()]
-    for s in ("jakob108", "ghassen15"):
+    for s in ("dev108", "hybrid15"):
         rs = [r for r in rows if r["set"] == s]
         first = []
         for r in rs:

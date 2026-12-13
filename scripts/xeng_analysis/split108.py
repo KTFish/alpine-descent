@@ -1,8 +1,8 @@
 import glob, json, os, subprocess
-KIT = os.path.abspath("../jakob/kit")
+KIT = os.path.abspath("../clef/kit")
 def grp(i):
-    return "practice/product (FS,PQ)" if i.split("-")[0] in ("FS", "PQ") else "Jakob-only (D,B,V1,DEV)"
-files = {e: sorted(glob.glob(f"jakob108_{e}_2*.predictions.jsonl"))[-1] for e in ("jakob", "ghassen8b")}
+    return "practice/product (FS,PQ)" if i.split("-")[0] in ("FS", "PQ") else "Benchmark-only (D,B,V1,DEV)"
+files = {e: sorted(glob.glob(f"dev108_{e}_2*.predictions.jsonl"))[-1] for e in ("clef", "hybrid8b")}
 for e, p in files.items():
     out = subprocess.run(["uv", "run", "--no-project", "--python", "3.12", "python", "score.py", "score", "development-labels.jsonl",
                           "--predictions", os.path.abspath(p), "--details"], cwd=KIT, capture_output=True, text=True, encoding="utf-8")

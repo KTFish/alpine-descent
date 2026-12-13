@@ -68,7 +68,7 @@ off-topic rule ("no domain word") now refuses only if G3 does not see a technica
 | Gate | In-scope wrongly rejected | Out-of-scope caught (of 55) | Reject F1 | mean ms |
 |---|---|---|---|---|
 | G1 rules only | 44 | 29 | 0.45 | 0 |
-| Jan's gate (8B tool call) | 48 | 37 | 0.53 | 383 |
+| The Kev + BM25 pipeline's gate (8B tool call) | 48 | 37 | 0.53 | 383 |
 | A/B logprob 8B (prompt v2) | 18 | 41 | 0.72 | 116 |
 | G3 v2 router on 8B | 1 | 12 | 0.35 | 123 |
 | **G3 v2 router on 70B** | **0** | 33 | **0.75** | 299 |
@@ -84,7 +84,7 @@ gate lets through still reach the grounded answer paths (mostly "not documented"
 1. Template path vs RAG-only: **not run.**
 2. Retrieval: bge-m3 dense **measured and cut** (C5, −33 vs −8). Reranker **never measured** (blocked on a GPU service). English rewrite on/off and recall@k: not run.
 3. Verification (number whitelist → + 70B support check; which checks are needed, FP vs needless refusals): **not run.**
-4. Gate: **done**, see the gate eval table above; the 70B router replaced the 8B gates. Jan's V2 gate (on `main`) not yet measured on the 231 questions.
+4. Gate: **done**, see the gate eval table above; the 70B router replaced the 8B gates. The V2 filter gate (on `main`) not yet measured on the 231 questions.
 5. Agentic path (Apertus-70B calling the SQL/search tools itself vs the fixed router): not run.
 6. Tier 2: thinking pass, self-consistency, 8B/70B agreement and the hallucination probe not started. LoRA decision model (Kev-style, Apertus-8B): trained, see below. Matches the 70B router; not wired in (no GPU at runtime).
 
@@ -123,7 +123,7 @@ correct answers ≥ 53, needless refusals not up, p95 ≤ 2 s.
   - SY-056: the catalogue's product index (p. 12) does list IGF-S-T25-8,0 and LBS-S-T25-8,0 for aerated concrete,
     but the synthetic gold omits them.
   - SY-034: a correct but incomplete fastener list for pumice concrete.
-  - Open question for Nick: are extra documented facts penalised?
+  - Open question for SFS: are extra documented facts penalised?
 - **Writer variance (1):** FS-X10 is FP in 2 of 4 runs, with the answer text changing between runs.
 
 **Result:**
@@ -139,10 +139,10 @@ correct answers ≥ 53, needless refusals not up, p95 ≤ 2 s.
 on the LLM writer, which is why the FP count became stable between runs.
 
 **Benchmarks added:**
-- `scripts/bench_products.py`, Jan's 34 product questions: 27 correct answers + 7 correct refusals, 30/34 cited,
+- `scripts/bench_products.py`, the 34 product questions: 27 correct answers + 7 correct refusals, 30/34 cited,
   p95 0.5 s.
-- `scripts/bench_retrieval.py`, Ghassen's 15-question dev gold: gold page hit@8 11/15, hit@20 12/15, MRR 0.48.
-  His retriever is not pushed, so there is no measured comparison yet.
+- `scripts/bench_retrieval.py`, the 15-question dev gold: gold page hit@8 11/15, hit@20 12/15, MRR 0.48.
+  The hybrid retriever is not pushed, so there is no measured comparison yet.
 
 **Newest document wins, deterministically (`paths/newest.py`):**
 - The DE/IT catalogues (2024-11-15 / 2025-10-27) list older article numbers for 142 fastener rows than the product
@@ -255,9 +255,9 @@ cross-check only removed coverage.
 - FX-02 "Welche Edelstahlschraube für Porenbeton?": a writer answer that also names the carbon LBS-8,0 and cites
   plate sheets. The substrate-limits path covers steel, timber and concrete, not aerated concrete.
 - Writer variance on SY-017 (correct in some runs, refused in others). FW-19 went deterministic in C54.
-- Ask Nick (Sat 10:00–12:00, Discord) whether extra documented facts count against an answer. Four of the six
+- Ask SFS (Sat 10:00–12:00, Discord) whether extra documented facts count against an answer. Four of the six
   remaining scorer FPs depend on that.
-- Jan's Kev router access; Ghassen to push `feat/retrieval` so his retriever can be measured with
+- Kev router access for the Kev + BM25 pipeline; push `feat/retrieval` so the hybrid retriever can be measured with
   `scripts/bench_retrieval.py`.
 
 **Lesson:** the remaining FP risk sits in deterministic paths that answer a broader question than was asked (a

@@ -2,7 +2,7 @@
 
 Trusted answers from SFS product documents with Apertus, for the person on the roof.
 
-- **Code:** https://github.com/KTFish/alpine-descent
+- **Code:** `[public repo URL]`
 - **Team:** Alpine Descent (Ghassen Zaara, Jan Karaś, Ahlem Trabelsi, Amine Cheikhrouhou, Jacob Behrendt)
 - **Challenge:** SFS, Product Knowledge Assistant: trusted answers from technical product documentation
 - **Event:** Hack Apertus, Basel, 4 and 5 December 2026

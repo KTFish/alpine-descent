@@ -1,7 +1,8 @@
-"""Retrieval-only benchmark: is the gold page in our top k? Same gold file and metric as Ghassen's feat/retrieval
+"""Retrieval-only benchmark: is the gold page in our top k? Same gold file and metric as the hybrid pipeline's
+feat/retrieval
 (eval/retrieval_gold_dev.jsonl: 15 practice questions, file + pages), so the two retrievers compare like for like.
 
-    uv run python -m scripts.bench_retrieval --gold ../data/derived/bench/ghassen/retrieval_gold_dev.jsonl
+    uv run python -m scripts.bench_retrieval --gold ../data/derived/bench/hybrid/retrieval_gold_dev.jsonl
 Counts a hit when any gold (file, page) pair is among the first k pages (page = printed page for the catalogue,
 PDF page otherwise; both are checked).
 """
@@ -21,7 +22,7 @@ from src.sfs_assistant.retrieval import search
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gold", default="../data/derived/bench/ghassen/retrieval_gold_dev.jsonl")
+    ap.add_argument("--gold", default="../data/derived/bench/hybrid/retrieval_gold_dev.jsonl")
     ap.add_argument("--k", default="8,20")
     a = ap.parse_args()
     ks = [int(x) for x in a.k.split(",")]

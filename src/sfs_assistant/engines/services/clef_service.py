@@ -1,26 +1,25 @@
-"""Jakob's released runtime (branch jacob_dev/release/clef-hybrid-runtime, tag clef-hybrid-runtime-v1) as a local
-HTTP engine. His code is untouched; this file builds his pipeline exactly as `src/__main__.py` does for the chosen
-`--pipeline` and wraps it in the common teammate-engine contract.
+"""The released Clef runtime (release tag clef-hybrid-runtime-v1) as a local
+HTTP engine. Its code is untouched; this file builds its pipeline exactly as `src/__main__.py` does for the chosen
+`--pipeline` and wraps it in the common remote-engine contract.
 
-    --pipeline clef-retry  (his CLI default, engine `jakob`, port 8203): unit-aware BM25 packet (8 passages) ->
-        Clef gate (Cloudflare clef-flash + his adapter, GPU worker) -> pass: answer-only 8B prompt, unclear:
+    --pipeline clef-retry  (the CLI default, engine `clef`, port 8203): unit-aware BM25 packet (8 passages) ->
+        Clef gate (Cloudflare clef-flash + its adapter, GPU worker) -> pass: answer-only 8B prompt, unclear:
         standard 8B prompt, block: one hybrid retry (field BM25 + identifiers + multilingual E5-small, RRF) -> Clef
         again -> block: localized abstention.
-    --pipeline baseline    (engine `jakob_std8b`, port 8213): "Standard 8B" (retrieval-first, unit search with sheet
-        routing, apertus-v1-5-8b), the pipeline behind his 74/52/35/21 reference.
+    --pipeline baseline    (not served by the app): "Standard 8B" (retrieval-first, unit search with sheet
+        routing, apertus-v1-5-8b), the pipeline behind its 74/52/35/21 reference.
 
-Start (worktree wt-jakob = git worktree of the release branch; data outside git):
+Start (worktree wt-clef = git worktree of the release branch; data outside git):
 
-    cd D:/Projects/SFS-Track-Apertus-Hackathon-Basel/wt-jakob
-    uv run --project . python D:/Projects/SFS-Track-Apertus-Hackathon-Basel/alpinedescent/src/sfs_assistant/engines/services/jakob_runtime_service.py --port 8203 --pipeline clef-retry
-    uv run --project . python D:/Projects/SFS-Track-Apertus-Hackathon-Basel/alpinedescent/src/sfs_assistant/engines/services/jakob_runtime_service.py --port 8213 --pipeline baseline
+    cd <workspace>/wt-clef
+    uv run --project . python <repo>/src/sfs_assistant/engines/services/clef_service.py --port 8203 --pipeline clef-retry
 
 Env: LLM_API_KEY / LLM_BASE_URL (from alpinedescent/.env); SFS_EVIDENCE_DB (default: the kit's
 fields-repaired.sqlite); for clef-retry also SFS_DENSE_INDEX, SFS_DENSE_MODEL and SFS_CLEF_COMMAND (an ssh command
 that starts `src.clef_worker` on the GPU node; packets travel over stdin/stdout only). Defaults below.
 
 One worker thread owns the SQLite connection, the pipeline and the Clef worker, so requests are serialized
-(as his batch command does); /health answers immediately from the HTTP threads.
+(as its batch command does); /health answers immediately from the HTTP threads.
 """
 
 from __future__ import annotations
@@ -39,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-sys.path.insert(0, os.getcwd())  # the worktree: `src` is Jakob's package
+sys.path.insert(0, os.getcwd())  # the worktree: `src` is the kit's package
 
 from src.answer import language  # noqa: E402
 from src.clef_pipeline import configure_clef  # noqa: E402
@@ -50,9 +49,9 @@ from src.sheet_routing import SheetRouting  # noqa: E402
 from src.unit_search import retrieve_units  # noqa: E402
 
 if os.name == "nt":
-    # His ClefClient.read waits on the worker's stdout pipe with `selectors`, which Windows supports only for sockets
+    # Its ClefClient.read waits on the worker's stdout pipe with `selectors`, which Windows supports only for sockets
     # (WinError 10038). Same semantics on Windows: wait up to `timeout` for one line on a reader thread, then parse
-    # and validate exactly as his read() does. Nothing else in his code is changed.
+    # and validate exactly as its read() does. Nothing else in its code is changed.
     import src.clef_protocol as _clef_protocol
 
     def _read(self: Any, timeout: float) -> dict[str, Any]:
@@ -72,9 +71,9 @@ if os.name == "nt":
 
     _clef_protocol.ClefClient.read = _read
 
-ROOT = Path("D:/Projects/SFS-Track-Apertus-Hackathon-Basel")
+ROOT = Path("<workspace>")
 DATA_ROOT = ROOT / "data" / "SFS_HackApertus_Basel_2026"
-JAKOB = ROOT / "data" / "derived" / "teammates" / "jakob"
+CLEF_DATA = ROOT / "data" / "derived" / "engines" / "clef"
 NODE_PY = "/mnt/SFS-qXNzBA6Y/clef/venv/bin/python"
 NODE_DIR = "/mnt/SFS-qXNzBA6Y/clef"
 DEFAULT_CLEF_COMMAND = (
@@ -83,14 +82,14 @@ DEFAULT_CLEF_COMMAND = (
     f"--manifest {NODE_DIR}/release.json --adapter {NODE_DIR}/adapter"
 )
 DEFAULTS = {
-    "SFS_EVIDENCE_DB": str(JAKOB / "kit" / "fields-repaired.sqlite"),
-    "SFS_DENSE_INDEX": str(JAKOB / "e5-fields-repaired.npz"),
-    "SFS_DENSE_MODEL": str(JAKOB / "e5-small"),
+    "SFS_EVIDENCE_DB": str(CLEF_DATA / "kit" / "fields-repaired.sqlite"),
+    "SFS_DENSE_INDEX": str(CLEF_DATA / "e5-fields-repaired.npz"),
+    "SFS_DENSE_MODEL": str(CLEF_DATA / "e5-small"),
     "SFS_CLEF_COMMAND": DEFAULT_CLEF_COMMAND,
 }
 PRICE = re.compile(r"\b(price|prices|pricing|cost|preis\w*|kosten|kostet|prix|prezzo|listino|ean|gtin|webshop|shop)\b")
 ROUTE = {"answer": "rag", "sourced_correction": "rag", "clarification": "clarify", "insufficient_evidence": "refuse"}
-ENGINE = {"clef-retry": "jakob", "baseline": "jakob_std8b"}
+ENGINE = {"clef-retry": "clef"}
 
 
 def load_env(path: Path) -> None:
@@ -103,7 +102,7 @@ def load_env(path: Path) -> None:
 
 
 def local_path(stored: str) -> str:
-    """His stored path, relative to the SFS data root; repairs the zip's cp437 mojibake if that resolves a file."""
+    """Its stored path, relative to the SFS data root; repairs the zip's cp437 mojibake if that resolves a file."""
     if (DATA_ROOT / stored).exists():
         return stored
     try:
@@ -122,7 +121,7 @@ def to_source(src: dict[str, Any]) -> dict[str, Any]:
 
 
 class Engine:
-    """Owns his store, pipeline and (for Clef) the GPU worker on one thread, as his CLI does."""
+    """Owns its store, pipeline and (for Clef) the GPU worker on one thread, as its CLI does."""
 
     def __init__(self, pipeline: str) -> None:
         self.pipeline = pipeline
@@ -133,7 +132,7 @@ class Engine:
         threading.Thread(target=self._run, daemon=True).start()
 
     def config(self) -> dict[str, Any]:
-        return {"branch": "jacob_dev/release/clef-hybrid-runtime@6bfc4ad", "pipeline": self.pipeline,
+        return {"release": "clef-hybrid-runtime-v1@6bfc4ad", "pipeline": self.pipeline,
                 "model": DEFAULT_MODEL, "db": self.database.name, "ready": self.ready.is_set(), "error": self.error,
                 "clef_worker": "GPU node over ssh" if self.pipeline.startswith("clef") else None}
 
@@ -164,7 +163,7 @@ class Engine:
                 print(f"startup failed: {self.error}", file=sys.stderr, flush=True)
                 return
             self.ready.set()
-            print(f"jakob {self.pipeline} ready", flush=True)
+            print(f"clef {self.pipeline} ready", flush=True)
             while True:
                 question, reply = self.jobs.get()
                 t0 = time.perf_counter()
@@ -201,7 +200,7 @@ class Engine:
             "lang": lang_hint if lang_hint in {"de", "en", "fr", "it"} else language(normalize(question)),
             "sources": sources if route == "rag" else [],
             "passage_ids": [c["id"] for c in citations] if route == "rag" else [],
-            "trace": [{"stage": f"jakob_{self.pipeline}", "ms": round(ms, 1), "info": {
+            "trace": [{"stage": f"clef_{self.pipeline}", "ms": round(ms, 1), "info": {
                 "outcome": outcome, **{k: v for k, v in clef.items()},
                 "flags": result.get("retrieval_flags"),
             }}],
@@ -210,7 +209,7 @@ class Engine:
 
 
 def handler(engine: Engine) -> type[BaseHTTPRequestHandler]:
-    name = ENGINE.get(engine.pipeline, "jakob")
+    name = ENGINE.get(engine.pipeline, "clef")
 
     class H(BaseHTTPRequestHandler):
         def _json(self, status: int, body: dict[str, Any]) -> None:
@@ -258,7 +257,7 @@ def main() -> int:
         os.environ.setdefault(key, value)
     engine = Engine(args.pipeline)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(engine))
-    print(f"jakob runtime ({args.pipeline}) on http://127.0.0.1:{args.port}", flush=True)
+    print(f"clef runtime ({args.pipeline}) on http://127.0.0.1:{args.port}", flush=True)
     server.serve_forever()
     return 0
 
