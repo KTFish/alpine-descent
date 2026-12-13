@@ -1,20 +1,20 @@
-"""Ghassen's pipeline (branch ghassen/full-pipeline, untouched) as a local engine service.
+"""The hybrid RAG + 70B pipeline (branch engine/hybrid-rag-70b, untouched) as a local engine service.
 
-Runs his code from his worktree: core gate (Kev only since 7f31df1) in parallel with hybrid retrieval (code match, BM25, BGE-M3
+Runs its code from its worktree: core gate (Kev only since 7f31df1) in parallel with hybrid retrieval (code match, BM25, BGE-M3
 dense, RRF, bge rerank) -> table-fact lookup -> Apertus-70B claim writer with deterministic checks. The same
 components scripts/run_pipeline.py builds for `--gate core --generator apertus`.
 
 Start (needs the SSH tunnels to the GPU node: Kev on :8009, embed/rerank model server on :8088):
 
-    cd D:/Projects/SFS-Track-Apertus-Hackathon-Basel/wt-ghassen
-    SFS_INDEX_DIR=D:/Projects/SFS-Track-Apertus-Hackathon-Basel/data/derived/teammates/ghassen/index \
+    cd <workspace>/wt-hybrid
+    SFS_INDEX_DIR=<workspace>/data/derived/engines/hybrid70b/index \
     RETRIEVAL_MODEL_URL=http://127.0.0.1:8088 \
-    uv run --project . python D:/Projects/SFS-Track-Apertus-Hackathon-Basel/alpinedescent/src/sfs_assistant/engines/services/ghassen_service.py --port 8201
+    uv run --project . python <workspace>/alpinedescent/src/sfs_assistant/engines/services/hybrid_service.py --port 8201
 
 LLM_NAME / LLM_BASE_URL / LLM_API_KEY are read from alpinedescent/.env (or the environment).
 
-HTTP contract (shared by all teammate engines):
-    GET  /health  -> {"ok": true, "engine": "ghassen", "config": {...}}
+HTTP contract (shared by all remote engines):
+    GET  /health  -> {"ok": true, "engine": "hybrid70b", "config": {...}}
     POST /answer  {"question": str, "lang_hint": str|null} -> route, answer, confidence, refusal_category,
                   clarifying_question, lang, sources[{doc_id,label,page,page_pdf,path}], passage_ids, trace
 """
@@ -30,11 +30,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, os.getcwd())  # Ghassen's worktree: `src.` resolves to his code
+sys.path.insert(0, os.getcwd())  # the hybrid pipeline's worktree: `src.` resolves to its code
 
 WORKSPACE = Path(__file__).resolve().parents[5]  # .../SFS-Track-Apertus-Hackathon-Basel
 DEFAULTS = {
-    "SFS_INDEX_DIR": str(WORKSPACE / "data" / "derived" / "teammates" / "ghassen" / "index"),
+    "SFS_INDEX_DIR": str(WORKSPACE / "data" / "derived" / "engines" / "hybrid70b" / "index"),
     "RETRIEVAL_MODEL_URL": "http://127.0.0.1:8088",
     "KEV_ENDPOINT_URL": "http://127.0.0.1:8009",
 }
@@ -52,7 +52,7 @@ from src.pipeline import everything, make_gate, run  # noqa: E402
 from src.retrieval.retrieve import default_retriever  # noqa: E402
 
 CONFIDENCE = {"high": "Hoch", "medium": "Mittel", "low": "Niedrig"}
-# his gate categories -> our refusal categories
+# its gate categories -> our refusal categories
 REFUSAL = {
     "commercial": "commercial",
     "wind_calc": "wind_load_design",
@@ -64,7 +64,7 @@ RETRIEVER = default_retriever()
 GATE = make_gate("core", RETRIEVER.store.vocab)
 GENERATOR = ApertusGenerator(RETRIEVER.store)
 CONFIG = {
-    "branch": "ghassen/full-pipeline",
+    "branch": "engine/hybrid-rag-70b",
     "gate": "core (Kev only @ " + os.environ["KEV_ENDPOINT_URL"] + ")",
     "retrieval": "code match + BM25 + BGE-M3 dense, RRF, bge-reranker-v2-m3 @ " + os.environ["RETRIEVAL_MODEL_URL"],
     "generator": f"ApertusGenerator (fact lookup on) · {model_writer()}",
@@ -124,8 +124,8 @@ def answer(question: str, lang_hint: str | None) -> dict[str, Any]:
 
 
 def retrieve(question: str) -> dict[str, Any]:
-    """His retrieval alone, over all folders (the caller has already gated): ranked (file, physical page) pairs.
-    Used by our RAG path as one more RRF list (alpinedescent retrieval/search.py, FLAGS.ghassen_retriever)."""
+    """Its retrieval alone, over all folders (the caller has already gated): ranked (file, physical page) pairs.
+    Used by our RAG path as one more RRF list (alpinedescent retrieval/search.py, FLAGS.hybrid_retriever)."""
     import time
 
     t0 = time.perf_counter()
@@ -154,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path.rstrip("/") == "/health":
-            return self._json(200, {"ok": True, "engine": "ghassen", "config": CONFIG})
+            return self._json(200, {"ok": True, "engine": "hybrid70b", "config": CONFIG})
         return self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -173,14 +173,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(500, {"error": f"{type(exc).__name__}: {exc}"[:500]})
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        sys.stderr.write("[ghassen] " + fmt % args + "\n")
+        sys.stderr.write("[hybrid70b] " + fmt % args + "\n")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8201)
     args = ap.parse_args()
-    print(f"[ghassen] serving on 127.0.0.1:{args.port} · {json.dumps(CONFIG, ensure_ascii=False)}", flush=True)
+    print(f"[hybrid70b] serving on 127.0.0.1:{args.port} · {json.dumps(CONFIG, ensure_ascii=False)}", flush=True)
     ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
 
 

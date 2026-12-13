@@ -1,7 +1,7 @@
 """Per 108-case predictions file: citation-independent wrong-fact count (forbidden claim or technical value mismatch)."""
-import glob, json, os, subprocess, sys
-KIT = os.path.abspath("../jakob/kit")
-for f in sorted(glob.glob("jakob108_*.predictions.jsonl")):
+import glob, json, os, subprocess
+KIT = os.path.abspath("../clef/kit")
+for f in sorted(glob.glob("dev108_*.predictions.jsonl")):
     if "smoke" in f or sum(1 for _ in open(f, encoding="utf-8")) != 108:
         continue
     out = subprocess.run(["uv", "run", "--no-project", "--python", "3.12", "python", "score.py", "score", "development-labels.jsonl",

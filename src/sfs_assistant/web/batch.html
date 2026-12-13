@@ -36,6 +36,8 @@
   .conf.Mittel, .conf.Medium { background:#8a6d00; } .conf.Niedrig, .conf.Low { background:var(--red); }
   tr.pending td { color:#aaa; }
   .hint { color:var(--sub); font-size:12.5px; margin-top:22px; }
+  .eng { font-weight:700; font-size:13px; display:flex; align-items:center; gap:8px; }
+  .eng select { font:inherit; font-weight:400; border:3px solid var(--ink); padding:7px 10px; background:#fff; min-height:44px; }
 </style>
 </head>
 <body>
@@ -51,6 +53,7 @@
   </label>
 
   <div class="row">
+    <label class="eng">Engine <select id="engine" aria-label="Engine für die Auswertung"></select></label>
     <button class="btn dark" id="start" disabled>Auswertung starten</button>
     <span id="msg"></span>
   </div>
@@ -81,15 +84,24 @@ const drop = $('drop');
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', e => pick(e.dataTransfer.files[0]));
 
+// the engines that are running now, labelled as in the chat; preselect the chat's choice
+const NAMES = { alpine: 'Kev-gated core pipeline', hybrid70b: 'Hybrid RAG + 70B claims', clef: 'Clef hybrid runtime' };
+fetch('/api/engines').then(r => r.json()).then(up => {
+  const sel = $('engine'), saved = localStorage.getItem('ad-engine');
+  sel.innerHTML = Object.keys(up).filter(k => up[k]).map(k => `<option value="${esc(k)}">${esc(NAMES[k] || k)}</option>`).join('');
+  sel.value = saved && up[saved] ? saved : (up.hybrid70b ? 'hybrid70b' : sel.value);   // demo default: hybrid RAG + 70B claims
+}).catch(() => { $('engine').innerHTML = '<option value="alpine">' + NAMES.alpine + '</option>'; });
+
 $('start').onclick = async () => {
   if (!file) return;
   $('start').disabled = true; msg('Lade hoch …');
   try {
-    const r = await fetch('/api/batch?name=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+    const eng = $('engine').value || 'alpine';
+    const r = await fetch('/api/batch?name=' + encodeURIComponent(file.name) + '&engine=' + encodeURIComponent(eng), { method: 'POST', body: file });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || r.statusText);
     job = d.job; $('run').hidden = false; $('dl').hidden = true; $('tb').innerHTML = '';
-    msg(`${d.total} Fragen erkannt (Spalte „${d.question_col}“) · läuft …`);
+    msg(`${d.total} Fragen erkannt (Spalte „${d.question_col}“) · ${NAMES[d.engine] || d.engine} · läuft …`);
     $('dlX').href = `/api/batch/${job}/download?fmt=xlsx`; $('dlJ').href = `/api/batch/${job}/download?fmt=json`;
     clearInterval(timer); timer = setInterval(poll, 1000); poll();
   } catch (e) { msg('Fehler: ' + e.message, true); $('start').disabled = false; }

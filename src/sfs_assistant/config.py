@@ -31,18 +31,18 @@ class Flags:
     json_repair: bool = False  # repair broken writer JSON (paths/rag.py). Off: in C10 it gave +3 answers but 3 new FPs
     use_en_rewrite: bool = True
     # G1 keyword rules (gates/rules.py). Off since 5 Dec 14:55: without them the 231 is unchanged (+154.0 / 7 FP) and
-    # Jakob's 108 is 77 / 56 vs 77 / 55, so Kev's category alone decides price / shop / wind load / third-party.
+    # the 108-case set is 77 / 56 vs 77 / 55, so Kev's category alone decides price / shop / wind load / third-party.
     keyword_rules: bool = False
-    use_llm_gate: bool = True  # Jan's classify_query + logprob A/B gate
+    use_llm_gate: bool = True  # the filter gate's classify_query + logprob A/B gate
     g3_router: bool = True  # G3 v2: 70B multiple-choice router + question-type classifier (gates/probes.py)
     # G3 via Kev (our fine-tuned Apertus-8B decision model, gates/probes.py run_kev) instead of three 70B calls;
     # C30 paired run: Kev 82.0 / 20 FP vs 70B 71.5 / 22 FP. Falls back to the 70B router when Kev is unreachable.
     kev_router: bool = True
-    # Ghassen's hybrid retriever (docling index, BGE-M3 + bge-reranker) as one more RRF list in our RAG search; his
-    # service's /retrieve (engines/services/ghassen_service.py). Our search alone when it is unreachable.
-    # Cross-pipeline benchmark: R@1 63/87 vs ours 29/87 on Jakob's gold pages (docs/cross-pipeline-results.md).
-    # On in the final pipeline (5 Dec 13:00): Ghassen's ingestion + retrieval behind our gates and templates.
-    ghassen_retriever: bool = True
+    # the hybrid retriever (docling index, BGE-M3 + bge-reranker) as one more RRF list in our RAG search; its
+    # service's /retrieve (engines/services/hybrid_service.py). Our search alone when it is unreachable.
+    # Cross-pipeline benchmark: R@1 63/87 vs ours 29/87 on the benchmark's gold pages (docs/cross-pipeline-results.md).
+    # On in the final pipeline (5 Dec 13:00): the ingestion pipeline + retrieval behind our gates and templates.
+    hybrid_retriever: bool = True
     verify_8b_support: bool = True
     verify_70b_downgrade: bool = True
     support_prompt_v1: bool = False  # ablation: old lenient support prompt

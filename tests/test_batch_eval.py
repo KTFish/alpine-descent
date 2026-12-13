@@ -343,3 +343,11 @@ def test_batch_column_override_and_fresh_trace(tmp_path: Path) -> None:
     data = json.loads(Path(meta["outputs"]["json"]).read_text(encoding="utf-8"))
     assert data[0]["question"] == "kurz?" and data[0]["id"] == "1"
     assert len(Path(meta["outputs"]["trace"]).read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_xlsx_skips_cover_sheet_without_question_column(tmp_path: Path) -> None:
+    path = tmp_path / "q.xlsx"
+    with pd.ExcelWriter(path) as w:
+        pd.DataFrame({"Hinweise": ["Bitte alle Fragen beantworten"]}).to_excel(w, sheet_name="Info", index=False)
+        pd.DataFrame({"ID": [1], "Question": ["RP50n Material?"]}).to_excel(w, sheet_name="Fragen", index=False)
+    assert [r["Question"] for r in batch.read_input(path)] == ["RP50n Material?"]

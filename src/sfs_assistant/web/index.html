@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SFS Flachdach-Assistent · Alpine Descent</title>
 <!--
-  Look: SFS style by Ahlem (branch frontend: sfs.com fonts, colours, box buttons, headlines, square chips).
+  Look: SFS style (branch frontend: sfs.com fonts, colours, box buttons, headlines, square chips).
   Function: live pipeline steps, 4 languages, engine compare, product pictures, job-site folders with notes/photos,
   follow-up questions, crew-language button, printable site card / report.
   Endpoints: GET /api/ask?q=…&engine=…&prev=…&asked=0|1&lang=…  (SSE) · GET /doc?path=… · /vendor/mermaid.min.js
@@ -35,7 +35,7 @@
   svg.i { width:16px; height:16px; flex:none; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:square; stroke-linejoin:miter; }
   .num { font-variant-numeric:tabular-nums; }
 
-  /* ---------- SFS building blocks (Ahlem) */
+  /* ---------- SFS building blocks */
   .headline { position:relative; font-family:var(--f-bold); font-weight:700; font-size:20px; line-height:26px; letter-spacing:-.4px; padding:0 0 0 30px; margin:0; }
   .headline::before { content:""; position:absolute; left:0; top:11px; width:18px; height:4px; background:currentColor; }
   .btn { position:relative; display:inline-flex; align-items:center; gap:8px; font-family:var(--f-bold); font-weight:700; font-size:13px; line-height:16px;
@@ -132,7 +132,7 @@
   .sitebar .linkish { margin-bottom:8px; }
   @media (max-width:600px) { .sitebar .headline { display:none; } .sitebar .col { gap:14px; } }
 
-  /* ---------- intro (Ahlem) */
+  /* ---------- intro */
   #hero { padding:30px 0 8px; }
   #hero h1 { font-family:var(--f-bold); font-weight:700; font-size:40px; line-height:1.05; letter-spacing:-.8px; margin:12px 0 10px; }
   #hero p.lead { font-size:17px; line-height:26px; max-width:640px; margin:0; }
@@ -153,7 +153,7 @@
   .card-top { display:flex; align-items:center; gap:9px; font-size:12px; color:var(--sub); margin-bottom:6px; }
   .card-top b { font-size:12px; color:var(--ink); }
   .card-top .grow { flex:1; }
-  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.jan { background:#2f7fd8; } .card-top .eng.jan2 { background:#1c5fa8; } .card-top .eng.ghassen, .card-top .eng.ghassen8b { background:#2e9e5b; } .card-top .eng.jakob, .card-top .eng.jakob_std8b { background:#c47f12; } .card-top .eng.amine { background:#8a1c10; } .card-top .eng.jan_fields { background:#1c5fa8; }
+  .card-top .eng { width:10px; height:10px; background:var(--red); flex:none; } .card-top .eng.hybrid70b { background:#2e9e5b; } .card-top .eng.clef { background:#c47f12; }
 
   /* live progress (squares, red = running) */
   .prog { padding:2px 0 4px; }
@@ -218,7 +218,7 @@
   .pic .codes span.hit { border-color:var(--ink); background:var(--ink); color:#fff; }
   @media (hover:hover) { .pic:hover { border-color:var(--red); } .pic:hover img { transform:scale(1.26); } }
 
-  /* sources (Ahlem's source column style, inside the answer) */
+  /* sources (source column style, inside the answer) */
   .srclist { display:flex; flex-direction:column; border-top:2px solid var(--ink); }
   .src { position:relative; display:grid; grid-template-columns:22px 1fr; gap:10px; align-items:center; width:100%; text-align:left; padding:7px 0; border-bottom:1px solid var(--line); }
   .src > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; }
@@ -278,7 +278,7 @@
   .note .photos img { width:160px; height:120px; object-fit:cover; border:2px solid var(--ink); cursor:zoom-in; }
   .empty { font-size:14px; color:var(--sub); }
 
-  /* ---------- composer (Ahlem) */
+  /* ---------- composer */
   .composer { flex:none; padding:8px 0 16px; background:var(--paper); }
   .ctx { display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--sub); margin:0 0 4px; min-width:0; }
   .ctx::before { content:"↳"; color:var(--red); font-family:var(--f-bold); font-weight:700; }
@@ -323,7 +323,7 @@
   .lbl-text { font:12px/1.5 var(--mono); color:var(--sub); white-space:pre-wrap; margin-top:10px; }
   @media (max-width:560px) { .engine { max-width:96px; } textarea#q { min-width:0; } body.outdoor .send { font-size:15px; padding:14px 0; } body.outdoor .cam { width:46px; height:46px; } }
 
-  /* ---------- side panel: source viewer + pipeline (Ahlem's drawer look) */
+  /* ---------- side panel: source viewer + pipeline */
   #panel { width:0; flex:none; border-left:1px solid var(--line); background:var(--paper); display:flex; flex-direction:column; min-width:0; overflow:hidden; transition:width .3s var(--ease-drawer); }
   .app.open #panel { width:min(46vw, 720px); }
   .app.open.demo #panel { width:min(56vw, 960px); }
@@ -456,7 +456,7 @@
 
 <header class="top">
   <button class="btn sm" id="sitesBtn" type="button" data-i18n="sites"></button>
-  <!-- real SFS logo from sfs.com (as on Ahlem's page); text logo when it cannot load (offline) -->
+  <!-- real SFS logo from sfs.com (as on the frontend branch); text logo when it cannot load (offline) -->
   <img class="logo-img" src="https://www.sfs.com/layout/assets/images/sfs_logosvg.svg" alt="SFS" onerror="this.hidden=true;this.nextElementSibling.hidden=false">
   <span class="logo" aria-label="SFS" hidden>SFS</span>
   <span class="appname" data-i18n="brand"></span>
@@ -473,14 +473,8 @@
         <label class="mi"><span data-i18n="engineLbl"></span>
           <select id="engine" class="engine" data-i18n-title="engineTitle">
             <option value="alpine">Kev-gated hybrid RAG · final pipeline</option>
-            <option value="amine">Amine · SQL templates + Kev router + 8B claims (before the fixes)</option>
-            <option value="jan">Jan · BM25 baseline (8B)</option>
-            <option value="ghassen">Ghassen · hybrid + 70B claims</option>
-            <option value="ghassen8b">Ghassen · hybrid + 8B claims</option>
-            <option value="jan2">Jan · Kev gate + BM25 (8B)</option>
-            <option value="jan_fields">Jan · Kev gate + BM25 on Jakob's DB (8B)</option>
-            <option value="jakob">Jakob · Clef gate + hybrid (8B)</option>
-            <option value="jakob_std8b">Jakob · Standard 8B</option>
+            <option value="hybrid70b">Hybrid RAG · hybrid + 70B claims</option>
+            <option value="clef">Clef gate + hybrid retry (8B)</option>
             <option value="compare" data-i18n="engCompare"></option>
             <option value="compare_all">Compare all pipelines</option>
           </select></label>
@@ -561,7 +555,7 @@
       </div>
       <div class="pane" id="pane-pipe">
         <div id="pp">
-          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Kev-gated hybrid RAG (final)</option><option value="amine">Amine · before the fixes</option><option value="ghassen">Ghassen · 70B claims</option><option value="ghassen8b">Ghassen · 8B claims</option><option value="jan2">Jan · Kev gate + BM25</option><option value="jan_fields">Jan · on Jakob's DB</option><option value="jan">Jan · first BM25 baseline</option><option value="jakob">Jakob · Clef gate + retry</option><option value="jakob_std8b">Jakob · Standard 8B</option></select></div>
+          <div class="dhead"><div id="diagTitle" class="dtitle"></div><select id="diagSel" title="Show the diagram of another pipeline"><option value="">Diagram: selected engine</option><option value="alpine">Kev-gated hybrid RAG (final)</option><option value="hybrid70b">Hybrid RAG · 70B claims</option><option value="clef">Clef gate + retry</option></select></div>
           <div id="why" class="idle"></div>
           <div class="legend"><span><i style="border:3px solid #000"></i><span data-i18n="lgPassed"></span></span><span><i style="border:3px solid var(--red)"></i><span data-i18n="lgLive"></span></span><span><i style="background:#f0ecff;border:1px solid #7b61ff"></i><span data-i18n="lgLlm"></span></span><span id="lgSqlItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i><span data-i18n="lgSql"></span></span><span id="lgIdxItem"><i style="background:#e5f6ee;border:1px solid #1f9d6b"></i>Index / database</span><span id="lgAuxItem"><i style="background:#fff3e0;border:1px solid #e08a00"></i>other open model (embedder, reranker, gate)</span><span class="zoom"><button id="zOut" title="−">−</button><button id="zFit" data-i18n="fit"></button><button id="zIn" title="+">+</button><button id="zFull" title="Full screen">⤢</button></span></div>
           <div id="mm"></div>
@@ -580,7 +574,7 @@
 // ---------- UI strings. The interface starts in English and follows the language of the last question.
 const I18N = {
   en: {
-    engineTitle:'Answer engine', engCompare:'Compare both', noConf:'No confidence score',
+    engineTitle:'Answer engine', engCompare:'Compare hybrid 70B + Clef', noConf:'No confidence score',
     brand:'Flat Roof Assistant', brandSub:'SFS fastening technology · Team Alpine Descent', status:'Apertus v1.5 · SFS documents only',
     statusTitle:'Core model: Apertus v1.5 (70B / 8B) via the hackathon gateway', demoTitle:'Demo mode: the pipeline stays open and shows each question’s path live',
     pipeTitle:'Show pipeline', newTitle:'New conversation', new:'New', themeTitle:'Light / dark', send:'Ask', close:'Close',
@@ -599,20 +593,20 @@ const I18N = {
     source:'Source', sources:n => `Sources (${n})`, showPath:'Show path', copy:'Copy', copied:'Answer copied', copyFail:'Copy not possible',
     durTitle:'measured pipeline run time', error:'Error: ', lost:'Connection to the server lost. Please try again.',
     summary:(n, s, r) => `${n} steps · ${s} s · path: ${r}`, diagramFail:'Could not draw the diagram: ',
-    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filter gate: rejected', janClr:'Filter gate: clarify', janNone:'No excerpts found', availability:'Availability · SQL', warranty:'Warranty · SQL', template:'Fact tables · SQL', rag:'Document search + Apertus', refuse:'Declined with reason', clarify:'Follow-up question' },
+    route:{ availability:'Availability · SQL', warranty:'Warranty · SQL', template:'Fact tables · SQL', rag:'Document search + Apertus', refuse:'Declined with reason', clarify:'Follow-up question' },
     done:{ index:'BM25 index loaded', filter_gate:'Filter gate decided (Apertus-8B)', bm25:'BM25 search done', generate8b:'Apertus-8B wrote the answer', cite:'Citations linked', start:'Question received', normalise:'Question analysed', gates:'Scope & product codes checked', route:'Answer path chosen', retrieve:'Documents searched',
            generate:'Apertus drafted statements', verify:'Statements checked against sources', translate:'Statements translated into the question’s language', render:'Answer ready' },
-    next:{ j_start:'Running filter gate (Apertus-8B) …', j_index:'Running filter gate (Apertus-8B) …', j_filter_gate:'BM25 search …', j_bm25:'Apertus-8B is writing the answer …', j_generate8b:'Linking citations …', j_cite:'Showing answer …', start:'Analysing question …', normalise:'Checking scope & product codes …', gates:'Choosing answer path …', route_rag:'Searching documents …',
+    next:{ start:'Analysing question …', normalise:'Checking scope & product codes …', gates:'Choosing answer path …', route_rag:'Searching documents …',
            route_template:'Checking statements against sources …', retrieve:'Apertus is drafting statements …', generate:'Checking statements against sources …',
            verify:'Assembling answer …', translate:'Assembling answer …', render:'Showing answer …', other:'Assembling answer …' },
     stage:{ index:'BM25 index', filter_gate:'Filter gate (8B)', bm25:'BM25', generate8b:'Answer (8B)', cite:'Citations', normalise:'Normalise', gates:'Product check + Kev gate', route:'Choose path', retrieve:'Search', generate:'Statements (8B)', verify:'Verify', translate:'Translate', render:'Output' },
-    why:{ janRej:r => `Filter gate (Stage 1, Apertus-8B): rejected as “${r}”`, janClr:'Filter gate (Stage 1, Apertus-8B): flagged for clarification', janNone:'BM25 found no excerpts in the folders the gate chose', janAns:n => `Gate passed → BM25 over ${n} excerpts → Apertus-8B answers from the top 5 (no verification step)`, janFallback:n => `Gate call failed → default folders (fail-open) → BM25 over ${n} excerpts → Apertus-8B answers`, ragNd:'Search + verification: no statement passed the checks → “not documented”', rag:'No fixed path matched → document search, Apertus-8B writes, Apertus-70B verifies',
+    why:{ ragNd:'Search + verification: no statement passed the checks → “not documented”', rag:'No fixed path matched → document search, Apertus-8B writes, Apertus-70B verifies',
           av:'Availability question: answer from the table of replaced / discontinued products (SQL)', war:'Warranty question for a product: answer from the warranty documents (SQL)',
           prem:'Product check: the product / length asked for does not exist → answer straight from the database', tpl:'Fixed path: answer from the fact tables (SQL), no language model',
           fail:'No answer: the request failed.', clr:'An input is missing → follow-up question instead of guessing', rule:r => `Keyword rule: “${r}”`, router:(c, p) => `Kev gate: ${({technical:'technical question → answer', commercial:'price / shop question → refuse with a pointer', calculation:'calculation (e.g. wind load) → refuse with a pointer', third_party:'third-party product → refuse', off_topic:'not about SFS flat roofs → refuse'})[c] || c} (sure to ${Math.round(p * 100)} %)`, off:'out of scope' },
   },
   de: {
-    engineTitle:'Antwort-Engine', engCompare:'Beide vergleichen', noConf:'Keine Konfidenz',
+    engineTitle:'Antwort-Engine', engCompare:'Hybrid 70B + Clef vergleichen', noConf:'Keine Konfidenz',
     brand:'Flachdach-Assistent', brandSub:'SFS Befestigungstechnik · Team Alpine Descent', status:'Apertus v1.5 · nur aus SFS-Unterlagen',
     statusTitle:'Kernmodell: Apertus v1.5 (70B / 8B) über das Hackathon-Gateway', demoTitle:'Demo-Modus: die Pipeline bleibt offen und zeigt den Weg jeder Frage live',
     pipeTitle:'Pipeline anzeigen', newTitle:'Neue Unterhaltung', new:'Neu', themeTitle:'Hell / Dunkel', send:'Fragen', close:'Schließen',
@@ -631,20 +625,20 @@ const I18N = {
     source:'Quelle', sources:n => `Quellen (${n})`, showPath:'Weg anzeigen', copy:'Kopieren', copied:'Antwort kopiert', copyFail:'Kopieren nicht möglich',
     durTitle:'gemessene Laufzeit der Pipeline', error:'Fehler: ', lost:'Verbindung zum Server unterbrochen. Bitte erneut versuchen.',
     summary:(n, s, r) => `${n} Schritte · ${s} s · Weg: ${r}`, diagramFail:'Diagramm konnte nicht gezeichnet werden: ',
-    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filter-Gate: abgelehnt', janClr:'Filter-Gate: Rückfrage', janNone:'Keine Textstellen gefunden', availability:'Verfügbarkeit · SQL', warranty:'Garantie · SQL', template:'Faktentabellen · SQL', rag:'Dokumentsuche + Apertus', refuse:'Begründete Ablehnung', clarify:'Rückfrage' },
+    route:{ availability:'Verfügbarkeit · SQL', warranty:'Garantie · SQL', template:'Faktentabellen · SQL', rag:'Dokumentsuche + Apertus', refuse:'Begründete Ablehnung', clarify:'Rückfrage' },
     done:{ index:'BM25-Index geladen', filter_gate:'Filter-Gate entschieden (Apertus-8B)', bm25:'BM25-Suche fertig', generate8b:'Apertus-8B hat geantwortet', cite:'Quellen verknüpft', start:'Frage empfangen', normalise:'Frage analysiert', gates:'Zuständigkeit & Produktcodes geprüft', route:'Antwortweg gewählt', retrieve:'Dokumente durchsucht',
            generate:'Apertus hat Aussagen formuliert', verify:'Aussagen gegen Quellen geprüft', translate:'Aussagen in die Fragesprache übersetzt', render:'Antwort fertig' },
-    next:{ j_start:'Filter-Gate läuft (Apertus-8B) …', j_index:'Filter-Gate läuft (Apertus-8B) …', j_filter_gate:'BM25-Suche …', j_bm25:'Apertus-8B schreibt die Antwort …', j_generate8b:'Quellen verknüpfen …', j_cite:'Antwort wird angezeigt …', start:'Frage analysieren …', normalise:'Zuständigkeit & Produktcodes prüfen …', gates:'Antwortweg wählen …', route_rag:'Dokumente durchsuchen …',
+    next:{ start:'Frage analysieren …', normalise:'Zuständigkeit & Produktcodes prüfen …', gates:'Antwortweg wählen …', route_rag:'Dokumente durchsuchen …',
            route_template:'Aussagen gegen Quellen prüfen …', retrieve:'Apertus formuliert Aussagen …', generate:'Aussagen gegen Quellen prüfen …',
            verify:'Antwort zusammenstellen …', translate:'Antwort zusammenstellen …', render:'Antwort wird angezeigt …', other:'Antwort zusammenstellen …' },
     stage:{ index:'BM25-Index', filter_gate:'Filter-Gate (8B)', bm25:'BM25', generate8b:'Antwort (8B)', cite:'Quellen', normalise:'Normalisieren', gates:'Produkt-Check + Kev-Gate', route:'Weg wählen', retrieve:'Suche', generate:'Aussagen (8B)', verify:'Prüfen', translate:'Übersetzen', render:'Ausgabe' },
-    why:{ janRej:r => `Filter-Gate (Stufe 1, Apertus-8B): abgelehnt als „${r}“`, janClr:'Filter-Gate (Stufe 1, Apertus-8B): als Rückfrage markiert', janNone:'BM25 hat in den vom Gate gewählten Ordnern keine Textstellen gefunden', janAns:n => `Gate durchgelassen → BM25 über ${n} Textstellen → Apertus-8B antwortet aus den Top 5 (ohne Prüfschritt)`, janFallback:n => `Gate-Aufruf fehlgeschlagen → Standardordner (fail-open) → BM25 über ${n} Textstellen → Apertus-8B antwortet`, ragNd:'Suche + Prüfung: keine Aussage hat die Prüfung bestanden → „nicht dokumentiert“', rag:'Kein fester Weg passte → Suche in den Dokumenten, Apertus-8B schreibt, Apertus-70B prüft',
+    why:{ ragNd:'Suche + Prüfung: keine Aussage hat die Prüfung bestanden → „nicht dokumentiert“', rag:'Kein fester Weg passte → Suche in den Dokumenten, Apertus-8B schreibt, Apertus-70B prüft',
           av:'Frage nach Verfügbarkeit: Antwort aus der Tabelle ersetzter / gestrichener Produkte (SQL)', war:'Garantiefrage zu einem Produkt: Antwort aus den Garantiedokumenten (SQL)',
           prem:'Produkt-Check: das gefragte Produkt / die Länge existiert so nicht → Antwort direkt aus der Datenbank', tpl:'Fester Weg: Antwort aus den Faktentabellen (SQL), ohne Sprachmodell',
           fail:'Keine Antwort: die Anfrage ist fehlgeschlagen.', clr:'Es fehlt eine Angabe → Rückfrage statt Raten', rule:r => `Stichwort-Regel: „${r}“`, router:(c, p) => `Kev-Gate: ${({technical:'technische Frage → beantworten', commercial:'Preis- / Shop-Frage → ablehnen mit Verweis', calculation:'Berechnung (z. B. Windlast) → ablehnen mit Verweis', third_party:'Fremdprodukt → ablehnen', off_topic:'nicht SFS-Flachdach → ablehnen'})[c] || c} (zu ${Math.round(p * 100)} % sicher)`, off:'außerhalb des Themas' },
   },
   fr: {
-    engineTitle:'Moteur de réponse', engCompare:'Comparer les deux', noConf:'Pas de score de confiance',
+    engineTitle:'Moteur de réponse', engCompare:'Comparer hybride 70B + Clef', noConf:'Pas de score de confiance',
     brand:'Assistant toiture plate', brandSub:'Technique de fixation SFS · Team Alpine Descent', status:'Apertus v1.5 · uniquement documents SFS',
     statusTitle:'Modèle principal : Apertus v1.5 (70B / 8B) via la passerelle du hackathon', demoTitle:'Mode démo : le pipeline reste ouvert et montre le parcours de chaque question en direct',
     pipeTitle:'Afficher le pipeline', newTitle:'Nouvelle conversation', new:'Nouveau', themeTitle:'Clair / sombre', send:'Demander', close:'Fermer',
@@ -663,20 +657,20 @@ const I18N = {
     source:'Source', sources:n => `Sources (${n})`, showPath:'Voir le parcours', copy:'Copier', copied:'Réponse copiée', copyFail:'Copie impossible',
     durTitle:'durée mesurée du pipeline', error:'Erreur : ', lost:'Connexion au serveur interrompue. Veuillez réessayer.',
     summary:(n, s, r) => `${n} étapes · ${s} s · parcours : ${r}`, diagramFail:'Impossible de dessiner le diagramme : ',
-    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filtre : rejeté', janClr:'Filtre : précision', janNone:'Aucun extrait trouvé', availability:'Disponibilité · SQL', warranty:'Garantie · SQL', template:'Tables de faits · SQL', rag:'Recherche documentaire + Apertus', refuse:'Refus motivé', clarify:'Question de précision' },
+    route:{ availability:'Disponibilité · SQL', warranty:'Garantie · SQL', template:'Tables de faits · SQL', rag:'Recherche documentaire + Apertus', refuse:'Refus motivé', clarify:'Question de précision' },
     done:{ index:'Index BM25 chargé', filter_gate:'Filtre décidé (Apertus-8B)', bm25:'Recherche BM25 terminée', generate8b:'Apertus-8B a répondu', cite:'Sources liées', start:'Question reçue', normalise:'Question analysée', gates:'Périmètre et codes produits vérifiés', route:'Parcours de réponse choisi', retrieve:'Documents parcourus',
            generate:'Apertus a rédigé les affirmations', verify:'Affirmations vérifiées dans les sources', translate:'Affirmations traduites dans la langue de la question', render:'Réponse prête' },
-    next:{ j_start:'Filtre en cours (Apertus-8B) …', j_index:'Filtre en cours (Apertus-8B) …', j_filter_gate:'Recherche BM25 …', j_bm25:'Apertus-8B rédige la réponse …', j_generate8b:'Liaison des sources …', j_cite:'Affichage de la réponse …', start:'Analyse de la question …', normalise:'Vérification du périmètre et des codes produits …', gates:'Choix du parcours de réponse …', route_rag:'Recherche dans les documents …',
+    next:{ start:'Analyse de la question …', normalise:'Vérification du périmètre et des codes produits …', gates:'Choix du parcours de réponse …', route_rag:'Recherche dans les documents …',
            route_template:'Vérification des affirmations dans les sources …', retrieve:'Apertus rédige les affirmations …', generate:'Vérification des affirmations dans les sources …',
            verify:'Assemblage de la réponse …', translate:'Assemblage de la réponse …', render:'Affichage de la réponse …', other:'Assemblage de la réponse …' },
     stage:{ index:'Index BM25', filter_gate:'Filtre (8B)', bm25:'BM25', generate8b:'Réponse (8B)', cite:'Sources', normalise:'Normaliser', gates:'Contrôle produit + Kev', route:'Choix du parcours', retrieve:'Recherche', generate:'Affirmations (8B)', verify:'Vérifier', translate:'Traduire', render:'Sortie' },
-    why:{ janRej:r => `Filtre (étape 1, Apertus-8B) : rejeté comme « ${r} »`, janClr:'Filtre (étape 1, Apertus-8B) : demande de précision', janNone:'BM25 n’a trouvé aucun extrait dans les dossiers choisis par le filtre', janAns:n => `Filtre passé → BM25 sur ${n} extraits → Apertus-8B répond à partir des 5 meilleurs (sans vérification)`, janFallback:n => `Échec de l’appel du filtre → dossiers par défaut → BM25 sur ${n} extraits → Apertus-8B répond`, ragNd:'Recherche + vérification : aucune affirmation n’a passé les contrôles → « non documenté »', rag:'Aucun parcours fixe ne correspondait → recherche documentaire, Apertus-8B rédige, Apertus-70B vérifie',
+    why:{ ragNd:'Recherche + vérification : aucune affirmation n’a passé les contrôles → « non documenté »', rag:'Aucun parcours fixe ne correspondait → recherche documentaire, Apertus-8B rédige, Apertus-70B vérifie',
           av:'Question de disponibilité : réponse issue de la table des produits remplacés / supprimés (SQL)', war:'Question de garantie sur un produit : réponse issue des documents de garantie (SQL)',
           prem:'Contrôle produit : le produit / la longueur demandé(e) n’existe pas → réponse directement depuis la base de données', tpl:'Parcours fixe : réponse issue des tables de faits (SQL), sans modèle de langage',
           fail:'Pas de réponse : la requête a échoué.', clr:'Il manque une information → question de précision plutôt que deviner', rule:r => `Règle mot-clé : « ${r} »`, router:(c, p) => `Kev : ${c} (p = ${p})`, off:'hors sujet' },
   },
   it: {
-    engineTitle:'Motore di risposta', engCompare:'Confronta entrambi', noConf:'Nessun punteggio di confidenza',
+    engineTitle:'Motore di risposta', engCompare:'Confronta ibrido 70B + Clef', noConf:'Nessun punteggio di confidenza',
     brand:'Assistente tetti piani', brandSub:'Tecnica di fissaggio SFS · Team Alpine Descent', status:'Apertus v1.5 · solo documenti SFS',
     statusTitle:'Modello principale: Apertus v1.5 (70B / 8B) tramite il gateway dell’hackathon', demoTitle:'Modalità demo: la pipeline resta aperta e mostra in diretta il percorso di ogni domanda',
     pipeTitle:'Mostra pipeline', newTitle:'Nuova conversazione', new:'Nuovo', themeTitle:'Chiaro / scuro', send:'Chiedi', close:'Chiudi',
@@ -695,14 +689,14 @@ const I18N = {
     source:'Fonte', sources:n => `Fonti (${n})`, showPath:'Mostra percorso', copy:'Copia', copied:'Risposta copiata', copyFail:'Impossibile copiare',
     durTitle:'durata misurata della pipeline', error:'Errore: ', lost:'Connessione al server interrotta. Riprova.',
     summary:(n, s, r) => `${n} fasi · ${s} s · percorso: ${r}`, diagramFail:'Impossibile disegnare il diagramma: ',
-    route:{ janRag:'BM25 + Apertus-8B', janRej:'Filtro: rifiutata', janClr:'Filtro: chiarimento', janNone:'Nessun estratto trovato', availability:'Disponibilità · SQL', warranty:'Garanzia · SQL', template:'Tabelle dati · SQL', rag:'Ricerca documenti + Apertus', refuse:'Rifiuto motivato', clarify:'Domanda di chiarimento' },
+    route:{ availability:'Disponibilità · SQL', warranty:'Garanzia · SQL', template:'Tabelle dati · SQL', rag:'Ricerca documenti + Apertus', refuse:'Rifiuto motivato', clarify:'Domanda di chiarimento' },
     done:{ index:'Indice BM25 caricato', filter_gate:'Filtro deciso (Apertus-8B)', bm25:'Ricerca BM25 completata', generate8b:'Apertus-8B ha risposto', cite:'Fonti collegate', start:'Domanda ricevuta', normalise:'Domanda analizzata', gates:'Ambito e codici prodotto verificati', route:'Percorso di risposta scelto', retrieve:'Documenti consultati',
            generate:'Apertus ha formulato le affermazioni', verify:'Affermazioni verificate sulle fonti', translate:'Affermazioni tradotte nella lingua della domanda', render:'Risposta pronta' },
-    next:{ j_start:'Filtro in corso (Apertus-8B) …', j_index:'Filtro in corso (Apertus-8B) …', j_filter_gate:'Ricerca BM25 …', j_bm25:'Apertus-8B scrive la risposta …', j_generate8b:'Collegamento delle fonti …', j_cite:'Visualizzazione della risposta …', start:'Analisi della domanda …', normalise:'Verifica di ambito e codici prodotto …', gates:'Scelta del percorso di risposta …', route_rag:'Ricerca nei documenti …',
+    next:{ start:'Analisi della domanda …', normalise:'Verifica di ambito e codici prodotto …', gates:'Scelta del percorso di risposta …', route_rag:'Ricerca nei documenti …',
            route_template:'Verifica delle affermazioni sulle fonti …', retrieve:'Apertus formula le affermazioni …', generate:'Verifica delle affermazioni sulle fonti …',
            verify:'Composizione della risposta …', translate:'Composizione della risposta …', render:'Visualizzazione della risposta …', other:'Composizione della risposta …' },
     stage:{ index:'Indice BM25', filter_gate:'Filtro (8B)', bm25:'BM25', generate8b:'Risposta (8B)', cite:'Fonti', normalise:'Normalizzare', gates:'Controllo prodotto + Kev', route:'Scelta percorso', retrieve:'Ricerca', generate:'Affermazioni (8B)', verify:'Verifica', translate:'Traduzione', render:'Output' },
-    why:{ janRej:r => `Filtro (fase 1, Apertus-8B): rifiutata come «${r}»`, janClr:'Filtro (fase 1, Apertus-8B): segnalata per chiarimento', janNone:'BM25 non ha trovato estratti nelle cartelle scelte dal filtro', janAns:n => `Filtro superato → BM25 su ${n} estratti → Apertus-8B risponde dai primi 5 (senza verifica)`, janFallback:n => `Chiamata al filtro non riuscita → cartelle predefinite → BM25 su ${n} estratti → Apertus-8B risponde`, ragNd:'Ricerca + verifica: nessuna affermazione ha superato i controlli → «non documentato»', rag:'Nessun percorso fisso adatto → ricerca nei documenti, Apertus-8B scrive, Apertus-70B verifica',
+    why:{ ragNd:'Ricerca + verifica: nessuna affermazione ha superato i controlli → «non documentato»', rag:'Nessun percorso fisso adatto → ricerca nei documenti, Apertus-8B scrive, Apertus-70B verifica',
           av:'Domanda di disponibilità: risposta dalla tabella dei prodotti sostituiti / eliminati (SQL)', war:'Domanda di garanzia su un prodotto: risposta dai documenti di garanzia (SQL)',
           prem:'Controllo prodotto: il prodotto / la lunghezza richiesti non esistono → risposta direttamente dal database', tpl:'Percorso fisso: risposta dalle tabelle dati (SQL), senza modello linguistico',
           fail:'Nessuna risposta: la richiesta non è riuscita.', clr:'Manca un dato → domanda di chiarimento invece di indovinare', rule:r => `Regola parola chiave: «${r}»`, router:(c, p) => `Kev: ${c} (p = ${p})`, off:'fuori tema' },
@@ -728,9 +722,9 @@ const DIAGRAM_DE = `flowchart TD
   RT -->|"Code / Länge / Variante (-B) existiert nicht<br/>(auch „RP75 in 380“)"| PREM["Fallen-Antwort aus SQL · „nicht dokumentiert“<br/>dokumentierte Spanne + nächste Längen"]
   RT -->|"Produkt / Untergrund / Aufbau erkannt · Mat.-Nr. · Längen"| TPL["SQL-Vorlagen (deterministisch)<br/>Auswahl: CL → Tülle + Befestiger (inkl. Bimsbeton)<br/>rückwärts: Tülle → Befestiger / CL · Paar in Tabellen<br/>Untergrund: Dicke · Setztiefe · Vorbohren<br/>Kombinationen · Katalogwerte ohne Datenblatt<br/>Mat.-Nr. · Längen · VPE · Hartplatte<br/>Bedingung der Frage nicht in der Tabelle<br/>(Plattendicke, Bahndicke) → nicht dokumentiert"]
   RT -->|"vage · „diese Schraube“ · Produkt / Untergrund / Aufbau fehlt"| CLR["Rückfrage"]
-  RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>+ ETA / DoP / Garantie-Dokumente, wenn gefragt<br/>+ Ghassens Liste: BM25 + BGE-M3 + bge-reranker auf seinem Index (Gewicht 2)<br/>RRF · neueste Version gewinnt · Top 8"]
+  RT -->|"alles andere"| RET["Suche<br/>Produktseiten + BM25 (Frage + EN)<br/>+ ETA / DoP / Garantie-Dokumente, wenn gefragt<br/>+ Hybrid-Liste: BM25 + BGE-M3 + bge-reranker auf dem Hybrid-Index (Gewicht 2)<br/>RRF · neueste Version gewinnt · Top 8"]
   RW -.-> RET
-  GHI[("Ghassens Ingestion + Index<br/>Docling + OCR · Tabellenzeilen als Chunks · Duplikate entfernt<br/>neueste Version gewinnt · BGE-M3-Vektoren<br/>Embedder + Reranker auf dem GPU-Server<br/>nicht erreichbar → nur unsere Suche")] -.-> RET
+  GHI[("Hybrid-Ingestion + Index<br/>Docling + OCR · Tabellenzeilen als Chunks · Duplikate entfernt<br/>neueste Version gewinnt · BGE-M3-Vektoren<br/>Embedder + Reranker auf dem GPU-Server<br/>nicht erreichbar → nur unsere Suche")] -.-> RET
   class GHI aux
   RET --> GEN["Aussagen schreiben · Apertus-8B<br/>JSON: Text, Quelle, Zitat"]
   GEN --> VER["Prüfen je Aussage<br/>Zitat passt · Zahlen / Codes in Quelle<br/>Stützt die Quelle? · Apertus-70B (bei Fehler: verwerfen)"]
@@ -763,9 +757,9 @@ const DIAGRAM_EN = `flowchart TD
   RT -->|"code / length / variant (-B) does not exist<br/>(also “RP75 in 380”)"| PREM["Trap answer from SQL · “not documented”<br/>documented range + nearest lengths"]
   RT -->|"product / substrate / build-up recognised · mat. no. · lengths"| TPL["SQL templates (deterministic)<br/>selection: CL → sleeve + fastener (incl. pumice concrete)<br/>reverse: sleeve → fasteners / CL · pair in tables<br/>substrate: thickness · setting depth · pre-drilling<br/>combinations · catalogue values without a sheet<br/>mat. no. · lengths · PU · hardboard<br/>a condition of the question not in the table<br/>(board thickness, membrane thickness) → not documented"]
   RT -->|"vague · “this screw” · product / substrate / build-up missing"| CLR["Follow-up question"]
-  RT -->|"everything else"| RET["Search<br/>product pages + BM25 (question + EN)<br/>+ ETA / DoP / warranty documents when asked<br/>+ Ghassen's list: BM25 + BGE-M3 + bge-reranker on his index (weight 2)<br/>RRF · newest version wins · top 8"]
+  RT -->|"everything else"| RET["Search<br/>product pages + BM25 (question + EN)<br/>+ ETA / DoP / warranty documents when asked<br/>+ hybrid list: BM25 + BGE-M3 + bge-reranker on the hybrid index (weight 2)<br/>RRF · newest version wins · top 8"]
   RW -.-> RET
-  GHI[("Ghassen's ingestion + index<br/>Docling + OCR · table rows as chunks · duplicates removed<br/>newest version wins · BGE-M3 vectors<br/>embedder + reranker on the GPU node<br/>unreachable → our search alone")] -.-> RET
+  GHI[("Hybrid ingestion + index<br/>Docling + OCR · table rows as chunks · duplicates removed<br/>newest version wins · BGE-M3 vectors<br/>embedder + reranker on the GPU node<br/>unreachable → our search alone")] -.-> RET
   class GHI aux
   RET --> GEN["Write statements · Apertus-8B<br/>JSON: text, source, quote"]
   GEN --> VER["Check each statement<br/>quote matches · numbers / codes in source<br/>does the source support it? · Apertus-70B (on failure: drop)"]
@@ -783,26 +777,12 @@ const DIAGRAM_EN = `flowchart TD
   class G3,RW,GEN,TR llm
   class G2,PREM,TPL,AV,WAR sql
 `;
-// Jan's baseline as built (engines/jan, copied from his branch feat/retrieval-baseline). Ids start with J.
-const DIAGRAM_JAN = `flowchart TD
-  JQ(["Question (any language)"]) --> JS1["Stage 1 · Apertus-8B tool call<br/>scope + sufficiency<br/>handle / reject / clarify"]
-  JS1 -->|"reject: price · wind load · not SFS · off-topic"| JREJ["Rejected by filter gate<br/>reason category, fixed English text"]
-  JS1 -->|"clarify: only generic nouns"| JCLR["Flagged for clarification<br/>fixed English text"]
-  JS1 -->|"handle"| JS2["Stage 2 · Apertus-8B tool call<br/>product / material / document-class tags<br/>+ product codes by regex"]
-  JS1 -.->|"call failed: fail-open"| JMAP
-  JS2 --> JMAP["Tags → folders / files<br/>(doc_mapper)"]
-  JMAP --> JBM["BM25 over Catalogues + Product Sheets<br/>page windows of 1200 chars, overlap 200<br/>masked to the gate's folders · top 5"]
-  JBM -->|"no excerpts"| JNONE["No relevant excerpts found"]
-  JBM --> JGEN["Answer · Apertus-8B, temperature 0<br/>only from the 5 excerpts · cite [file p.page]<br/>in the question's language"]
-  JGEN --> JOUT["Answer with citations<br/>no verification step · no confidence"]
-  class JS1,JS2,JGEN llm
-`;
-// Teammate pipelines as run in the dropdown (engines/remote.py, code untouched in ../wt-*). English only.
-// Ghassen @ 7c44f40 (5 Dec 13:26: Kev-only gate; 12:43: variant row resolver, narrowed citations, per-document spread, JSON recovery
-const DIAGRAM_GHASSEN = w => `flowchart TD
+// Other pipelines as run in the dropdown (engines/remote.py, code untouched in ../wt-*). English only.
+// hybrid RAG + 70B @ 7c44f40 (5 Dec 13:26: Kev-only gate; 12:43: variant row resolver, narrowed citations, per-document spread, JSON recovery
+const DIAGRAM_HYBRID = w => `flowchart TD
   GQ(["Question (any language)"]) --> GG["Core gate · Kev only, no keyword rules (since 7f31df1)<br/>one Kev call (Apertus-8B + LoRA): category · type · vague?<br/>refuse when Kev ≥ 0.90 non-technical · ask back when vague ≥ 0.6 and no product"]
   GQ --> GS["Searches start at once, in parallel with the gate<br/>exact code match · named rows (code + length, mat. no.)<br/>BM25 · BGE-M3 dense (GPU node)"]
-  GIDX[("Ghassen's index · sfs.sqlite<br/>docling layout + OCR · 560 documents<br/>one chunk per table row / sheet row / section<br/>14,905 searchable chunks · BGE-M3 vectors<br/>is_latest + 57 supersession rows")] -.-> GS
+  GIDX[("the hybrid index · sfs.sqlite<br/>docling layout + OCR · 560 documents<br/>one chunk per table row / sheet row / section<br/>14,905 searchable chunks · BGE-M3 vectors<br/>is_latest + 57 supersession rows")] -.-> GS
   GS --> GSP["Speculative rerank<br/>bge-reranker-v2-m3 (GPU node)<br/>while the gate is still running"]
   GG -->|"price · wind load · off-topic · Kev ≥ 0.90 sure"| GREF["Refusal<br/>fixed text per category"]
   GG -->|"no known product and vague"| GCLR["“Which product?”<br/>fixed follow-up question"]
@@ -822,24 +802,10 @@ const DIAGRAM_GHASSEN = w => `flowchart TD
   class GIDX sql
   class GS,GSP,GR aux
 `;
-const DIAGRAM_JAN2 = `flowchart TD
-  NQ(["Question (any language)"]) --> NK["Kev gate · Apertus-8B + LoRA (GPU node)<br/>6-way intent card + 15 scope cards<br/>(run here on our Kev weights: Jan's are private)"]
-  NK -->|"price · wind load · not SFS · off-topic"| NREF["Early refusal<br/>fixed text"]
-  NK -->|"too vague"| NCLR["Clarification<br/>fixed text"]
-  NK -->|"technical"| NB["Scope probability ≥ τ 0.5 → folder soft-boost × α 2.0<br/>+ product codes and material numbers"]
-  NIDX[("Ghassen's sfs.sqlite · 14,841 chunks<br/>(jan_fields: Jakob's fields DB)<br/>earlier: own PyMuPDF windows, 1,200 chars")] -.-> NBM
-  NB --> NBM["BM25, built per query<br/>material-number and mm / cm boosts<br/>Product Sheets prior · top 5"]
-  NBM -->|"no excerpts"| NND["No relevant excerpts found"]
-  NBM --> NGEN["Answer · Apertus-8B, temperature 0<br/>free text from the 5 excerpts<br/>domain overview in the prompt · cites [file p.N]"]
-  NGEN --> NGR["Guardrail<br/>table-length check"]
-  NGR --> NOUT["Answer with citations<br/>no claim verification"]
-  class NK,NGEN llm
-  class NIDX sql
-`;
-const DIAGRAM_JAKOB = `flowchart TD
+const DIAGRAM_CLEF = `flowchart TD
   KQ(["Question (any language)"]) --> KR1["Retrieval · field-weighted BM25 (SQLite FTS5)<br/>+ exact identifier lookup<br/>unit-aware routing (mm query, XLSX sheets) · max 8 passages"]
-  KDB[("Jakob's index · fields-repaired.sqlite<br/>all formats: Poppler text, Tesseract OCR, XLSX cells, DOCX / PPTX / SRT<br/>677 documents · 46,170 passages<br/>page · line · sheet · cell coordinates")] -.-> KR1
-  KR1 --> KC1{{"Clef gate · clef-flash (Qwen3.5-9B) + Jakob's LoRA<br/>GPU node, evidence packet over SSH<br/>pass · unclear · block"}}
+  KDB[("the benchmark DB · fields-repaired.sqlite<br/>all formats: Poppler text, Tesseract OCR, XLSX cells, DOCX / PPTX / SRT<br/>677 documents · 46,170 passages<br/>page · line · sheet · cell coordinates")] -.-> KR1
+  KR1 --> KC1{{"Clef gate · clef-flash (Qwen3.5-9B) + LoRA adapter<br/>GPU node, evidence packet over SSH<br/>pass · unclear · block"}}
   KC1 -->|"pass"| KA["Answer-only prompt · Apertus-8B<br/>evidence is sufficient: answer or sourced correction"]
   KC1 -->|"unclear"| KS["Standard prompt · Apertus-8B<br/>answer · sourced correction · insufficient evidence"]
   KC1 -->|"block"| KR2["One retry · hybrid retrieval<br/>BM25 + multilingual E5-small (ONNX, CPU) · RRF"]
@@ -855,17 +821,6 @@ const DIAGRAM_JAKOB = `flowchart TD
   class KDB sql
   class KC1,KC2,KR2 aux
 `;
-const DIAGRAM_JAKOB_STD = `flowchart TD
-  SQ(["Question (any language)"]) --> SR["Retrieval · field-weighted BM25 (SQLite FTS5)<br/>+ exact identifier lookup<br/>unit-aware routing (mm query, XLSX sheets) · max 8 passages"]
-  SDB[("Jakob's index · fields-repaired.sqlite<br/>677 documents · 46,170 passages<br/>page · line · sheet · cell coordinates")] -.-> SR
-  SR --> SG["Standard prompt · Apertus-8B, temperature 0<br/>tool call submit_evidence_decision:<br/>answer · sourced correction · insufficient evidence"]
-  SG --> SV["Verifier<br/>cited passage ids must be in the packet"]
-  SV -->|"insufficient evidence"| SAB["Abstain<br/>(in the question's language)"]
-  SV --> SO["Answer + passage citations<br/>(file, page, cells)"]
-  SAB --> SO
-  class SG llm
-  class SDB sql
-`;
 // engine -> [diagram source, language-independent?]; ours has a German version
 // The final pipeline has no G1 keyword rules since 5 Dec 14:55 (measured: 231 unchanged): Kev's category decides.
 const noKeywordRules = d => d.split('\n').filter(l => !l.startsWith('  N --> G1[')).join('\n')
@@ -873,12 +828,7 @@ const noKeywordRules = d => d.split('\n').filter(l => !l.startsWith('  N --> G1[
   .replace('<br/>category · question type · vague?', '<br/>decides price · shop · wind load · third-party (no keyword lists)<br/>category · question type · vague?')
   .replace('<br/>Kategorie · Fragetyp · vage?', '<br/>entscheidet Preis · Shop · Windlast · Fremdprodukte (keine Wortlisten)<br/>Kategorie · Fragetyp · vage?');
 const DIAGRAMS = {
-  jan: () => DIAGRAM_JAN, ghassen: () => DIAGRAM_GHASSEN('70B'), ghassen8b: () => DIAGRAM_GHASSEN('8B'),
-  jan2: () => DIAGRAM_JAN2, jan_fields: () => DIAGRAM_JAN2, jakob: () => DIAGRAM_JAKOB, jakob_std8b: () => DIAGRAM_JAKOB_STD,
-  // ours before the constraint fixes (5 Dec, 84b8826): the final diagram without the new checks
-  amine: () => (diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN).replace('<br/>a condition of the question not in the table<br/>(board thickness, membrane thickness) → not documented', '').replace('<br/>Bedingung der Frage nicht in der Tabelle<br/>(Plattendicke, Bahndicke) → nicht dokumentiert', '')
-    .replace(' / variant (-B)', '').replace(' / Variante (-B)', '').replace('<br/>(also “RP75 in 380”)', '').replace('<br/>(auch „RP75 in 380“)', '')
-    .replace("<br/>+ Ghassen's list: BM25 + BGE-M3 + bge-reranker on his index (weight 2)", '').replace('<br/>+ Ghassens Liste: BM25 + BGE-M3 + bge-reranker auf seinem Index (Gewicht 2)', '').replace('  GHI[("Ghassen\'s ingestion + index<br/>Docling + OCR · table rows as chunks · duplicates removed<br/>newest version wins · BGE-M3 vectors<br/>embedder + reranker on the GPU node<br/>unreachable → our search alone")] -.-> RET\n  class GHI aux\n', '').replace('  GHI[("Ghassens Ingestion + Index<br/>Docling + OCR · Tabellenzeilen als Chunks · Duplikate entfernt<br/>neueste Version gewinnt · BGE-M3-Vektoren<br/>Embedder + Reranker auf dem GPU-Server<br/>nicht erreichbar → nur unsere Suche")] -.-> RET\n  class GHI aux\n', ''),
+  hybrid70b: () => DIAGRAM_HYBRID('70B'), clef: () => DIAGRAM_CLEF,
 };
 const CLASSDEF = {
   dark:  `\n  classDef llm fill:#2a2346,stroke:#a594ff,color:#ece9ff\n  classDef sql fill:#16322a,stroke:#3ccf91,color:#dcf7ea\n  classDef aux fill:#3a2a12,stroke:#f0a030,color:#fde9c8\n`,
@@ -1030,7 +980,7 @@ function docUrl(s) { return '/doc?path=' + encodeURIComponent(s.path) + (kindOf(
 // show a document page or a picture in the side panel (phones: new tab)
 function openViewer(url, kind, title, meta) {
   if ((narrow() && kind !== 'pdf' && !url.startsWith('data:')) || kind === 'doc') { window.open(url, '_blank', 'noopener'); return; }
-  if (pdfDoc) { pdfDoc.destroy(); pdfDoc = null; } pdfTok = null;
+  if (pdfDoc) { pdfDoc.loadingTask.destroy(); pdfDoc = null; } pdfTok = null;   // pdf.js 6: the document has no destroy()
   const pane = $('#pane-src'); pane.replaceChildren();
   const head = el('div', 'shead'), l = el('div', 'l');
   l.append(el('b', null, title), el('small', null, meta || ''));
@@ -1078,7 +1028,7 @@ async function showPdf(v, url, title) {
     if (pdfTok !== tok) return;
     sc.replaceChildren(); const f = document.createElement('iframe'); f.src = url; f.title = title; f.style.cssText = 'width:100%;height:100%;border:0;background:#fff'; sc.style.padding = '0'; sc.append(f); return;
   }
-  if (pdfTok !== tok) { doc.destroy(); return; }
+  if (pdfTok !== tok) { doc.loadingTask.destroy(); return; }
   pdfDoc = doc;
   const N = doc.numPages, cited = Math.min(Math.max(want, 1), N);
   if (want > N) cit.hidden = true;
@@ -1149,11 +1099,10 @@ function openSource(s) {
 }
 // ---------- diagram
 let diagramReady = null, diagramLang = null, diagramKey = null, diagramN = 0, selected = null, running = null;
-const ENGINE_NAME = { alpine:"Kev-gated hybrid RAG (final) · Kev gate + SQL product check, SQL templates, Ghassen's ingestion + retrieval, fixes from Jakob's benchmark", amine:'Amine · SQL templates + Kev router + 8B claims (before the fixes)', jan_fields:"Jan · Kev gate + BM25 on Jakob's DB (8B)", jan:'Jan · BM25 baseline (8B)', ghassen:'Ghassen · hybrid retrieval + 70B claims', ghassen8b:'Ghassen · hybrid retrieval + 8B claims',
-  jan2:'Jan · Kev gate + BM25 (8B)', jakob:'Jakob · Clef gate + hybrid (8B)', jakob_std8b:'Jakob · Standard 8B' };
-// teammate pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
-const REMOTE = new Set(['amine', 'ghassen', 'ghassen8b', 'jan2', 'jan_fields', 'jakob', 'jakob_std8b']);
-const ALL_ENGINES = ['alpine', 'amine', 'ghassen', 'jan2', 'jakob'];
+const ENGINE_NAME = { alpine:"Kev-gated hybrid RAG (final) · Kev gate + SQL product check, SQL templates, the ingestion pipeline + retrieval, fixes from the 108-case benchmark", hybrid70b:'Hybrid RAG · hybrid retrieval + 70B claims', clef:'Clef gate + hybrid retry (8B)' };
+// other pipelines served from their own worktrees (engines/remote.py): no live diagram, generic step labels
+const REMOTE = new Set(['hybrid70b', 'clef']);
+const ALL_ENGINES = ['alpine', 'hybrid70b', 'clef'];
 // which engine's diagram to show: the selected answer's, else the picker's
 const diagEngine = () => {   // the panel picker wins, else the selected answer's engine, else the dropdown's
   const e = $('#diagSel').value || (selected ? selected.engine : $('#engine').value);
@@ -1162,14 +1111,14 @@ const diagEngine = () => {   // the panel picker wins, else the selected answer'
 const diagIs = e => !!mm.querySelector('svg') && !!diagramKey && diagramKey.split('|')[0] === e;
 function ensureDiagram() {
   const eng = diagEngine(), dark = theme() === 'dark';
-  diagramLang = !['alpine', 'amine'].includes(eng) ? 'en' : (lang === 'de' ? 'de' : 'en');   // teammates': English only
+  diagramLang = eng !== 'alpine' ? 'en' : (lang === 'de' ? 'de' : 'en');   // other engines: English only
   const key = [eng, diagramLang, dark].join('|');
   if (diagramReady && key === diagramKey) return diagramReady;
   diagramKey = key; mm.replaceChildren();
   $('#diagTitle').textContent = ENGINE_NAME[eng];
-  $('#lgSqlItem').style.display = ['alpine', 'amine'].includes(eng) ? '' : 'none';
-  $('#lgIdxItem').style.display = ['alpine', 'amine', 'jan'].includes(eng) ? 'none' : '';
-  $('#lgAuxItem').style.display = ['ghassen', 'ghassen8b', 'jakob'].includes(eng) ? '' : 'none';
+  $('#lgSqlItem').style.display = eng === 'alpine' ? '' : 'none';
+  $('#lgIdxItem').style.display = eng === 'alpine' ? 'none' : '';
+  $('#lgAuxItem').style.display = ['hybrid70b', 'clef'].includes(eng) ? '' : 'none';
   mermaid.initialize({ startOnLoad:false, theme: dark ? 'dark' : 'default', securityLevel:'strict',
     themeVariables:{ fontFamily:getComputedStyle(document.body).fontFamily, fontSize:'20px' }, flowchart:{ htmlLabels:true, curve:'basis' } });
   const src = DIAGRAMS[eng] ? DIAGRAMS[eng]() : noKeywordRules(diagramLang === 'de' ? DIAGRAM_DE : DIAGRAM_EN);
@@ -1271,17 +1220,6 @@ function pathOf(trace, route, qlang) {
   ids.push('REN');
   return { ids, reason };
 }
-function pathOfJan(trace) {
-  const st = Object.fromEntries(trace.map(t => [t.stage, t.info || {}]));
-  const g = st.filter_gate || {}, ids = ['JQ', 'JS1'], failed = g.failed || [];
-  if (g.decision === 'reject') return { ids: [...ids, 'JREJ'], reason: ['janRej', g.reason] };
-  if (g.decision === 'clarify') return { ids: [...ids, 'JCLR'], reason: ['janClr'] };
-  if (!failed.includes('stage1')) ids.push('JS2');
-  ids.push('JMAP', 'JBM');
-  if (!st.generate8b) return { ids: [...ids, 'JNONE'], reason: ['janNone'] };
-  return { ids: [...ids, 'JGEN', 'JOUT'], reason: [failed.length ? 'janFallback' : 'janAns', (st.bm25 || {}).candidates] };
-}
-const LIVE_JAN = { index:['JQ'], filter_gate:['JS1','JS2','JMAP'], bm25:['JBM'], generate8b:['JGEN'], cite:['JOUT'] };
 function reasonText(r) { if (!r) return ''; const w = T().why[r[0]]; return typeof w === 'function' ? w(...r.slice(1)) : w; }
 const LIVE = { normalise:['Q','N'], gates:['G1','G2','G3','RW'], route:['RT'], retrieve:['RET'], generate:['GEN'], verify:['VER'], translate:['TR'], render:['REN'] };
 
@@ -1309,7 +1247,6 @@ const CONF = { de:['KI Konfidenz', { Hoch:'Hoch', Mittel:'Mittel', Niedrig:'Nied
                fr:['Confiance IA', { Hoch:'Élevée', Mittel:'Moyenne', Niedrig:'Faible' }], it:['Confidenza IA', { Hoch:'Alta', Mittel:'Media', Niedrig:'Bassa' }] };
 function routeLabel(route, trace, engine, refusal) {
   const r = ((trace.find(t => t.stage === 'route') || {}).info) || {}, L = T().route;
-  if (engine === 'jan') return route === 'rag' ? L.janRag : route === 'clarify' ? L.janClr : refusal === 'not_documented' ? L.janNone : L.janRej;
   if (route === 'template') return L[r.path] || L.template;
   return L[route] || route;
 }
@@ -1478,7 +1415,7 @@ function makeCard(engine, parent, primary) {
   if (named) top.append(el('span', 'eng' + (engine !== 'alpine' ? ' ' + engine : '')), el('b', null, ENGINE_NAME_SHORT[engine] || engine));
   top.append(el('span', 'grow'), clock);
   card.append(top); parent.append(card);
-  const first = engine === 'jan' ? 'JQ' : 'Q';
+  const first = 'Q';
   const item = { card, engine, path: null, trace: [], live: { seen: [first], last: [first] } };
   if (primary) showPath(item);
   return { item, clock };
@@ -1496,7 +1433,7 @@ function completeCard(item, clock, d, turn, steps) {
   const top = item.card.querySelector('.card-top'); if (top && !top.querySelector('b')) top.remove();   // the time is in the footer
   clock.textContent = d.duration_s.toFixed(2) + ' s';
   item.trace = d.trace;
-  item.path = REMOTE.has(engine) ? { ids: [], reason: [] } : engine === 'jan' ? pathOfJan(d.trace) : pathOf(d.trace, d.route, qlang);
+  item.path = REMOTE.has(engine) ? { ids: [], reason: [] } : pathOf(d.trace, d.route, qlang);
   renderAnswer(item, d, qlang || lang, turn);
   if (selected === item) showPath(item);
   return qlang;
@@ -1532,11 +1469,9 @@ function runCard(q, engine, parent, primary, opts, turn) {
       if (d.type === 'progress') {
         if (d.stage === 'normalise' && d.info && d.info.lang && !opts.lang) setLang(d.info.lang);   // UI follows the question's language
         settle(d.stage);
-        const info = d.info || {}, rejected = engine === 'jan' && d.stage === 'filter_gate' && info.decision && info.decision !== 'handle';
-        if (engine === 'jan') step('next', 'j_' + (rejected ? 'cite' : d.stage));
-        else step('next', d.stage === 'route' ? 'route_' + info.route : d.stage);
-        let ids = (engine === 'jan' ? LIVE_JAN : LIVE)[d.stage] || [];
-        if (rejected) ids = ['JS1', info.decision === 'reject' ? 'JREJ' : 'JCLR'];
+        const info = d.info || {};
+        step('next', d.stage === 'route' ? 'route_' + info.route : d.stage);
+        const ids = LIVE[d.stage] || [];
         item.live.seen.push(...ids); item.live.last = ids;
         if (selected === item && diagIs(engine)) markLive(item.live);
       } else if (d.type === 'result') {
@@ -1565,7 +1500,7 @@ let view = 'chat', ctxOff = false;
 function persist() { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); return true; } catch { toast(T().full); return false; } }
 const site = () => db.sites.find(s => s.id === db.active) || db.sites[0];
 const siteName = s => s.name || T().general;
-const primaryResult = t => t.results.alpine || t.results.jan || Object.values(t.results)[0];
+const primaryResult = t => t.results.alpine || Object.values(t.results)[0];
 
 function renderSites() {
   const list = $('#sitelist'); list.replaceChildren();
@@ -1849,11 +1784,12 @@ function setBusy(b) { busy = b; sendBtn.disabled = b; }
 
 const engineSel = $('#engine');
 engineSel.value = 'alpine';  // every visit starts on the final pipeline (cross-pipeline benchmark, 5 Dec); others stay one click away
-// teammate engines whose service is not running are shown but disabled
+// remote engines whose service is not running are shown but disabled
 fetch('/api/engines').then(r => r.json()).then(av => {
   REMOTE.forEach(e => { const o = engineSel.querySelector(`option[value="${e}"]`); if (o && !av[e]) { o.disabled = true; o.textContent = ENGINE_NAME[e] + ' (offline)'; } });
   if (engineSel.selectedOptions[0] && engineSel.selectedOptions[0].disabled) engineSel.value = 'alpine';
 }).catch(() => {});
+engineSel.value = 'hybrid70b';   // demo default: hybrid search + 70B claims
 engineSel.onchange = () => { localStorage.setItem('ad-engine', engineSel.value); if (!selected && pipeVisible()) ensureDiagram(); };
 
 // what a follow-up refers to: the last answered question of this job site
@@ -1879,14 +1815,14 @@ function send(q, opts = {}) {
   if (opts.prev === undefined && !opts.noCtx && !ctxOff) { const c = lastCtx(); if (c) { opts.prev = c.prev; opts.asked = c.asked; } }
   hero.hidden = true; setBusy(true); ctxOff = false; $('#ctx').hidden = true;
   qBubble(q, opts.lang);
-  const engines = opts.engines || (engineSel.value === 'compare' ? ['alpine', 'jan']
+  const engines = opts.engines || (engineSel.value === 'compare' ? ['hybrid70b', 'clef']
     : engineSel.value === 'compare_all' ? ALL_ENGINES.filter(e => { const o = engineSel.querySelector(`option[value="${e}"]`); return !o || !o.disabled; })
     : [engineSel.value]);
   let parent = log;
   if (engines.length > 1) { parent = el('div', 'pair'); log.append(parent); }
   const s = site(), turn = { id: uid(), q, at: Date.now(), lang: opts.lang || null, results: {} };
   const runs = engines.map((e, i) => runCard(q, e, parent, i === 0, opts, turn).then(d => { turn.results[e] = d; }));
-  if (demo && wide()) openPanel('pipe');
+  if (engines.length > 1 && pipeVisible()) closePanel();   // compare: answers get the width
   toBottom();
   Promise.allSettled(runs).then(() => {
     s.turns.push(turn); persist(); setBusy(false); syncSiteChrome(); qi.focus();
@@ -1903,13 +1839,12 @@ document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest(
 menu.addEventListener('click', e => { if (e.target.closest('button')) menu.hidden = true; });
 let demo = localStorage.getItem('ad-demo') === '1';
 function syncDemo() { $('#demoBtn').classList.toggle('on', demo); app.classList.toggle('demo', demo); }
-$('#demoBtn').onclick = () => { demo = !demo; localStorage.setItem('ad-demo', demo ? '1' : '0'); syncDemo(); if (demo) openPanel('pipe'); else closePanel(); };
+$('#demoBtn').onclick = () => { demo = !demo; localStorage.setItem('ad-demo', demo ? '1' : '0'); syncDemo(); };
 let outdoor = localStorage.getItem('ad-outdoor') === '1';
 function syncOutdoor() { document.body.classList.toggle('outdoor', outdoor); $('#sunBtn').classList.toggle('on', outdoor); }
 $('#sunBtn').onclick = () => { outdoor = !outdoor; localStorage.setItem('ad-outdoor', outdoor ? '1' : '0'); syncOutdoor(); };
 document.querySelectorAll('#langSw button').forEach(b => b.onclick = () => setLang(b.dataset.l));   // manual switch; questions still switch it automatically
 syncOutdoor(); syncDemo(); setLang('de'); renderSite();
-if (demo && wide()) openPanel('pipe');
 qi.focus();
 </script>
 </body>

@@ -1,7 +1,7 @@
-"""Run any engine over Jakob's 108-case development benchmark and score it with his scorer.
+"""Run any engine over the 108-case development benchmark and score it with the kit's scorer.
 
-    uv run python -m scripts.bench_jakob --engine alpine|ghassen|jan2|jan_fields|jakob [--limit N]
-        [--kit ../data/derived/teammates/jakob/kit] [--out ../data/derived/teammates/runs]
+    uv run python -m scripts.bench_dev108 --engine alpine|hybrid70b|clef [--limit N]
+        [--kit ../data/derived/engines/kit/kit] [--out ../data/derived/engines/runs]
 
 Kit: release `team-benchmark-rev3-repaired-r1` (questions, labels, fields-repaired.sqlite, score.py), extracted
 outside git. Predictions follow the kit README: id, question, outcome, answer, citations, elapsed_seconds.
@@ -10,11 +10,11 @@ Outcome: route template/rag -> "answer", clarify -> "clarification", refuse -> "
 with a refusal_category (our sourced "not documented: ... lists X, not Y" trap answers) -> "insufficient_evidence",
 the same rule as our own scorer (eval/scorer.py response_kind).
 
-Citations: engines that retrieve from fields-repaired.sqlite (jakob, jan_fields) return the passage ids they cite;
+Citations: engines that retrieve from fields-repaired.sqlite (clef) return the passage ids they cite;
 those are passed through unchanged. Every other engine cites (document, physical page) from its own index, so each
-cited page is mapped to ONE passage of that page in Jakob's database: the passage whose excerpt shares the most
+cited page is mapped to ONE passage of that page in the benchmark DB: the passage whose excerpt shares the most
 numbers/codes with the answer (ties: lowest id). This mapping is lossy (a page can hold several passages, and a
-document missing from his index cannot be cited), so for those engines outcome and core-answer accuracy compare
+document missing from the benchmark DB cannot be cited), so for those engines outcome and core-answer accuracy compare
 fairly, while grounded-core and strict pass are a lower bound.
 """
 
@@ -31,8 +31,8 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 REPO = Path(__file__).resolve().parents[1]
-KIT = REPO.parent / "data" / "derived" / "teammates" / "jakob" / "kit"
-OUT = REPO.parent / "data" / "derived" / "teammates" / "runs"
+KIT = REPO.parent / "data" / "derived" / "engines" / "clef" / "kit"
+OUT = REPO.parent / "data" / "derived" / "engines" / "runs"
 OUTCOME = {"template": "answer", "rag": "answer", "clarify": "clarification", "refuse": "insufficient_evidence"}
 TOKEN = re.compile(r"[A-Za-z]*\d[\w.,/-]*")
 
@@ -107,7 +107,7 @@ def main() -> int:
     answer = answer_fn_for(a.engine)
     mapper = Mapper(a.kit / "fields-repaired.sqlite")
     a.out.mkdir(parents=True, exist_ok=True)
-    stem = f"jakob108_{a.engine}{('_' + a.tag) if a.tag else ''}_{datetime.now():%Y%m%d_%H%M%S}"
+    stem = f"dev108_{a.engine}{('_' + a.tag) if a.tag else ''}_{datetime.now():%Y%m%d_%H%M%S}"
     pred_path = a.out / f"{stem}.predictions.jsonl"
     mapped = native = unmapped = 0
     route_path = a.out / f"{stem}.routes.jsonl"  # engine route per case, kept out of the kit's prediction format

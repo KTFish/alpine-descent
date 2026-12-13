@@ -9,6 +9,12 @@ from src.sfs_assistant.core.types import Claim, Slots
 from src.sfs_assistant.gates import rules
 from src.sfs_assistant.paths.hardboard import _thickness
 from src.sfs_assistant.verify.checks import cl_mismatch, numbers
+from src.sfs_assistant.config import SETTINGS
+
+needs_db = pytest.mark.skipif(
+    not SETTINGS.db_path.exists() or SETTINGS.db_path.stat().st_size == 0,  # sqlite leaves an empty file on connect
+    reason="derived SFS database not available",
+)
 
 
 def _claim(text: str) -> Claim:
@@ -177,6 +183,7 @@ def test_tia_sleeve_length(question: str, sleeve: int) -> None:
         ("Gibt es die BS-6,1 auch in 95 mm?", False),
     ],
 )
+@needs_db
 def test_premise_other_length(question: str, exists: bool) -> None:
     pytest.importorskip("sqlite3")
     from src.sfs_assistant.gates import premise
@@ -969,7 +976,7 @@ def test_drill_through(q: str, hit: bool) -> None:
     assert bool(_DRILL_THROUGH.search(q)) == hit
 
 
-# ---- night of 5 Dec: product benchmark (Jan's 34 questions) and the C37 adjudicated FPs
+# ---- night of 5 Dec: product benchmark (the 34-question product set's questions) and the C37 adjudicated FPs
 @pytest.mark.parametrize(
     ("q", "out"),
     [
@@ -1100,6 +1107,7 @@ def test_brand_guard_names_other_makers_only():
     assert not guards.BRAND.search("BS-S-4,8 statt BS-4,8 auf Holz?")  # a substitution word is not a brand
 
 
+@needs_db
 def test_slash_glued_letters_are_not_a_family():
     from src.sfs_assistant.gates import premise
 
@@ -1107,6 +1115,7 @@ def test_slash_glued_letters_are_not_a_family():
     assert keys == ["IFIGC82X40"]  # "IF" no longer resolved to IF-70×70
 
 
+@needs_db
 def test_application_question_pins_own_sheet_page_one():
     from src.sfs_assistant.retrieval import search
 
@@ -1114,6 +1123,7 @@ def test_application_question_pins_own_sheet_page_one():
     assert not search._section_pins("Wie lang ist die längste BS-6,1?", ["BS6,1"])
 
 
+@needs_db
 def test_deck_thickness_filters_by_sheet_minimum():
     from src.sfs_assistant.paths import deck_thickness
 
@@ -1122,6 +1132,7 @@ def test_deck_thickness_filters_by_sheet_minimum():
     assert deck_thickness.deck_thickness_answer("Welche Schraube für 120 mm Dämmung?", "de") is None
 
 
+@needs_db
 def test_existence_verb_length_is_checked():
     from src.sfs_assistant.gates import premise
 
@@ -1143,6 +1154,7 @@ def test_decimal_comma_is_not_a_buildup():
     assert m and "240" in m.groups()
 
 
+@needs_db
 def test_substrate_limits():
     from src.sfs_assistant.paths import deck_thickness as dt
 
@@ -1157,6 +1169,7 @@ def test_substrate_limits():
     assert dt.deck_thickness_answer("Welche Schraube für 160 mm Dämmung auf Beton?", "de") is None
 
 
+@needs_db
 def test_sleeve_material_is_plastic():
     from src.sfs_assistant.gates import premise
     from src.sfs_assistant.paths import sleeve_material
@@ -1168,6 +1181,7 @@ def test_sleeve_material_is_plastic():
     assert sleeve_material.sleeve_material_answer(q, premise.check(q), "de") is None
 
 
+@needs_db
 def test_osb_below_timber_minimum():
     from src.sfs_assistant.paths import deck_thickness as dt
 
@@ -1175,6 +1189,7 @@ def test_osb_below_timber_minimum():
     assert d is not None and d.refusal_category == "not_documented"
 
 
+@needs_db
 def test_steel_above_single_sheet_max_is_not_allowed():
     from src.sfs_assistant.paths import deck_thickness as dt
 
@@ -1190,6 +1205,7 @@ def test_membrane_maker_is_not_a_foreign_combination():
     assert guards.BRAND.search("Darf ich Hilti-Schrauben mit RP50n-Tüllen kombinieren?")
 
 
+@needs_db
 def test_grade_and_slab_thickness_together():
     from src.sfs_assistant.paths import deck_thickness as dt
 
@@ -1204,6 +1220,7 @@ def test_replacement_wording_needs_a_code():
     assert availability._SUCCESSOR.search("What is the newest replacement for the IG-6,0?")
 
 
+@needs_db
 def test_limits_without_which_word_and_stahlbeton():
     from src.sfs_assistant.paths import deck_thickness as dt
 

@@ -1,7 +1,7 @@
 """G3: LLM scope gates on Apertus-8B.
 
 Two variants, compared by the eval (team decision: keep both until numbers decide):
-- `jan_gate`: the team baseline `src/gate.py::classify_query` (tool-call, handle/reject, fail-open).
+- `filter_gate`: the team baseline `src/gate.py::classify_query` (tool-call, handle/reject, fail-open).
 - `ab_scope_gate`: Kev-style single-token A/B decision read from logprobs -> p(in scope).
 """
 
@@ -49,27 +49,27 @@ def ab_scope_gate(question: str) -> GateVerdict:
         return GateVerdict("ab_8b", True, 0.5, (time.perf_counter() - t0) * 1000, f"error:{exc}")
 
 
-def jan_gate(question: str) -> GateVerdict:
+def filter_gate(question: str) -> GateVerdict:
     t0 = time.perf_counter()
     try:
         from src.gate import classify_query  # team baseline (PR #3)
 
         r = classify_query(question, timeout=4.0)
         return GateVerdict(
-            "jan_8b_toolcall",
+            "filter_8b_toolcall",
             r.decision == "handle",
             1.0 if r.decision == "handle" else 0.0,
             r.latency_ms,
             f"{r.reason_category}{' fallback' if r.fallback_triggered else ''}",
         )
     except Exception as exc:
-        log.warning("jan gate failed: %s", exc)
-        return GateVerdict("jan_8b_toolcall", True, 0.5, (time.perf_counter() - t0) * 1000, f"error:{exc}")
+        log.warning("filter gate failed: %s", exc)
+        return GateVerdict("filter_8b_toolcall", True, 0.5, (time.perf_counter() - t0) * 1000, f"error:{exc}")
 
 
 # adapters for `python -m src.sfs_assistant.eval.gate_eval --gate ...`
-def jan_gate_fn(question: str) -> tuple[str, float]:
-    v = jan_gate(question)
+def filter_gate_fn(question: str) -> tuple[str, float]:
+    v = filter_gate(question)
     return ("handle" if v.in_scope else "reject"), v.p_in_scope
 
 

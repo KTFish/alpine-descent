@@ -90,7 +90,7 @@
 </head>
 <body>
 <iframe id="app" title="SFS Flat Roof Assistant (live)" inert allow="clipboard-read; clipboard-write; fullscreen"></iframe>
-<video id="film" src="/show/film.mp4?v=jakob" preload="auto" playsinline></video>
+<video id="film" src="/show/film.mp4?v=2" preload="auto" playsinline></video>
 
 <div id="panel">
   <div><span class="dot" id="dFilm"></span>Film <span id="sFilm">loading…</span> &nbsp; <span class="dot" id="dApp"></span>Chat <span id="sApp">checking…</span></div>
@@ -102,7 +102,7 @@
 <div id="deck" aria-hidden="true" tabindex="-1">
   <button class="pill" id="closeBtn" type="button">✕ Chat</button>
   <div id="stage">
-    <!-- Placeholder deck (from docs/submission/pitch-outline.md). The real one comes from a teammate: ?slides=<url>. -->
+    <!-- Placeholder deck; the real one is slides/pitch.html (or ?slides=<url>). -->
     <section class="slide title">
       <div class="brand"><i></i>Alpine Descent <span>· Hack Apertus Basel 2026 · SFS track</span></div>
       <div class="bar"></div>
@@ -224,6 +224,7 @@ film.addEventListener('timeupdate', () => { if (film.duration && film.duration -
 film.addEventListener('ended', toApp);
 function toApp() {
   if (state === 'app' || state === 'slides') return;
+  try { localStorage.setItem('ad-film-seen', '1'); } catch {}
   loadApp(); state = 'app';
   cls('playing', false); cls('app', true);
   film.pause(); frame.inert = false;
@@ -231,7 +232,7 @@ function toApp() {
 }
 
 // ---------- slides
-// the final deck (web/slides/pitch.html, not in the repo); ?slides=<url> shows another one, ?slides=placeholder the placeholder slides
+// the final deck (web/slides/pitch.html); ?slides=<url> shows another one, ?slides=placeholder the placeholder slides
 const slidesQ = new URLSearchParams(location.search).get('slides');
 const ext = slidesQ === 'placeholder' ? null : (slidesQ || '/show/slides/pitch.html');
 const slides = [...stage.querySelectorAll('.slide')];
@@ -321,6 +322,9 @@ function onKey(e) {
 }
 addEventListener('keydown', onKey);
 film.addEventListener('click', () => state === 'intro' && startFilm());
+// the film plays once per browser; ?film plays it again
+if (new URLSearchParams(location.search).has('film')) { try { localStorage.removeItem('ad-film-seen'); } catch {} }
+else if ((() => { try { return localStorage.getItem('ad-film-seen'); } catch { return null; } })()) toApp();
 </script>
 </body>
 </html>

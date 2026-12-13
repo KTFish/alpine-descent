@@ -357,7 +357,7 @@ def build_products(root: Path, index: Path) -> bool:
     lines = [
         "# Phase 5 — Product codes and change review",
         "",
-        "The shared matcher extends Amine's implementation from `origin/feat/core-pipeline` at `4df4fbd`.",
+        "The shared matcher extends the core pipeline's implementation from `origin/feat/core-pipeline` at `4df4fbd`.",
         "",
         f"- {len(products)} product codes from {', '.join(f'{n} {kind}' for kind, n in sorted(origins.items()))}.",
         f"- {len(aliases)} source-backed alias mappings and {tagged:,} text pieces with product tags.",

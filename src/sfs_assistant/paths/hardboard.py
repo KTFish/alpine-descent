@@ -111,7 +111,7 @@ def hardboard_answer(question: str, sl: Slots, lang: Lang) -> Draft | None:
     if tf is None or tf not in documented:
         if tf is not None:
             # a thickness that is not documented: do not extrapolate, and say so from the table itself. Before, this
-            # fell through to RAG, which read the board's sheet as a yes (Jakob's 108, D06: 8 mm Aquapanel)
+            # fell through to RAG, which read the board's sheet as a yes (the 108-case benchmark, D06: 8 mm Aquapanel)
             r0 = rows[0]
             ev = _row_evidence("E1", r0, "hardboard_predrill", " | ".join(dict.fromkeys(
                 f"{r['board']} cover {r['cover_mm']} mm roof {r['roof_mm']} {r['system']}" for r in rows)))

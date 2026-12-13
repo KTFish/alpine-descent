@@ -90,7 +90,7 @@ def pullthrough_answer(question: str, sl: Slots, lang: Lang) -> Draft | None:
             t = float(th.group(1).replace(",", "."))
             same = [r for r in named if abs((r["thickness_mm"] or 0) - t) < 0.01]
             if not same:
-                # "Fatrafol 810/V at 2.5 mm" when only 1.5 mm is listed: the 1.5 mm value does not transfer (Jakob's
+                # "Fatrafol 810/V at 2.5 mm" when only 1.5 mm is listed: the 1.5 mm value does not transfer (108-case
                 # 108, D13); say what is documented instead of answering with the other thickness's row
                 for r in named[:3]:
                     d.evidence.append(_ev(len(d.evidence) + 1, r))
