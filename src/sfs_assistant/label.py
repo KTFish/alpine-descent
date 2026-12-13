@@ -1,6 +1,6 @@
 """Photo of a box label or product sheet -> the SFS products on it.
 
-The construction worker "often types the product number from the packaging" (Nick). Here they photograph it.
+The construction worker "often types the product number from the packaging" (SFS). Here they photograph it.
 
 OCR model: PP-OCR (PaddleOCR detection + recognition, open weights, Apache-2.0) run through RapidOCR on ONNX
 Runtime, CPU only, about a second per photo. No vision LLM on purpose: an LLM can "read" a plausible product code

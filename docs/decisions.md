@@ -25,7 +25,7 @@ Flags live in `config.py` (`Flags`) and can be overridden with `SFS_FLAG_<NAME>=
 | `use_dense` | **True** | False | **Mismatch.** Dense was measured and cut (§4), but the default is still on. Run with `SFS_FLAG_USE_DENSE=0` until the default is changed. |
 | `use_reranker` | False | False | Never measured (§4). |
 | `g3_router` | True | True | The 70B router (§2). |
-| `use_llm_gate` | True | True | Runs Jan's gate and the 8B A/B gate on every question; they decide only when the router is down (§2). |
+| `use_llm_gate` | True | True | Runs the Kev + BM25 pipeline's gate and the 8B A/B gate on every question; they decide only when the router is down (§2). |
 | `use_en_rewrite`, `use_template_path` | True | True | |
 | `verify_8b_support` | True | True | Despite the name, the support check uses `SETTINGS.model_judge`, which defaults to the 70B. |
 | `verify_70b_downgrade` | True | True | No effect with the default models: it only runs when the judge is not the 70B (`verify/checks.py`). |
@@ -48,8 +48,8 @@ Flags live in `config.py` (`Flags`) and can be overridden with `SFS_FLAG_<NAME>=
 | **Choice** | Run in parallel: G1 rules (hard words like price and EAN refuse directly; soft words like "lieferbar" or "order" refuse only if G3 agrees), G2 SQL premise check (does this product or length exist?), G3 Apertus-70B router, and the English rewrite for retrieval. G3 is five one-token calls in parallel: the category question twice (letter order reversed, averaged), a question-type classifier, and a "does the question say what it is about?" question twice. G3 refuses only at p ≥ 0.90. Missing inputs (product, substrate, build-up) are detected by slot rules in the router. |
 | **Code** | `gates/rules.py` (G1), `gates/premise.py` (G2), `gates/probes.py` (G3), `core/slots.py`; routing order in `pipeline.py` |
 | **Why** | On 231 questions the router wrongly refuses **0** answerable questions and catches 33 of 55 out-of-scope ones, in about 0.3 s. The LLM only decides *what kind* of question it is; facts stay with SQL. The vagueness question makes vague questions ask back instead of answering. C6 (vagueness question plus slot-regex and language-detection fixes) raised correct clarifications from 6 to 12 and the score from −8 to +17. |
-| **Lost** | Jan's 8B tool-call gate (`src/gate.py`, 48 answerable questions refused), rules alone (44), the 8B A/B logprob gate (18), an 8B swarm of yes/no questions (chance level: it says "no" almost every time), the 8B multiple-choice router (catches only 12). Jan's gate and the 8B A/B gate (`gates/llm_gate.py`) still run and are logged; they decide only when G3 is unavailable. |
-| **Open** | Jan's V2 two-stage gate (on `main`, not merged here) has not been run on the 231 questions. A Kev-style LoRA decision model on Apertus-8B ties the 70B router on the 231 questions (0 wrongly refused, 33 caught); not used, since the gateway cannot serve adapters (experiments.md). |
+| **Lost** | The Kev + BM25 pipeline's 8B tool-call gate (`src/gate.py`, 48 answerable questions refused), rules alone (44), the 8B A/B logprob gate (18), an 8B swarm of yes/no questions (chance level: it says "no" almost every time), the 8B multiple-choice router (catches only 12). The Kev + BM25 pipeline's gate and the 8B A/B gate (`gates/llm_gate.py`) still run and are logged; they decide only when G3 is unavailable. |
+| **Open** | the Kev + BM25 pipeline's V2 two-stage gate (on `main`, not merged here) has not been run on the 231 questions. A Kev-style LoRA decision model on Apertus-8B ties the 70B router on the 231 questions (0 wrongly refused, 33 caught); not used, since the gateway cannot serve adapters (experiments.md). |
 | **Status** | decided |
 
 ## 3. Answer paths (SQL template vs RAG)
@@ -102,6 +102,6 @@ Flags live in `config.py` (`Flags`) and can be overridden with `SFS_FLAG_<NAME>=
 2. Numbers are re-checked after rendering (`pipeline.py`, `verify/checks.py::post_render_ok`).
 3. `practice_set/SFS_test_set_5` is used only for milestone runs (`eval/run.py --include-test`), never for design, tests or prompts.
 4. No SFS-derived content in the repo or in shared pages. Everything derived stays in `SFS_DERIVED_DIR`, which `config.py` refuses to accept inside the repo.
-5. LoRA research uses only question → label pairs. Adapters may go to a private HF model repo (Amine, 4 Dec evening: the earlier "never on the Hub" was our own caution, not an event rule; the training data has no SFS document text).
+5. LoRA research uses only question → label pairs. Adapters may go to a private HF model repo (4 Dec evening: the earlier "never on the Hub" was our own caution, not an event rule; the training data has no SFS document text).
 6. No response cache in the scored batch run (`batch.py` exits if `SFS_FLAG_RESPONSE_CACHE` is on).
 7. Timestamps (`started_at`, `finished_at`, `duration_s`) are measured around the real pipeline call (`batch.py::timed_answer`).

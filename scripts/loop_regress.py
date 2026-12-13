@@ -12,8 +12,8 @@ import re
 import sys
 import time
 
-OUT = "D:/Projects/SFS-Track-Apertus-Hackathon-Basel/data/derived/loop_regress"
-LOOP = "D:/Projects/SFS-Track-Apertus-Hackathon-Basel/data/derived/review/loop_rounds"  # round*.txt, outside the repo
+OUT = "<workspace>/data/derived/loop_regress"
+LOOP = "<workspace>/data/derived/review/loop_rounds"  # round*.txt, outside the repo
 
 
 def questions() -> list[str]:

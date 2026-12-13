@@ -13,7 +13,7 @@ from src.sfs_assistant.core import lang as langmod
 from src.sfs_assistant.gates import premise
 from src.sfs_assistant.retrieval import search
 
-OUT = Path(__file__).resolve().parents[3] / "data/derived/teammates/retrieval"
+OUT = Path(__file__).resolve().parents[3] / "data/derived/engines/retrieval"
 rows, lat = [], []
 for q in map(json.loads, (OUT / "questions.jsonl").read_text(encoding="utf-8").splitlines()):
     t0 = time.perf_counter()

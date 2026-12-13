@@ -8,6 +8,12 @@ pytest.importorskip("rapidocr_onnxruntime")
 PIL = pytest.importorskip("PIL")
 from PIL import Image, ImageDraw, ImageFilter, ImageFont  # noqa: E402
 from src.sfs_assistant import label  # noqa: E402
+from src.sfs_assistant.config import SETTINGS  # noqa: E402
+
+needs_db = pytest.mark.skipif(
+    not SETTINGS.db_path.exists() or SETTINGS.db_path.stat().st_size == 0,  # sqlite leaves an empty file on connect
+    reason="derived SFS database not available",
+)
 
 
 def _label(lines: list[str]) -> bytes:
@@ -34,6 +40,7 @@ def _db_or_skip():
         pytest.skip("fact database not available")
 
 
+@needs_db
 def test_article_number_gives_exact_product_with_its_page():
     _db_or_skip()
     r = label.read(_label(["SFS isofast", "BS-6,1x100", "Art.-Nr. 2155075", "500 Stk."]))

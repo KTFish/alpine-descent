@@ -22,6 +22,6 @@ typecheck:
 	uv run mypy src tests scripts
 
 test:
-	uv run pytest tests/test_gate.py -v
+	uv run pytest tests --ignore=tests/quality
 
 check: lint format-check typecheck test

@@ -129,7 +129,7 @@ class CodeIndex:
             if m_sp and split(key(f"{m_sp.group(1)}x{m_sp.group(2)}"))[0] in self.families:
                 surf = f"{m_sp.group(1)}×{m_sp.group(2)}"
             # a variant letter after the length ("BS-4.8×50-B") is its own row with its own material no. and PU; the
-            # candidate regex stops before "-B", so the plain ×50 row was answered (Jakob's 108, D20). Kept only when
+            # candidate regex stops before "-B", so the plain ×50 row was answered (108-case set, D20). Kept only when
             # that exact variant is a known code.
             sv = re.search(re.escape(surf) + r"\s?-\s?([A-Za-z]{1,2})(?![A-Za-z0-9])", clean(text))
             if sv and key(f"{surf}{sv.group(1)}") in self.codes:

@@ -1,7 +1,7 @@
 # The pipeline, step by step
 
 **As of:** `feat/core-pipeline` at `f2213dc` (4 Dec, 18:51). Latest full run **C12: +34.0 points, 26 false positives** on 231 questions (median answer time 0.72 s).
-Numbers and reasons: [decisions.md](decisions.md), [experiments.md](experiments.md). Target design and score history: [architecture-final.md](architecture-final.md).
+Numbers and reasons: [decisions.md](decisions.md), [experiments.md](experiments.md). Score history: [eval-history.md](eval-history.md).
 
 Read it in this order: the **overview** first, then zoom into one part at a time.
 Colours: **red** = built and running · **grey dashed** = switched off or an experiment.
@@ -84,7 +84,7 @@ flowchart LR
     G2 --> R
     G3 --> R
     G4 --> R
-    N -.-> J["Jan's gate<br/>logged only"]
+    N -.-> J["the Kev + BM25 pipeline's gate<br/>logged only"]
 
     classDef impl fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#991b1b
     classDef alt fill:#e5e7eb,stroke:#111827,stroke-dasharray: 5 5,color:#111827
@@ -203,7 +203,7 @@ flowchart LR
 | Wrong product / board / build-up | code, no model: the claim names a near-miss code (TIA-T25 vs TI-T25), is about another product's sheet, another board (Powerpanel vs Aquapanel), or a CL range that doesn't contain the asked build-up → dropped |
 | Support + relevance | Apertus-70B, two one-letter questions per claim in parallel: does the page support the claim (drop below 0.35, "high" at 0.85)? Does the claim answer the question (drop below 0.25)? A failed support call drops the claim |
 | Translate | kept claims are translated into the question's language, then numbers and support are checked again |
-| Confidence | **Hoch**: everything kept, every score ≥ 0.85 · **Mittel**: an important claim was dropped, or a partial answer · **Niedrig**: not documented, or a clarifying question · refusals: Hoch (to confirm with Nick) |
+| Confidence | **Hoch**: everything kept, every score ≥ 0.85 · **Mittel**: an important claim was dropped, or a partial answer · **Niedrig**: not documented, or a clarifying question · refusals: Hoch (to confirm with SFS) |
 | Final check | after the text is written, any number that isn't in the evidence turns the answer into "not documented" |
 | Output | answer, sources, `started_at`, `finished_at`, `duration_s` measured for real |
 | **To build** | drop claims that quote an outdated page |
@@ -217,4 +217,4 @@ flowchart LR
 | Eval: 231 questions (practice 20 + synthetic 211), 70B judge, scorer FP −3 / correct +1 / needless refusal −0.5 | built; C6 +17 → C9b +17.5 → **C12 +34.0 / 26 FP**. Runs vary by about ±3 FP on identical code |
 | Chat UI with a live pipeline diagram (`server.py`, `web/index.html`) | built; shows the route and `path` (availability / warranty) per answer |
 | Kev decision model: LoRA on Apertus-v1.5-8B, trained on HF Jobs | ties the 70B router; used only if it beats G3 on the 231 questions |
-| Jan's V2 gate (on `main`) | not yet measured on the 231 questions |
+| The V2 filter gate (on `main`) | not yet measured on the 231 questions |

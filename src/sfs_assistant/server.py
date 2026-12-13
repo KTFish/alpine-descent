@@ -21,7 +21,6 @@ from fastapi.staticfiles import StaticFiles
 from . import followup, images, label
 from .config import SETTINGS
 from .core.types import Result
-from .engines.jan import engine as jan_engine
 from .engines import remote
 from .pipeline import answer
 
@@ -29,11 +28,10 @@ app = FastAPI(title="Alpine Descent – SFS assistant")
 WEB = Path(__file__).parent / "web"
 app.mount("/vendor", StaticFiles(directory=WEB / "vendor"), name="vendor")  # mermaid, served locally (works offline)
 
-# selectable in the UI: ours, Jan's first BM25 + Apertus-8B baseline (engines/jan), and the teammates' current
-# pipelines, each served untouched from its own worktree (engines/remote.py, engines/services/)
-ENGINES: dict[str, Callable[..., Result]] = {"alpine": answer, "jan": jan_engine.answer}
-ENGINES.update({name: remote.engine(name) for name in ("amine", "ghassen", "ghassen8b", "jan2", "jan_fields", "jakob", "jakob_std8b")})
-jan_engine.warm()  # load his BM25 chunk cache in the background
+# selectable in the UI: ours, and the hybrid RAG + 70B and Clef pipelines, each served untouched from its own
+# checkout (engines/remote.py, engines/services/)
+ENGINES: dict[str, Callable[..., Result]] = {"alpine": answer}
+ENGINES.update({name: remote.engine(name) for name in remote.DEFAULT_PORTS})
 images.library()  # index the SFS picture library once (file names only)
 threading.Thread(target=label.warm, daemon=True).start()  # load the OCR models in the background
 
@@ -56,7 +54,7 @@ def index() -> str:
 
 @app.get("/api/engines")
 def engines() -> dict[str, bool]:
-    """Which engines can answer right now (the teammate engines need their service running)."""
+    """Which engines can answer right now (the remote engines need their service running)."""
     up = remote.available()
     return {name: (name in up) if name in remote.DEFAULT_PORTS else True for name in ENGINES}
 
@@ -172,13 +170,18 @@ def batch_page() -> str:
 
 
 @app.post("/api/batch")
-async def batch_start(request: Request, name: str) -> dict[str, Any]:
+async def batch_start(request: Request, name: str, engine: str = "") -> dict[str, Any]:
     import re as _re
     import uuid
     from datetime import datetime
 
     from . import batch as batch_mod
 
+    engine = engine or os.environ.get("BATCH_ENGINE", "hybrid70b")  # the page sends the engine picked there
+    if engine not in ENGINES:
+        raise HTTPException(400, f"unbekannte Engine: {engine}")
+    if engine in remote.DEFAULT_PORTS and engine not in remote.available():
+        raise HTTPException(400, f"Engine {engine} läuft gerade nicht")
     ext = Path(name).suffix.lower()
     if ext not in BATCH_EXT:
         raise HTTPException(400, f"Dateityp {ext or '?'} nicht unterstützt: xlsx, xls, csv, json, jsonl, xml")
@@ -199,19 +202,23 @@ async def batch_start(request: Request, name: str) -> dict[str, Any]:
         raise HTTPException(400, f"Datei nicht lesbar: {exc}") from exc
     if not total:
         raise HTTPException(400, "keine Fragen in der Datei gefunden")
-    state: dict[str, Any] = {"total": total, "question_col": q_col, "dir": run_dir, "done": False, "error": None, "meta": None}
+    state: dict[str, Any] = {"total": total, "question_col": q_col, "dir": run_dir, "done": False, "error": None,
+                             "meta": None, "engine": engine}
     BATCH_JOBS[job] = state
 
     def run() -> None:
         try:
-            state["meta"] = batch_mod.run_batch(inp, run_dir, answer_fn=answer, label="pipeline", quiet=True, warmup=False)
+            # "pipeline" turns on the runner's response cache, which holds answers of the default engine only
+            label = "pipeline" if engine == "alpine" else engine
+            state["meta"] = batch_mod.run_batch(inp, run_dir, answer_fn=ENGINES[engine], label=label, quiet=True,
+                                                warmup=False)
         except BaseException as exc:  # noqa: BLE001  (SystemExit from the runner included)
             state["error"] = str(exc) or type(exc).__name__
         finally:
             state["done"] = True
 
     threading.Thread(target=run, daemon=True).start()
-    return {"job": job, "total": total, "question_col": q_col}
+    return {"job": job, "total": total, "question_col": q_col, "engine": engine}
 
 
 @app.get("/api/batch/{job}")

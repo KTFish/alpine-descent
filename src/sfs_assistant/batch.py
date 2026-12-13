@@ -124,12 +124,18 @@ def _read_table(path: Path) -> list[dict[str, Any]]:
             sheets = pd.read_excel(path, sheet_name=None, dtype=object)
         except ImportError as exc:  # .xls needs xlrd, which is not a dependency
             raise SystemExit(f"Cannot read {path.name}: {exc}. Save the file as .xlsx or .csv and retry.") from exc
-        # first sheet that has a detectable question column and at least one non-empty row
+        # first sheet with a question column found by name (a cover or instructions sheet has none),
+        # else the first non-empty sheet
+        first: list[dict[str, Any]] = []
         for df in sheets.values():
             recs = _df_records(df)
-            if recs:
+            if not recs:
+                continue
+            cols = [str(c) for c in df.columns]
+            if _pick(cols, _QUESTION_NAMES, _QUESTION_SUBSTR, skip=("id", "nr", "lang", "categor", "type")):
                 return recs
-        return []
+            first = first or recs
+        return first
     if suffix in {".csv", ".tsv", ".txt"}:
         df = pd.read_csv(path, sep=None, engine="python", dtype=object, encoding="utf-8-sig")
         return _df_records(df)

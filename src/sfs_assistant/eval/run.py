@@ -174,7 +174,8 @@ def main(argv: list[str] | None = None, *, answer_fn: AnswerFn | None = None, ru
     ap.add_argument("--ids", default="", help="comma list of item ids to run (debugging)")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--no-lang-hint", action="store_true", help="do not pass the gold language as lang_hint")
-    ap.add_argument("--engine", default="alpine", help="alpine | jan | ghassen | jan2 | jakob (teammate services)")
+    ap.add_argument("--engine", default="alpine",
+                    help="alpine | hybrid70b | clef (engine services)")
     args = ap.parse_args(argv)
 
     names = [s for s in args.sets.split(",") if s.strip()]
@@ -186,12 +187,7 @@ def main(argv: list[str] | None = None, *, answer_fn: AnswerFn | None = None, ru
     if answer_fn is None and args.engine != "alpine":
         from ..engines import remote
 
-        if args.engine == "jan":
-            from ..engines.jan import engine as jan_engine
-
-            answer_fn, label = jan_engine.answer, "jan"
-        else:
-            answer_fn, label = remote.engine(args.engine), args.engine
+        answer_fn, label = remote.engine(args.engine), args.engine
     if answer_fn is None:
         answer_fn, label = resolve_answer_fn()
     judge_fn: JudgeFn | None = None
