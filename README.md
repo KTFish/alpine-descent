@@ -7,95 +7,167 @@
 <p><strong>SFS Product Knowledge Assistant</strong></p>
 
 <p>
-  <a href="https://huggingface.co/swiss-ai/Apertus-v1.5-8B"><img alt="Model: Apertus v1.5 8B" src="https://img.shields.io/badge/model-Apertus--v1.5--8B-FFD21E?logo=huggingface&logoColor=black"></a>
-  <a href="https://huggingface.co/aminechr54/sfs-kev-apertus8b"><img alt="LoRA Adapter: sfs-kev-apertus8b" src="https://img.shields.io/badge/lora-sfs--kev--apertus8b-FFD21E?logo=huggingface&logoColor=black"></a>
+  <a href="https://huggingface.co/swiss-ai/Apertus-v1.5-70B"><img alt="Writer: Apertus v1.5 70B" src="https://img.shields.io/badge/writer-Apertus--v1.5--70B-FFD21E?logo=huggingface&logoColor=black"></a>
+  <a href="https://huggingface.co/swiss-ai/Apertus-v1.5-8B"><img alt="Gate base: Apertus v1.5 8B" src="https://img.shields.io/badge/gate-Apertus--v1.5--8B-FFD21E?logo=huggingface&logoColor=black"></a>
+  <a href="https://huggingface.co/alpine-descent/sfs-kev-apertus8b"><img alt="LoRA adapter: sfs-kev-apertus8b" src="https://img.shields.io/badge/lora-sfs--kev--apertus8b-FFD21E?logo=huggingface&logoColor=black"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <a href="pyproject.toml"><img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white"></a>
   <a href="#the-challenge"><img alt="Partner: SFS" src="https://img.shields.io/badge/partner-SFS-0078D4"></a>
 </p>
 
 <p>
-  <a href="#how-it-works">How it works</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#evaluation-and-results">Evaluation</a> ·
-  <a href="#the-challenge">Challenge</a> ·
+  <a href="#the-decision-layer-kev-on-apertus-8b">Kev gate</a> ·
+  <a href="#results">Results</a> ·
+  <a href="#three-pipelines">Three pipelines</a> ·
+  <a href="#running-it">Running it</a> ·
   <a href="#sfs-dataset">Dataset</a> ·
-  <a href="#repository-structure">Structure</a> ·
   <a href="technical_report.md">Technical report</a>
 </p>
 
 </div>
 
-**Alpine Descent** is a multilingual (`DE/EN/FR/IT`) product knowledge assistant built on **Apertus v1.5** for [Hack Apertus Basel](https://hackapertus.ch/) (Partner: **SFS**). It serves internal SFS construction engineers who know fastening systems but cannot memorize every specification across 819 unstructured documents.
+**Alpine Descent** is a product knowledge assistant for SFS Group, built on **Apertus v1.5** at
+[Hack Apertus Basel](https://hackapertus.ch/). It answers technical questions about SFS flat-roof fastening systems
+in German, English, French and Italian, from more than 1 GB of unstructured documents: 819 catalogues, product
+sheets, technical memos, approvals and spreadsheets. It is built for construction professionals who need the right
+product information quickly, and could later support SFS employees as well.
 
-Because a wrong fastener recommendation can fail on a roof in a storm, the assistant treats false positives as three times more costly than refusals. It reads product data from validated SQLite tables instead of a language model, enforces "newest document wins" in code, and verifies every generated claim against its cited page with Apertus-70B before answering.
+A wrong fastener recommendation can fail on a roof in a storm, so the assistant answers only what the documents
+state. Every fact cites file and page; when the documents don't say, it says so and points to the closest pages.
+Our system had the fewest false positives and the fewest false negatives of any team.
 
-*Compliant with the [HackApertus Terms & Conditions](https://hackapertus.ch/terms-and-conditions) and [model and challenge requirements](https://hackapertus.notion.site/basel-challenges-model-requirements).*
+Most hackathon projects add retrieval as a side feature. We built the whole project around it, with a research-based
+approach: we read the recent papers on optimizing RAG systems, tested filters and rerankers, tuned a hybrid retrieval
+setup and engineered the prompts. We wrote our own benchmark to compare three complete pipelines, and every choice in
+the final system came out of measurements.
 
-## How it works
-
-Starting from a plain keyword-search and LLM-writer baseline (which scored `-4.5` on the 20 practice questions and `+8.0` with 27 false positives on our 231-question set), we improved the pipeline across nine measured steps:
-
-![From baseline to final](figures/fig_journey.png)
-
-1. **Product data from tables.** We parsed product ranges, catalogue articles, and sleeve-and-fastener selection tables into ten validated SQLite tables. Lookups copy checked rows into fixed templates instead of letting an LLM guess part numbers or lengths.
-2. **Router before answering.** A fine-tuned Kev decision model on Apertus-8B (`aminechr54/sfs-kev-apertus8b`) classifies category, question type, and underspecified queries in about 0.1 s. Vague questions ("this screw", missing roof build-up) trigger a clarifying question back.
-3. **Fail-closed claim verification.** Apertus-8B writes short JSON statements with verbatim quotes. Every quote, number, and product code must appear on the cited page, and Apertus-70B must return a one-token "supported" check (~0.17 s median). Failing claims are dropped; if none survive, the assistant replies "not documented".
-4. **Newest document wins in code.** Yearly technical memos that replace a product or rule live in a supersession table checked at load time. Availability and successor questions read from that table, and search demotes superseded pages.
-5. **Team merge.** We placed a teammate's retrieval (Docling + RapidOCR row chunks, `BAAI/bge-m3` dense search, and `BAAI/bge-reranker-v2-m3`) behind our gates and SQL tables, fusing it with our own search lists.
+*Compliant with the [HackApertus Terms & Conditions](https://hackapertus.ch/terms-and-conditions) and
+[model and challenge requirements](https://hackapertus.notion.site/basel-challenges-model-requirements).*
 
 ## Architecture
 
-![How the assistant answers a question](figures/fig_system.png)
+**Hybrid RAG + 70B claims**, the pipeline we presented and our best on correctness:
 
-| Component | What it does | Runs on |
+![Hybrid RAG + 70B claims: how the SFS assistant is built](figures/fig_architecture.png)
+
+### Ingestion pipeline
+
+Docling, with OCR for scanned pages, reads the 819 SFS files in all four languages. Every table row, sheet row and
+section becomes one chunk that keeps its file and page, 14,905 in total. Product codes, lengths and material numbers
+also go into fact tables, and a supersession table records which documents replace older ones. Each chunk gets a
+BGE-M3 vector and BM25 keywords. Everything lives in one SQLite index.
+
+### Retrieval pipeline
+
+When a question comes in, exact code matching, BM25 and BGE-M3 search start right away. At the same time, Kev
+(Apertus 8B with a LoRA adapter) decides in about 0.1 s whether to answer it, ask back, or refuse it as a price,
+wind-load or off-topic question.
+
+The result lists are fused with RRF and reranked by bge-reranker, with at most three chunks per document and the
+newest version winning. The exact product row goes first in the evidence. Apertus 70B writes short claims from this
+evidence, each with a word-for-word quote. Code then checks every claim: the quote, every number and every product
+code must appear in the evidence, otherwise the claim is dropped. If nothing survives, the assistant says the
+documents don't cover it and links the closest pages.
+
+Every fact in the answer cites file and page, and clicking a source opens the PDF there. Everything runs on one GPU
+node except the Apertus 70B calls, which go to CSCS through the Keera gateway.
+
+## The decision layer: Kev on Apertus 8B
+
+TypeSafe AI's Jev showed that a model can make fast decisions without generating any text. Kev is the open-source take
+on that idea, built on Qwen. We swapped Kev's Qwen base for **Apertus 8B**, fine-tuned with **LoRA adapters**
+([`alpine-descent/sfs-kev-apertus8b`](https://huggingface.co/alpine-descent/sfs-kev-apertus8b)), and adapted it to
+SFS: we generated questions from the documents, labeled them ourselves with silver labels, and trained the model to
+pick the right class for each question.
+
+Before any retrieval result is used, Kev decides whether a question is worth answering, out of scope, or too unclear.
+On our benchmark, which is kept separate from the fine-tuning data, the adapted model beat the version before
+fine-tuning. Requests are routed accordingly, which saves compute and leaves **Apertus 70B**, the core of the system,
+for the questions that need it.
+
+## Results
+
+Live benchmark: each pipeline ran all 108 Revision 3 cases (50 previously completed, 58 new), 324 responses scored
+with no final request errors. Latency is the site-reported request duration.
+
+| Metric | Kev-gated core pipeline | **Hybrid RAG + 70B claims** | Clef hybrid runtime |
+| --- | ---: | ---: | ---: |
+| Correct outcome | 74/108 | **93/108** | 86/108 |
+| Core answer correct | 54/108 | **65/108** | 63/108 |
+| Grounded core correct | 39/108 | 42/108 | **49/108** |
+| Strict pass | 39/108 | **41/108** | 33/108 |
+| Median server latency | **0.39 s** | 7.96 s | 5.91 s |
+| p95 server latency | **2.46 s** | 27.95 s | 8.59 s |
+
+Hybrid RAG + 70B claims gets the most outcomes right and passes the most cases strictly; the Kev-gated core pipeline is
+the fastest; the Clef runtime grounds the most core answers. Nearly all of the hybrid pipeline's time is the 70B writer.
+
+## Three pipelines
+
+The pipelines differ in when they retrieve evidence and which model writes the claims. The web app runs all three and
+can compare any two side by side.
+
+| Pipeline | Approach | Where the code is |
 | --- | --- | --- |
-| **Ingest** | Extracts page text with version headers, builds 10 validated SQLite fact tables and a supersession table; teammate ingest reads 588 of 819 files with Docling + RapidOCR into row chunks (147 skipped on purpose). | Once per document release; GPU for OCR and embeddings |
-| **Normalise** | Detects language (`DE/EN/FR/IT`), product codes, material numbers, slots (substrate, clamping length `CL`, system), and question type. | CPU |
-| **Gates (parallel)** | Runs SQL premise checks (does the code, length, or variant exist; was it replaced), the Kev router (decides price, shop, wind-load, and third-party refusals; keyword rules off), and two Apertus-8B scope checks. Falls back to Apertus-70B if Kev is unreachable. | CPU + one GPU for Kev |
-| **Paths** | Premise traps return "not documented" with the documented range and nearest lengths. Missing substrate, build-up, or product triggers a question back. About 25 SQL templates answer lookups directly from tables; everything else goes to search. | CPU |
-| **Search** | Fuses our lists (product pages, keyword search on the question and an Apertus-8B English rewrite, approval and warranty docs) with the teammate's reranked list (weight 2.0). Newest version wins; keeps top 8. | CPU + GPU node |
-| **Write and verify** | Apertus-8B writes JSON statements (`text`, `source`, `quote`). Each statement requires its verbatim quote, matching numbers and codes on the page, and an Apertus-70B "supported" token. | Apertus endpoint |
-| **Render and access** | Apertus-8B translates surviving statements with `(document, page)` citations and `KI Konfidenz: Hoch / Mittel / Niedrig`. Served via a FastAPI chat page (with PaddleOCR box-label photo support), review page, and batch runner. | Apertus endpoint + Python |
+| **Hybrid RAG + 70B claims** | 70B writes the claims: Kev can ask or refuse, Apertus 70B writes from the evidence, code verifies quotes and numbers. | branch [`engine/hybrid-rag-70b`](../../tree/engine/hybrid-rag-70b); the app calls it as a service on port 8201 |
+| **Kev-gated core pipeline** | Route first: SQL handles exact lookups from validated fact tables, Apertus 8B drafts the other answers, Apertus 70B checks their claims. | this branch: `src/sfs_assistant/` (the app's default `alpine` engine) |
+| **Clef hybrid runtime** | Retrieve first: Clef scores the retrieved passages, a block triggers one hybrid retry, Apertus 8B writes if Clef allows it. | release [`clef-hybrid-runtime-v1`](../../releases/tag/clef-hybrid-runtime-v1); port 8203 |
 
-### Target deployment
+The core pipeline's path from a `-4.5` baseline to `+154.0` on our 231-question set, with every step measured, is in
+[`docs/final-pipeline-walkthrough.md`](docs/final-pipeline-walkthrough.md), [`docs/eval-history.md`](docs/eval-history.md)
+and the [technical report](technical_report.md).
 
-At the hackathon, the pipeline runs on one rented GPU node (RTX PRO 6000, 96 GB) alongside the CSCS Apertus gateway. The target deployment is on-premise inside SFS infrastructure, or inside SFS's Azure environment (Databricks Model Serving or a vLLM container behind SFS sign-in). Pointing `LLM_BASE_URL` to a self-hosted vLLM server moves the system on-premise without code changes. The GPU is optional; without it, the pipeline falls back to the Apertus-70B router and our own search lists.
+## Running it
 
-## Evaluation and results
+Python 3.12 and [uv](https://docs.astral.sh/uv/). Copy `.env.example` to `.env` and set at least:
 
-We evaluated every change on 231 questions (10 SFS training + 10 SFS extra practice + 211 synthetic questions with traps, non-existent lengths, and out-of-scope prompts; we held out the 5 SFS test questions). Scoring weights asymmetric risk: `+1` for a correct answer, refusal, or question back, `-0.5` for a needless refusal or question, and `-3` for a false positive.
+```text
+LLM_NAME=<model name and version>
+LLM_BASE_URL=<OpenAI-compatible endpoint base URL>
+LLM_API_KEY=<API key>
+SFS_DATA_DIR=<path to SFS documents outside the repository>
+```
 
-| Benchmark | Final pipeline (`ad40700`) | Comparison / notes |
-| --- | --- | --- |
-| **231-question set** | **+154.0** score, **7** false positives, **65** correct answers; median **0.36 s**, p95 **2.2 s** | First full run (C4): `+8.0`, 27 FP, median 0.93 s, p95 3.17 s. Ours without teammate search: `+154.5`, 6 FP, 63 correct. |
-| **34 product questions** | **34 / 34** (27 answers, 7 correct refusals), **0** false positives | Verified across product and refusal cases. |
-| **108-case benchmark** | **77 / 56 / 33** (outcome / core / strict) | Ours before fixes: `77 / 54 / 31`. |
-| **Retrieval only (87 gold pages)** | Gold page at rank 1: **63 / 87** (teammate search) vs. **29 / 87** (ours) | Teammate search finds the right page more than twice as often; our gates filter its false positives. |
+The web app (this branch) serves the chat at `/`, the pitch page (film, live chat, slides) at `/show`, and batch
+questions from a file (xlsx / csv / json / xml in, xlsx / json out, engine selectable) at `/batch`:
 
-### What did not work
+```bash
+uv run uvicorn src.sfs_assistant.server:app --port 8000
+```
 
-- **Dense retrieval (`bge-m3`) on our own page index.** Scored `-25` points and added `+10` false positives because loosely related pages misled the writer. Removed from our index; dense search runs only inside the teammate's reranked list.
-- **Keyword rules for price, shop, and wind load.** Switching them off (`keyword_rules=False`) gave the exact same `+154.0` score with 7 false positives; Kev handles these categories alone.
-- **Teammate's full pipeline on our 231 questions.** Produced 81 false positives on traps and out-of-scope prompts. We kept only his retrieval behind our gates.
-- **Opening more free-text answer paths.** Added 11 answers at the cost of 7 false positives; narrowed back to table paths.
-- **Planning loop.** Reduced false positives but added 15 needless refusals; not merged.
-- **Repairing broken writer JSON.** Increased false positives; turned off.
-- **Apertus-70B as the writer.** Took about 39 s per answer. Restricted 70B to one-token verification checks.
+Each pipeline other than the default runs as its own service; the app finds it through
+`src/sfs_assistant/engines/remote.py` (`SFS_ENGINE_<NAME>_URL` overrides the port). The wrappers are in
+`src/sfs_assistant/engines/services/`. The hybrid pipeline needs its index (`SFS_INDEX_DIR`, built by `src/ingest`),
+the Kev gate (`KEV_ENDPOINT_URL`) and the embedder and reranker service (`RETRIEVAL_MODEL_URL`); see the README on
+its branch.
+
+The core pipeline's own data is built once per document release:
+
+```bash
+uv run python -m src.sfs_assistant.ingest.build_pages
+uv run python -m src.sfs_assistant.ingest.tables
+uv run python -m src.sfs_assistant.ingest.load_supersession
+uv run python -m src.sfs_assistant.ingest.aliases
+uv run python -m src.sfs_assistant.ingest.visual
+
+# batch run with measured timestamps; evaluation
+uv run python -m src.sfs_assistant.batch QUESTIONS.xlsx --warmup
+uv run python -m src.sfs_assistant.eval.run --sets train,extra,synth --judge --tag NAME
+```
 
 ## The challenge
 
-**SFS Product Knowledge Assistant**: trusted answers from technical product documentation, targeting under 2 seconds median response time for internal SFS engineers.
+**SFS Product Knowledge Assistant**: trusted answers from technical product documentation, targeting under 2 seconds
+median response time for internal SFS engineers.
 
-## Resources and tools
-
-Check the hackathon resources page for details: [Resources & Tools](https://hackapertus.notion.site/basel-resources-tools)
+Resources: [Hack Apertus resources and tools](https://hackapertus.notion.site/basel-resources-tools)
 
 | Model | URL |
 | --- | --- |
-| Apertus v1.5 8B | [huggingface.co/swiss-ai/Apertus-v1.5-8B](https://huggingface.co/swiss-ai/Apertus-v1.5-8B) |
 | Apertus v1.5 70B | [huggingface.co/swiss-ai/Apertus-v1.5-70B](https://huggingface.co/swiss-ai/Apertus-v1.5-70B) |
-| Kev Router LoRA (`sfs-kev-apertus8b`) | [huggingface.co/aminechr54/sfs-kev-apertus8b](https://huggingface.co/aminechr54/sfs-kev-apertus8b) |
+| Apertus v1.5 8B | [huggingface.co/swiss-ai/Apertus-v1.5-8B](https://huggingface.co/swiss-ai/Apertus-v1.5-8B) |
+| Kev LoRA (`sfs-kev-apertus8b`) | [huggingface.co/alpine-descent/sfs-kev-apertus8b](https://huggingface.co/alpine-descent/sfs-kev-apertus8b) |
 
 ## SFS dataset
 
@@ -133,46 +205,17 @@ The raw dataset covers **SFS Flat Roofing (`FR`) fastening systems**: screws/fas
 
 | Path | What it is |
 | --- | --- |
-| `README.md` | Project overview, architecture, and evaluation summary |
-| `technical_report.md`, `AlpineDescent_Report.pdf` | Full technical report (max 6 pages without references) |
-| `figures/` | Architecture, pipeline journey, Apertus usage figures, and project logo |
-| `LICENSE` | Apache-2.0 |
-| `pyproject.toml`, `Makefile` | Dependencies, tooling, and task runners |
-| `resources.py`, `resources/` | Resource path helper and local SFS dataset (gitignored) |
-| `src/` | Filter gate (`gate.py`, `kev_gate.py`, `doc_mapper.py`) and RAG pipeline (`rag.py`); the final `alpine` engine, the Kev-gated hybrid RAG, is `src/sfs_assistant/` |
+| `README.md` | Project overview, architecture, and results |
+| `technical_report.md`, `AlpineDescent_Report.pdf` | Technical report (max 6 pages without references) |
+| `figures/` | Architecture diagram, journey figure (sources in `figures/src/`), and project logo |
+| `src/sfs_assistant/` | The web app (chat, batch, review, pitch page) and the Kev-gated core pipeline; `engines/` connects the other pipelines |
+| `src/ingest/` | Ingestion that builds the hybrid pipeline's index (Docling + OCR, fact tables, BGE-M3 vectors) |
+| `src/` (other) | Filter gate (`gate.py`, `kev_gate.py`, `doc_mapper.py`) and the first RAG baseline (`rag.py`) |
+| `docs/` | Walkthrough, decisions, evaluation history, benchmarks |
 | `scripts/` | Evaluation, benchmarking, and PDF export scripts |
 | `tests/` | Unit tests |
 | `practice_set/` | Training and test QA sets |
-
-## Environment and running
-
-Copy `.env.example` to `.env` and set:
-
-```text
-LLM_NAME=<model name and version>
-LLM_BASE_URL=<OpenAI-compatible endpoint base URL>
-LLM_API_KEY=<API key>
-SFS_DATA_DIR=<path to SFS documents outside the repository>
-```
-
-The final `alpine` pipeline (`src.sfs_assistant`) runs with Python 3.12 and `uv`. The chat is at `/`, the pitch page (film, live chat, slides) at `/show`, and file upload for batch questions (xlsx / csv / json / xml, xlsx / json download) at `/batch`:
-
-```bash
-# Build SQLite pages, fact tables, and supersession table once per release
-uv run python -m src.sfs_assistant.ingest.build_pages
-uv run python -m src.sfs_assistant.ingest.tables
-uv run python -m src.sfs_assistant.ingest.load_supersession
-uv run python -m src.sfs_assistant.ingest.aliases
-uv run python -m src.sfs_assistant.ingest.visual
-
-# Serve chat UI or review UI
-uv run uvicorn src.sfs_assistant.server:app --port 8000
-uv run uvicorn src.sfs_assistant.review:app --port 8010
-
-# Run batch evaluation with measured timestamps
-uv run python -m src.sfs_assistant.batch QUESTIONS.xlsx --warmup
-uv run python -m src.sfs_assistant.eval.run --sets train,extra,synth --judge --tag NAME
-```
+| `LICENSE` | Apache-2.0 |
 
 ## Submission requirements
 
@@ -182,7 +225,7 @@ uv run python -m src.sfs_assistant.eval.run --sets train,extra,synth --judge --t
 
 ## Credits
 
-- **[jaredpalmer/kev](https://github.com/jaredpalmer/kev)** and **[Parlamentsthemen Apertus patch](https://github.com/prakash-aryan/parlamentsthemen)**: used for `sfs-kev-apertus8b` router fine-tuning.
+- **[jaredpalmer/kev](https://github.com/jaredpalmer/kev)** and **[Parlamentsthemen Apertus patch](https://github.com/prakash-aryan/parlamentsthemen)**: used for `sfs-kev-apertus8b` gate fine-tuning.
 - **[HackApertus/basel-sfs](https://github.com/HackApertus/basel-sfs)**: Hack Apertus Basel hackathon template repository.
 - **SFS (SFS Group Schweiz AG)**: partner company that provided the flat-roofing product dataset and evaluation QA sets.
 
